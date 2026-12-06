@@ -4,7 +4,7 @@
 | Field | Value |
 |---|---|
 | Name | KHADAVLI DIGITAL HUB |
-| Tagline (from signboard) | CSC & Online Service Center |
+| Tagline | Printing & Online Services |
 | Type | Indian cyber cafe, Xerox, printing and digital services centre |
 | Email | khadavlidigitalhub@gmail.com |
 | Phone | 8055000414 |
@@ -22,7 +22,9 @@ Colours taken from the logo: near-black `#111111`, gold `#D59A2F`, saffron `#F28
 - Scanning
 - Document typing and formatting
 - Online application forms
-- Government services and certificates
+- Government online service assistance and certificates
+
+> CSC branding and CSC-specific claims are intentionally excluded until the business holds its own licence.
 - Examination and job applications
 - Admission and education forms
 - Photo printing

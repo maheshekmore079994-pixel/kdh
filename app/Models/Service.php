@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Database\Factories\ServiceFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -10,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Service extends Model
 {
+    /** @use HasFactory<ServiceFactory> */
     use HasFactory;
 
     protected $fillable = [
@@ -27,21 +29,31 @@ class Service extends Model
         ];
     }
 
+    /** @return BelongsTo<ServiceCategory, $this> */
     public function category(): BelongsTo
     {
         return $this->belongsTo(ServiceCategory::class, 'service_category_id');
     }
 
+    /** @return HasMany<ServiceVariant, $this> */
     public function variants(): HasMany
     {
         return $this->hasMany(ServiceVariant::class)->orderBy('sort_order')->orderBy('name');
     }
 
+    /**
+     * @param  Builder<Service>  $query
+     * @return Builder<Service>
+     */
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('is_active', true);
     }
 
+    /**
+     * @param  Builder<Service>  $query
+     * @return Builder<Service>
+     */
     public function scopeSearch(Builder $query, ?string $term): Builder
     {
         if (blank($term)) {

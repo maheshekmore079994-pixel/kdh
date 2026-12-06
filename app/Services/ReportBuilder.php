@@ -38,6 +38,7 @@ class ReportBuilder
         return isset(self::REPORTS[$key]);
     }
 
+    /** @return array<string, mixed> */
     public function build(string $key, CarbonImmutable $from, CarbonImmutable $to): array
     {
         if (! self::exists($key)) {
@@ -56,14 +57,17 @@ class ReportBuilder
             'supplier-dues' => $this->supplierDues(),
             'inventory-valuation' => $this->inventoryValuation(),
             'profit-loss' => $this->profitLoss($from, $to),
+            default => throw new InvalidArgumentException("Unknown report [$key]"),
         };
     }
 
+    /** @return array{key: string, label: string, type: string, align: string} */
     private function col(string $key, string $label, string $type = 'text'): array
     {
         return ['key' => $key, 'label' => $label, 'type' => $type, 'align' => in_array($type, ['money', 'qty', 'int'], true) ? 'end' : 'start'];
     }
 
+    /** @return array<string, mixed> */
     private function cashbook(CarbonImmutable $from, CarbonImmutable $to): array
     {
         $book = $this->reports->cashbook($from, $to);
@@ -82,6 +86,7 @@ class ReportBuilder
         ];
     }
 
+    /** @return array<string, mixed> */
     private function sales(CarbonImmutable $from, CarbonImmutable $to): array
     {
         $invoices = Invoice::query()->with('customer')->between($from->toDateString(), $to->toDateString())->orderBy('invoice_date')->orderBy('id')->get();
@@ -94,7 +99,7 @@ class ReportBuilder
             }
 
             return [
-                'invoice_date' => $i->invoice_date->format('d M Y'), 'invoice_number' => $i->invoice_number, 'customer' => $i->customer?->name ?? 'Walk-in',
+                'invoice_date' => $i->invoice_date->format('d M Y'), 'invoice_number' => $i->invoice_number, 'customer' => $i->customer->name ?? 'Walk-in',
                 'subtotal' => $i->subtotal, 'discount_amount' => $i->discount_amount, 'tax_amount' => $i->tax_amount, 'total' => $i->total,
                 'paid_amount' => $i->paid_amount, 'balance_due' => $i->balance_due, 'status' => $i->status->label(),
             ];
@@ -108,6 +113,7 @@ class ReportBuilder
         ];
     }
 
+    /** @return array<string, mixed> */
     private function payments(CarbonImmutable $from, CarbonImmutable $to): array
     {
         $payments = Payment::query()->with(['invoice.customer', 'method', 'receiver'])->between($from->startOfDay(), $to->endOfDay())->orderBy('paid_at')->get();
@@ -118,8 +124,8 @@ class ReportBuilder
             }
 
             return [
-                'paid_at' => $p->paid_at->format('d M Y h:i A'), 'payment_number' => $p->payment_number, 'invoice' => $p->invoice?->invoice_number,
-                'customer' => $p->invoice?->customer?->name ?? 'Walk-in', 'method' => $p->method?->name, 'reference' => $p->reference,
+                'paid_at' => $p->paid_at->format('d M Y h:i A'), 'payment_number' => $p->payment_number, 'invoice' => $p->invoice->invoice_number,
+                'customer' => $p->invoice->customer->name ?? 'Walk-in', 'method' => $p->method->name ?? null, 'reference' => $p->reference,
                 'received_by' => $p->receiver?->name, 'amount' => $p->amount, 'status' => $p->isReversed() ? 'Reversed' : 'OK',
             ];
         })->all();
@@ -133,6 +139,7 @@ class ReportBuilder
         ];
     }
 
+    /** @return array{columns: array<int, array{key: string, label: string, type: string, align: string}>, rows: array<int, array<string, mixed>>, totals: array<string, string>, summary: array<int, array{0: string, 1: string}>} */
     private function expenses(CarbonImmutable $from, CarbonImmutable $to): array
     {
         $expenses = Expense::query()->with(['category', 'method', 'creator'])->between($from->toDateString(), $to->toDateString())->orderBy('expense_date')->orderBy('id')->get();
@@ -140,7 +147,7 @@ class ReportBuilder
         $byCategory = [];
         $rows = $expenses->map(function (Expense $e) use (&$total, &$byCategory) {
             $total = Money::add($total, $e->amount);
-            $byCategory[$e->category?->name ?? '—'] = Money::add($byCategory[$e->category?->name ?? '—'] ?? '0.00', $e->amount);
+            $byCategory[$e->category->name ?? '—'] = Money::add($byCategory[$e->category->name ?? '—'] ?? '0.00', $e->amount);
 
             return [
                 'expense_date' => $e->expense_date->format('d M Y'), 'expense_number' => $e->expense_number, 'category' => $e->category?->name,
@@ -157,6 +164,7 @@ class ReportBuilder
         ];
     }
 
+    /** @return array<string, mixed> */
     private function purchases(CarbonImmutable $from, CarbonImmutable $to): array
     {
         $purchases = Purchase::query()->with('supplier')->whereDate('purchase_date', '>=', $from->toDateString())->whereDate('purchase_date', '<=', $to->toDateString())->orderBy('purchase_date')->get();
@@ -183,15 +191,16 @@ class ReportBuilder
         ];
     }
 
+    /** @return array<string, mixed> */
     private function customerDues(): array
     {
         $dues = $this->reports->customerDues();
         $total = '0.00';
         $rows = $dues->map(function ($c) use (&$total) {
             $total = Money::add($total, $c->due);
-            $oldest = $c->invoices()->notCancelled()->where('balance_due', '>', 0)->orderBy('invoice_date')->first();
+            $oldest = $c->invoices()->where('status', '!=', InvoiceStatus::Cancelled->value)->where('balance_due', '>', 0)->orderBy('invoice_date')->first();
 
-            return ['customer' => $c->name, 'mobile' => $c->mobile, 'invoices' => (string) $c->invoices()->notCancelled()->where('balance_due', '>', 0)->count(), 'oldest' => $oldest?->invoice_date->format('d M Y'), 'due' => Money::of($c->due)];
+            return ['customer' => $c->name, 'mobile' => $c->mobile, 'invoices' => (string) $c->invoices()->where('status', '!=', InvoiceStatus::Cancelled->value)->where('balance_due', '>', 0)->count(), 'oldest' => $oldest?->invoice_date->format('d M Y'), 'due' => Money::of($c->due)];
         })->all();
 
         return [
@@ -202,6 +211,7 @@ class ReportBuilder
         ];
     }
 
+    /** @return array<string, mixed> */
     private function supplierDues(): array
     {
         $dues = $this->reports->supplierDues();
@@ -220,6 +230,7 @@ class ReportBuilder
         ];
     }
 
+    /** @return array<string, mixed> */
     private function inventoryValuation(): array
     {
         $val = $this->reports->inventoryValuation();
@@ -237,6 +248,7 @@ class ReportBuilder
         ];
     }
 
+    /** @return array<string, mixed> */
     private function profitLoss(CarbonImmutable $from, CarbonImmutable $to): array
     {
         $sales = $this->reports->salesSummary($from, $to);

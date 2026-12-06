@@ -2,6 +2,8 @@
 
 namespace App\Enums;
 
+use App\Support\Money;
+
 enum PaymentStatus: string
 {
     case Unpaid = 'unpaid';
@@ -28,10 +30,10 @@ enum PaymentStatus: string
 
     public static function fromAmounts(string $paid, string $total): self
     {
-        if (bccomp($paid, '0', 2) <= 0) {
+        if (Money::cmp($paid, '0') <= 0) {
             return self::Unpaid;
         }
 
-        return bccomp($paid, $total, 2) >= 0 ? self::Paid : self::Partial;
+        return Money::cmp($paid, $total) >= 0 ? self::Paid : self::Partial;
     }
 }

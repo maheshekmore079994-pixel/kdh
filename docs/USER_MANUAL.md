@@ -1,10 +1,11 @@
 # User Manual — KHADAVLI DIGITAL HUB Business System
 
-For shop operators and the administrator. The app runs in a web browser (or the Windows desktop app) and
-needs an internet connection to the shop's server.
+For shop operators and the administrator. Until hosting is ready, use the Windows desktop app on the main
+cafe PC; it runs locally and does not need internet for billing, jobs, inventory or reports.
 
 ## 1. Logging in
-1. Open the app address given by your administrator (for example `https://your-domain/login`).
+1. Open **Khadavli Digital Hub** from the Windows Start menu. On first launch, create the administrator account.
+   After hosting is ready, the administrator may instead give you a web address such as `https://your-domain/login`.
 2. Enter your email and password. If two-factor authentication is enabled on your account, enter the 6-digit
    code from your authenticator app.
 3. Use **My account** (bottom of the sidebar) to change your password, enable 2FA or switch light/dark mode.
@@ -96,7 +97,9 @@ Morning: check the dashboard and pending jobs. During the day: bill every sale, 
 payment immediately. Evening: open **Reports → Daily cashbook**, compare cash in the drawer and UPI app with
 the receipts shown, then check backups ran (Documents & backups).
 
-## 14. Internet and data
-The app needs an internet connection; there is no offline mode. All data stays on the shop's server; only
-staff with a login can see it. Uploaded documents are private and deleted automatically after the retention
-period if one is set.
+## 14. Desktop data and internet
+In the temporary desktop mode, daily work runs without internet and data stays on the main cafe PC under
+`%APPDATA%\khadavli-digital-hub`. Use only one PC as the source of truth because this mode does not sync or
+merge data. In **Configuration → Documents & backups**, check that backups are being created and regularly
+copy the entire AppData folder to an external drive. Uploaded documents are private and are deleted after the
+configured retention period, if one is set.

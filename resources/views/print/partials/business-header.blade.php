@@ -1,7 +1,7 @@
 @php($addressLine = collect([$business['address'] ?? null, $business['city'] ?? null, $business['state'] ?? null, $business['pincode'] ?? null])->filter()->join(', '))
 <div class="biz">
     @if(($invoiceSettings['show_logo'] ?? true) && !($compact ?? false))
-        <img src="{{ $logoUrl ?? public_path('images/brand/kdh-logo.png') }}" alt="" class="logo">
+        <img src="{{ $logoUrl ?? public_path('images/brand/kdh-mark.png') }}" alt="" class="logo">
     @endif
     <div class="biz-name">{{ $business['name'] }}</div>
     @if($business['tagline'])<div class="biz-tag">{{ $business['tagline'] }}</div>@endif

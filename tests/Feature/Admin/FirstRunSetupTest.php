@@ -4,6 +4,7 @@ namespace Tests\Feature\Admin;
 
 use App\Models\PaymentMethod;
 use App\Models\Service;
+use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -33,6 +34,15 @@ class FirstRunSetupTest extends TestCase
         $this->assertTrue(PaymentMethod::query()->where('code', 'cash')->exists());
         $this->assertGreaterThan(0, Service::query()->count());
         $this->assertSame(0, Service::query()->whereNotNull('default_price')->count());
+        $this->assertFalse(Service::query()->where('name', 'like', '%CSC%')->exists());
+        $this->assertSame(
+            '"Printing & Online Services"',
+            Setting::query()->where('key', 'business.tagline')->value('value'),
+        );
+        $this->assertSame(
+            '"images\/brand\/kdh-mark.png"',
+            Setting::query()->where('key', 'business.logo_path')->value('value'),
+        );
     }
 
     public function test_setup_is_closed_once_a_user_exists(): void

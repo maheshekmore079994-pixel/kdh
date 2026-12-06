@@ -62,10 +62,10 @@ class Form extends Component
 
     public function removeItem(int $i): void
     {
-        unset($this->items[$i]);
-        $this->items = array_values($this->items);
+        array_splice($this->items, $i, 1);
     }
 
+    /** @return array{subtotal: string, total: string} */
     public function totals(): array
     {
         $subtotal = '0.00';

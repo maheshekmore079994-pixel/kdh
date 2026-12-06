@@ -9,19 +9,18 @@ use Native\Desktop\Facades\Window;
 /**
  * Desktop (NativePHP / Electron) bootstrap.
  *
- * Strategy (docs/ARCHITECTURE.md): the Windows app is a shell for the hosted server. When
- * KDH_SERVER_URL is set in the build .env, the main window loads that URL over HTTPS and no
- * database credentials ship in the installer. Without it (developer builds) the embedded Laravel
- * app opens locally. Internet access is required either way; there is no offline mode.
+ * When KDH_SERVER_URL is blank, the packaged Laravel app and its private SQLite database run
+ * locally so the shop can operate before hosting is ready. When a hosted URL is configured, the
+ * window instead opens that server's login page and no database credentials ship in the installer.
  */
 class NativeAppServiceProvider implements ProvidesPhpIni
 {
     public function boot(): void
     {
-        $serverUrl = rtrim((string) env('KDH_SERVER_URL', ''), '/');
+        $serverUrl = rtrim((string) config('nativephp.server_url', ''), '/');
 
         $window = Window::open()
-            ->title((string) env('NATIVEPHP_APP_NAME', 'Khadavli Digital Hub'))
+            ->title((string) config('nativephp.app_name', 'Khadavli Digital Hub'))
             ->width(1366)
             ->height(820)
             ->minWidth(1024)
@@ -40,6 +39,7 @@ class NativeAppServiceProvider implements ProvidesPhpIni
         );
     }
 
+    /** @return array<string, string> */
     public function phpIni(): array
     {
         return [

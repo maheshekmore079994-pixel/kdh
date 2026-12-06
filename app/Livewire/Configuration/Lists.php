@@ -52,12 +52,16 @@ class Lists extends Component
     public function edit(int $id): void
     {
         Gate::authorize('settings');
-        $row = $this->modelClass()::query()->findOrFail($id);
+        $row = $this->findRow($id);
         $this->resetForm();
         $this->editingId = $row->id;
         $this->name = $row->name;
-        $this->code = $row->code ?? $row->abbreviation ?? '';
-        $this->type = $row->type?->value ?? 'other';
+        $this->code = match (true) {
+            $row instanceof PaymentMethod => $row->code,
+            $row instanceof Unit => $row->abbreviation,
+            default => '',
+        };
+        $this->type = $row instanceof PaymentMethod ? $row->type->value : 'other';
         $this->is_active = (bool) $row->is_active;
         Flux::modal('list-form')->show();
     }
@@ -107,7 +111,7 @@ class Lists extends Component
     public function toggle(int $id, AuditService $audit): void
     {
         Gate::authorize('settings');
-        $row = $this->modelClass()::query()->findOrFail($id);
+        $row = $this->findRow($id);
         $row->is_active = ! $row->is_active;
         $audit->logChanges("list.{$this->tab}.toggled", $row);
         $row->save();
@@ -132,6 +136,16 @@ class Lists extends Component
             'product-categories' => ProductCategory::class,
             'units' => Unit::class,
             default => PaymentMethod::class,
+        };
+    }
+
+    private function findRow(int $id): PaymentMethod|ExpenseCategory|ProductCategory|Unit
+    {
+        return match ($this->tab) {
+            'expense-categories' => ExpenseCategory::query()->findOrFail($id),
+            'product-categories' => ProductCategory::query()->findOrFail($id),
+            'units' => Unit::query()->findOrFail($id),
+            default => PaymentMethod::query()->findOrFail($id),
         };
     }
 

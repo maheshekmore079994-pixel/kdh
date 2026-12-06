@@ -1,18 +1,30 @@
 <?php
 
-use App\Concerns\ProfileValidationRules;
+use App\Models\User;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Session;
-use Livewire\Attributes\Computed;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
 new #[Title('Profile settings')] class extends Component {
-    use ProfileValidationRules;
-
     public string $name = '';
     public string $email = '';
+
+    /** @return array<string, array<int, mixed>> */
+    protected function profileRules(?int $userId = null): array
+    {
+        return [
+            'name' => ['required', 'string', 'max:255'],
+            'email' => [
+                'required',
+                'string',
+                'email',
+                'max:255',
+                $userId === null ? Rule::unique(User::class) : Rule::unique(User::class)->ignore($userId),
+            ],
+        ];
+    }
 
     /**
      * Mount the component.

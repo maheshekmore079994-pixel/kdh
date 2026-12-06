@@ -71,7 +71,7 @@ class ConfigurationSeeder extends Seeder
             'Xerox & Printing' => ['Black & white Xerox', 'Black & white printing', 'Colour printing', 'Photo printing'],
             'Scanning & Typing' => ['Scanning', 'Document typing', 'Document formatting'],
             'Online Applications' => ['Online application form', 'Examination application', 'Job application', 'Admission / education form'],
-            'Government Services' => ['Government certificate application', 'Government service (CSC)'],
+            'Government Services' => ['Government certificate application', 'Government online service assistance'],
             'Finishing' => ['Lamination', 'Spiral binding', 'Hard binding'],
             'Other Digital Services' => ['Other digital service'],
         ];

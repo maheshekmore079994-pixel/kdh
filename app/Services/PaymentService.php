@@ -6,6 +6,7 @@ use App\Exceptions\DomainException;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\PaymentMethod;
+use App\Models\User;
 use App\Support\Money;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -51,7 +52,7 @@ class PaymentService
                 'paid_at' => $paidAt ?: now(),
                 'reference' => $reference ?: null,
                 'notes' => $notes ?: null,
-                'received_by' => Auth::id(),
+                'received_by' => $this->actorId(),
             ]);
 
             $this->invoices->recalculate($invoice);
@@ -77,7 +78,7 @@ class PaymentService
 
         return DB::transaction(function () use ($payment, $reason) {
             $payment->reversed_at = now();
-            $payment->reversed_by = Auth::id();
+            $payment->reversed_by = $this->actorId();
             $payment->reversal_reason = $reason;
             $payment->save();
 
@@ -87,5 +88,15 @@ class PaymentService
 
             return $payment;
         });
+    }
+
+    private function actorId(): int
+    {
+        $user = Auth::user();
+        if (! $user instanceof User) {
+            throw new \LogicException('An authenticated user is required for payment operations.');
+        }
+
+        return $user->id;
     }
 }

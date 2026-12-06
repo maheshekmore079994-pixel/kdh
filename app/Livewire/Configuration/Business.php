@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\Features\SupportFileUploads\WithFileUploads;
 
 #[Title('Business details')]
@@ -17,9 +18,10 @@ class Business extends Component
 {
     use WithFileUploads;
 
+    /** @var array<string, mixed> */
     public array $form = [];
 
-    public $logo = null;
+    public ?TemporaryUploadedFile $logo = null;
 
     public function mount(SettingsService $settings): void
     {
@@ -72,7 +74,7 @@ class Business extends Component
         return view('livewire.configuration.business', [
             'logoUrl' => str_starts_with($this->form['logo_path'] ?? '', 'storage/')
                 ? Storage::disk('public')->url(substr($this->form['logo_path'], 8))
-                : asset($this->form['logo_path'] ?? 'images/brand/kdh-logo.png'),
+                : asset($this->form['logo_path'] ?? 'images/brand/kdh-mark.png'),
         ]);
     }
 }

@@ -24,7 +24,7 @@ class Pos extends Component
 
     public string $search = '';
 
-    /** @var list<array<string, mixed>> */
+    /** @var list<array{type: string, service_id: int|null, service_variant_id: int|null, product_id: int|null, description: string, quantity: string, unit: string, unit_price: string, discount_amount: string}> */
     public array $lines = [];
 
     public string $discount = '';
@@ -51,7 +51,7 @@ class Pos extends Component
     {
         $service = Service::query()->with('variants')->findOrFail($serviceId);
         $variant = $variantId ? $service->variants->firstWhere('id', $variantId) : null;
-        $price = $variant?->unit_price ?? $service->default_price;
+        $price = $variant->unit_price ?? $service->default_price;
 
         $this->lines[] = [
             'type' => 'service',
@@ -73,7 +73,7 @@ class Pos extends Component
 
         foreach ($this->lines as $i => $line) {
             if ($line['type'] === 'product' && $line['product_id'] === $product->id) {
-                $this->lines[$i]['quantity'] = qty(bcadd((string) $line['quantity'], '1', 3));
+                $this->lines[$i]['quantity'] = qty(bcadd(number_format((float) $line['quantity'], 3, '.', ''), '1', 3));
                 $this->search = '';
 
                 return;
@@ -104,8 +104,7 @@ class Pos extends Component
 
     public function removeLine(int $index): void
     {
-        unset($this->lines[$index]);
-        $this->lines = array_values($this->lines);
+        array_splice($this->lines, $index, 1);
     }
 
     public function payFull(): void
@@ -185,14 +184,12 @@ class Pos extends Component
         $services = collect();
         $products = collect();
 
-        if ($term === '' || strlen($term) >= 1) {
-            $services = Service::query()->active()->with(['variants' => fn ($q) => $q->where('is_active', true)])
-                ->when($term !== '', fn ($q) => $q->search($term))
-                ->orderBy('sort_order')->orderBy('name')->limit($term === '' ? 12 : 20)->get();
-            $products = Product::query()->where('is_active', true)->where('is_sellable', true)
-                ->when($term !== '', fn ($q) => $q->search($term))
-                ->orderBy('name')->limit($term === '' ? 8 : 20)->get();
-        }
+        $services = Service::query()->active()->with(['variants' => fn ($q) => $q->where('is_active', true)])
+            ->when($term !== '', fn ($q) => $q->search($term))
+            ->orderBy('sort_order')->orderBy('name')->limit($term === '' ? 12 : 20)->get();
+        $products = Product::query()->where('is_active', true)->where('is_sellable', true)
+            ->when($term !== '', fn ($q) => $q->search($term))
+            ->orderBy('name')->limit($term === '' ? 8 : 20)->get();
 
         return view('livewire.billing.pos', [
             'services' => $services,

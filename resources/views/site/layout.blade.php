@@ -22,7 +22,7 @@
         'url' => url('/'),
         'telephone' => $business['phone'] ?: null,
         'email' => $business['email'] ?: null,
-        'image' => asset('images/brand/kdh-logo.png'),
+        'image' => asset('images/brand/kdh-mark.png'),
         'address' => array_filter([
             '@type' => 'PostalAddress',
             'streetAddress' => $business['address'] ?: null,
@@ -38,7 +38,7 @@
     <header class="site-header">
         <div class="container nav-row">
             <a href="{{ route('home') }}" class="brand" aria-label="{{ $businessName }}">
-                <img src="{{ asset('images/brand/kdh-logo-600.png') }}" alt="{{ $businessName }}" width="180" height="109">
+                <img src="{{ asset('images/brand/kdh-mark.png') }}" alt="{{ $businessName }}" width="180" height="111">
             </a>
             <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="{{ __('Open menu') }}">
             <label for="nav-toggle" class="nav-burger" aria-hidden="true"><span></span><span></span><span></span></label>
@@ -71,7 +71,7 @@
     <footer class="site-footer">
         <div class="container footer-grid">
             <div>
-                <img src="{{ asset('images/brand/kdh-logo-600.png') }}" alt="{{ $businessName }}" width="160" height="97" class="footer-logo">
+                <img src="{{ asset('images/brand/kdh-mark.png') }}" alt="{{ $businessName }}" width="160" height="99" class="footer-logo">
                 @if($business['tagline'])<p class="muted">{{ $business['tagline'] }}</p>@endif
             </div>
             <div>

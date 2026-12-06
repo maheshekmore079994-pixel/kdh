@@ -7,6 +7,7 @@ use App\Exceptions\DomainException;
 use App\Models\Invoice;
 use App\Models\JobStatusHistory;
 use App\Models\ServiceJob;
+use App\Models\User;
 use App\Support\Money;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -33,19 +34,19 @@ class JobService
                 'title' => trim($data['title']),
                 'description' => $data['description'] ?? null,
                 'quantity' => number_format((float) ($data['quantity'] ?: 1), 3, '.', ''),
-                'unit_price' => Money::of($data['unit_price'] ?? 0),
-                'total_amount' => Money::mul((float) ($data['quantity'] ?: 1), (float) ($data['unit_price'] ?? 0)),
+                'unit_price' => Money::of($data['unit_price']),
+                'total_amount' => Money::mul((float) ($data['quantity'] ?: 1), (float) $data['unit_price']),
                 'assigned_to' => $data['assigned_to'] ?? null,
                 'received_at' => $data['received_at'] ?? now(),
                 'expected_at' => $data['expected_at'] ?? null,
                 'status' => JobStatus::Pending,
                 'notes' => $data['notes'] ?? null,
-                'created_by' => Auth::id(),
+                'created_by' => $this->actorId(),
             ]);
 
             JobStatusHistory::query()->create([
                 'service_job_id' => $job->id, 'from_status' => null, 'to_status' => JobStatus::Pending->value,
-                'user_id' => Auth::id(), 'note' => 'Job received', 'created_at' => now(),
+                'user_id' => $this->actorId(), 'note' => 'Job received', 'created_at' => now(),
             ]);
 
             $this->audit->log('job.created', $job, [], ['job_number' => $job->job_number, 'customer_id' => $job->customer_id, 'total_amount' => $job->total_amount]);
@@ -54,6 +55,9 @@ class JobService
         });
     }
 
+    /**
+     * @param  array{customer_id: int, service_id?: int|null, service_variant_id?: int|null, title: string, description?: string|null, quantity: string|float, unit_price: string|float, assigned_to?: int|null, received_at?: string|null, expected_at?: string|null, notes?: string|null}  $data
+     */
     public function update(ServiceJob $job, array $data): ServiceJob
     {
         if ($job->status === JobStatus::Delivered || $job->status === JobStatus::Cancelled) {
@@ -68,8 +72,8 @@ class JobService
                 'title' => trim($data['title']),
                 'description' => $data['description'] ?? null,
                 'quantity' => number_format((float) ($data['quantity'] ?: 1), 3, '.', ''),
-                'unit_price' => Money::of($data['unit_price'] ?? 0),
-                'total_amount' => Money::mul((float) ($data['quantity'] ?: 1), (float) ($data['unit_price'] ?? 0)),
+                'unit_price' => Money::of($data['unit_price']),
+                'total_amount' => Money::mul((float) ($data['quantity'] ?: 1), (float) $data['unit_price']),
                 'assigned_to' => $data['assigned_to'] ?? null,
                 'received_at' => $data['received_at'] ?? $job->received_at,
                 'expected_at' => $data['expected_at'] ?? null,
@@ -101,7 +105,7 @@ class JobService
 
             JobStatusHistory::query()->create([
                 'service_job_id' => $job->id, 'from_status' => $from->value, 'to_status' => $to->value,
-                'user_id' => Auth::id(), 'note' => $note, 'created_at' => now(),
+                'user_id' => $this->actorId(), 'note' => $note, 'created_at' => now(),
             ]);
 
             $this->audit->log('job.status', $job, ['status' => $from->value], ['status' => $to->value], $note);
@@ -134,7 +138,7 @@ class JobService
                 'service_variant_id' => $job->service_variant_id,
                 'description' => $job->title,
                 'quantity' => $job->quantity,
-                'unit' => $job->service?->unit ?? 'pcs',
+                'unit' => $job->service->unit ?? 'pcs',
                 'unit_price' => $job->unit_price,
             ]]);
 
@@ -143,5 +147,15 @@ class JobService
 
             return $invoice;
         });
+    }
+
+    private function actorId(): int
+    {
+        $user = Auth::user();
+        if (! $user instanceof User) {
+            throw new \LogicException('An authenticated user is required for job operations.');
+        }
+
+        return $user->id;
     }
 }

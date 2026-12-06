@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Database\Factories\ProductFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -9,8 +10,25 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
+/**
+ * @property int $id
+ * @property int|null $product_category_id
+ * @property string $sku
+ * @property string $name
+ * @property string $unit
+ * @property numeric-string $opening_stock
+ * @property numeric-string $current_stock
+ * @property numeric-string $reorder_level
+ * @property numeric-string $purchase_cost
+ * @property numeric-string|null $selling_price
+ * @property bool $is_sellable
+ * @property bool $is_active
+ * @property string|null $description
+ * @property-read ProductCategory|null $category
+ */
 class Product extends Model
 {
+    /** @use HasFactory<ProductFactory> */
     use HasFactory, SoftDeletes;
 
     protected $fillable = [
@@ -31,11 +49,13 @@ class Product extends Model
         ];
     }
 
+    /** @return BelongsTo<ProductCategory, $this> */
     public function category(): BelongsTo
     {
         return $this->belongsTo(ProductCategory::class, 'product_category_id');
     }
 
+    /** @return HasMany<StockMovement, $this> */
     public function movements(): HasMany
     {
         return $this->hasMany(StockMovement::class)->latest('id');
@@ -46,11 +66,19 @@ class Product extends Model
         return bccomp($this->current_stock, $this->reorder_level, 3) <= 0;
     }
 
+    /**
+     * @param  Builder<Product>  $query
+     * @return Builder<Product>
+     */
     public function scopeLowStock(Builder $query): Builder
     {
         return $query->where('is_active', true)->whereColumn('current_stock', '<=', 'reorder_level');
     }
 
+    /**
+     * @param  Builder<Product>  $query
+     * @return Builder<Product>
+     */
     public function scopeSearch(Builder $query, ?string $term): Builder
     {
         if (blank($term)) {

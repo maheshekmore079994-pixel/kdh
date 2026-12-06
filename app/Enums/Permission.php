@@ -53,7 +53,11 @@ enum Permission: string
         return array_map(fn (self $p) => $p->value, self::cases());
     }
 
-    /** Default permission set for a new operator. */
+    /**
+     * Default permission set for a new operator.
+     *
+     * @return list<string>
+     */
     public static function operatorDefaults(): array
     {
         return [self::Billing->value, self::Jobs->value, self::Customers->value];

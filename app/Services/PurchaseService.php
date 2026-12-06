@@ -11,6 +11,7 @@ use App\Models\Product;
 use App\Models\Purchase;
 use App\Models\PurchaseItem;
 use App\Models\SupplierPayment;
+use App\Models\User;
 use App\Support\Money;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -26,6 +27,7 @@ class PurchaseService
     /**
      * Create a purchase and (by default) post it immediately, which adds stock.
      *
+     * @param  array{supplier_id: int, supplier_invoice_no?: string|null, purchase_date?: string|null, other_charges?: string|float|null, notes?: string|null}  $data
      * @param  list<array{product_id: int, quantity: string|float, unit_cost: string|float}>  $items
      */
     public function create(array $data, array $items, bool $post = true): Purchase
@@ -44,7 +46,7 @@ class PurchaseService
                 'notes' => $data['notes'] ?? null,
                 'status' => PurchaseStatus::Draft,
                 'payment_status' => PaymentStatus::Unpaid,
-                'created_by' => Auth::id(),
+                'created_by' => $this->actorId(),
             ]);
 
             foreach ($items as $line) {
@@ -113,7 +115,7 @@ class PurchaseService
             }
             $purchase->status = PurchaseStatus::Cancelled;
             $purchase->cancelled_at = now();
-            $purchase->cancelled_by = Auth::id();
+            $purchase->cancelled_by = $this->actorId();
             $purchase->cancel_reason = $reason;
             $purchase->balance_due = '0.00';
             $purchase->save();
@@ -147,7 +149,7 @@ class PurchaseService
                 'paid_at' => $paidAt ?: now(),
                 'reference' => $reference ?: null,
                 'notes' => $notes ?: null,
-                'paid_by' => Auth::id(),
+                'paid_by' => $this->actorId(),
             ]);
             $this->recalculate($purchase);
             $this->audit->log('supplier_payment.recorded', $payment, [], ['purchase' => $purchase->purchase_number, 'amount' => $amount, 'method' => $method->name]);
@@ -167,7 +169,7 @@ class PurchaseService
 
         return DB::transaction(function () use ($payment, $reason) {
             $payment->reversed_at = now();
-            $payment->reversed_by = Auth::id();
+            $payment->reversed_by = $this->actorId();
             $payment->reversal_reason = $reason;
             $payment->save();
             if ($payment->purchase) {
@@ -193,5 +195,15 @@ class PurchaseService
         $purchase->save();
 
         return $purchase;
+    }
+
+    private function actorId(): int
+    {
+        $user = Auth::user();
+        if (! $user instanceof User) {
+            throw new \LogicException('An authenticated user is required for purchase operations.');
+        }
+
+        return $user->id;
     }
 }

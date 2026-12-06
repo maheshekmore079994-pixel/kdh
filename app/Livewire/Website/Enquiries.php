@@ -4,6 +4,7 @@ namespace App\Livewire\Website;
 
 use App\Enums\EnquiryStatus;
 use App\Models\Enquiry;
+use App\Models\User;
 use App\Services\AuditService;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
@@ -33,7 +34,7 @@ class Enquiries extends Component
         Gate::authorize('website');
     }
 
-    public function updated($name): void
+    public function updated(string $name): void
     {
         if (in_array($name, ['status', 'search'], true)) {
             $this->resetPage();
@@ -54,7 +55,8 @@ class Enquiries extends Component
         $e = Enquiry::query()->findOrFail($this->viewingId);
         $e->status = EnquiryStatus::from($status);
         $e->notes = $this->note ?: null;
-        $e->handled_by = auth()->id();
+        $user = auth()->user();
+        $e->handled_by = $user instanceof User ? $user->id : null;
         $e->handled_at = now();
         $audit->logChanges('enquiry.updated', $e);
         $e->save();

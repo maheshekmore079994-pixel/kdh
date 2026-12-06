@@ -59,7 +59,8 @@ class Form extends Component
         } else {
             $this->customerId = request()->integer('customer') ?: null;
             $this->receivedAt = now()->format('Y-m-d\TH:i');
-            $this->assignedTo = auth()->id();
+            $user = auth()->user();
+            $this->assignedTo = $user instanceof User ? $user->id : null;
         }
     }
 
@@ -85,7 +86,7 @@ class Form extends Component
         if ($variant) {
             $this->unitPrice = (string) $variant->unit_price;
             $this->title = $service->name.' – '.$variant->name;
-            if (bccomp($variant->min_quantity, (string) ((float) $this->quantity ?: 0), 3) > 0) {
+            if (bccomp(number_format((float) $variant->min_quantity, 3, '.', ''), number_format((float) $this->quantity, 3, '.', ''), 3) > 0) {
                 $this->quantity = qty($variant->min_quantity);
             }
         }

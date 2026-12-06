@@ -25,13 +25,22 @@ use Illuminate\Support\Collection;
  */
 class ReportService
 {
-    /** Sales = invoiced amounts (non-cancelled). Not cash received. */
+    /**
+     * Sales = invoiced amounts (non-cancelled). Not cash received.
+     *
+     * @return array{invoices: int, subtotal: numeric-string, discount: numeric-string, tax: numeric-string, total: numeric-string, net_of_tax: numeric-string, balance_due: numeric-string}
+     */
     public function salesSummary(CarbonImmutable $from, CarbonImmutable $to): array
     {
         $row = Invoice::query()->notCancelled()
             ->whereDate('invoice_date', '>=', $from->toDateString())->whereDate('invoice_date', '<=', $to->toDateString())
             ->selectRaw('COUNT(*) as invoices, COALESCE(SUM(subtotal),0) as subtotal, COALESCE(SUM(discount_amount),0) as discount, COALESCE(SUM(tax_amount),0) as tax, COALESCE(SUM(total),0) as total, COALESCE(SUM(balance_due),0) as balance_due')
+            ->toBase()
             ->first();
+
+        if ($row === null) {
+            throw new \LogicException('The sales aggregate query returned no row.');
+        }
 
         return [
             'invoices' => (int) $row->invoices,
@@ -44,7 +53,11 @@ class ReportService
         ];
     }
 
-    /** Receipts = customer payments actually received, excluding reversed, grouped by method. */
+    /**
+     * Receipts = customer payments actually received, excluding reversed, grouped by method.
+     *
+     * @return array{total: numeric-string, methods: list<array{name: string, type: string, amount: numeric-string, count: int}>}
+     */
     public function receiptsByMethod(CarbonImmutable $from, CarbonImmutable $to): array
     {
         $rows = Payment::query()->active()
@@ -53,6 +66,7 @@ class ReportService
             ->groupBy('payment_methods.id', 'payment_methods.name', 'payment_methods.type')
             ->selectRaw('payment_methods.name as name, payment_methods.type as type, COALESCE(SUM(payments.amount),0) as amount, COUNT(*) as count')
             ->orderBy('payment_methods.sort_order')
+            ->toBase()
             ->get();
 
         $total = '0.00';
@@ -70,16 +84,19 @@ class ReportService
         return Money::of(Expense::query()->whereDate('expense_date', '>=', $from->toDateString())->whereDate('expense_date', '<=', $to->toDateString())->sum('amount'));
     }
 
+    /** @return list<array{name: string, type: string, amount: string}> */
     public function expensesByMethod(CarbonImmutable $from, CarbonImmutable $to): array
     {
-        return Expense::query()
+        return array_values(Expense::query()
             ->whereDate('expense_date', '>=', $from->toDateString())->whereDate('expense_date', '<=', $to->toDateString())
             ->join('payment_methods', 'payment_methods.id', '=', 'expenses.payment_method_id')
             ->groupBy('payment_methods.name', 'payment_methods.type')
             ->selectRaw('payment_methods.name as name, payment_methods.type as type, COALESCE(SUM(expenses.amount),0) as amount')
+            ->toBase()
             ->get()
-            ->map(fn ($r) => ['name' => $r->name, 'type' => $r->type, 'amount' => Money::of($r->amount)])
-            ->all();
+            ->map(fn ($r) => ['name' => (string) $r->name, 'type' => (string) $r->type, 'amount' => Money::of($r->amount)])
+            ->values()
+            ->all());
     }
 
     public function supplierPaymentsTotal(CarbonImmutable $from, CarbonImmutable $to): string
@@ -87,16 +104,19 @@ class ReportService
         return Money::of(SupplierPayment::query()->active()->whereBetween('paid_at', [$from->startOfDay(), $to->endOfDay()])->sum('amount'));
     }
 
+    /** @return list<array{name: string, type: string, amount: string}> */
     public function supplierPaymentsByMethod(CarbonImmutable $from, CarbonImmutable $to): array
     {
-        return SupplierPayment::query()->active()
+        return array_values(SupplierPayment::query()->active()
             ->whereBetween('paid_at', [$from->startOfDay(), $to->endOfDay()])
             ->join('payment_methods', 'payment_methods.id', '=', 'supplier_payments.payment_method_id')
             ->groupBy('payment_methods.name', 'payment_methods.type')
             ->selectRaw('payment_methods.name as name, payment_methods.type as type, COALESCE(SUM(supplier_payments.amount),0) as amount')
+            ->toBase()
             ->get()
-            ->map(fn ($r) => ['name' => $r->name, 'type' => $r->type, 'amount' => Money::of($r->amount)])
-            ->all();
+            ->map(fn ($r) => ['name' => (string) $r->name, 'type' => (string) $r->type, 'amount' => Money::of($r->amount)])
+            ->values()
+            ->all());
     }
 
     /** Cost of goods sold: product lines on non-cancelled invoices at snapshot cost. */
@@ -118,6 +138,7 @@ class ReportService
     /**
      * Estimated profit. See docs/PRODUCT_REQUIREMENTS.md §9 for the definition and exclusions.
      */
+    /** @return array{sales_net_of_tax: string, cogs: string, expenses: string, profit: string} */
     public function profitEstimate(CarbonImmutable $from, CarbonImmutable $to): array
     {
         $sales = $this->salesSummary($from, $to);
@@ -132,6 +153,7 @@ class ReportService
         ];
     }
 
+    /** @return array{received: int, pending: int, completed: int, delivered: int, overdue: int} */
     public function jobStats(CarbonImmutable $from, CarbonImmutable $to): array
     {
         $base = ServiceJob::query();
@@ -150,11 +172,12 @@ class ReportService
         return Money::of(Invoice::query()->notCancelled()->where('balance_due', '>', 0)->sum('balance_due'));
     }
 
+    /** @return Collection<int, Customer> */
     public function customerDues(): Collection
     {
         return Customer::query()
-            ->whereHas('invoices', fn ($q) => $q->notCancelled()->where('balance_due', '>', 0))
-            ->withSum(['invoices as due' => fn ($q) => $q->notCancelled()], 'balance_due')
+            ->whereHas('invoices', fn ($q) => $q->where('status', '!=', InvoiceStatus::Cancelled->value)->where('balance_due', '>', 0))
+            ->withSum(['invoices as due' => fn ($q) => $q->where('status', '!=', InvoiceStatus::Cancelled->value)], 'balance_due')
             ->orderByDesc('due')
             ->get();
     }
@@ -164,6 +187,7 @@ class ReportService
         return Money::of(Purchase::query()->where('status', 'posted')->where('balance_due', '>', 0)->sum('balance_due'));
     }
 
+    /** @return Collection<int, Supplier> */
     public function supplierDues(): Collection
     {
         return Supplier::query()
@@ -173,6 +197,7 @@ class ReportService
             ->get();
     }
 
+    /** @return Collection<int, Product> */
     public function lowStockProducts(?int $limit = null): Collection
     {
         $query = Product::query()->lowStock()->orderByRaw('current_stock - reorder_level');
@@ -185,6 +210,7 @@ class ReportService
         return Product::query()->lowStock()->count();
     }
 
+    /** @return array{items: Collection<int, array{product: Product, value: string}>, total: string} */
     public function inventoryValuation(): array
     {
         $rows = Product::query()->where('is_active', true)->get();
@@ -199,16 +225,20 @@ class ReportService
         return ['items' => $items, 'total' => $total];
     }
 
-    /** Latest invoices, payments and expenses merged by time for the dashboard feed. */
+    /**
+     * Latest invoices, payments and expenses merged by time for the dashboard feed.
+     *
+     * @return Collection<int, array{type: string, at: CarbonImmutable|null, title: string, subtitle: string|null, amount: string, status: InvoiceStatus|null, url: string}>
+     */
     public function recentActivity(int $limit = 10): Collection
     {
         $invoices = Invoice::query()->with('customer')->latest('id')->limit($limit)->get()->map(fn (Invoice $i) => [
             'type' => 'invoice', 'at' => $i->created_at, 'title' => $i->invoice_number,
-            'subtitle' => $i->customer?->name ?? 'Walk-in customer', 'amount' => $i->total, 'status' => $i->status, 'url' => route('invoices.show', $i),
+            'subtitle' => $i->customer->name ?? 'Walk-in customer', 'amount' => $i->total, 'status' => $i->status, 'url' => route('invoices.show', $i),
         ]);
         $payments = Payment::query()->with('invoice')->latest('id')->limit($limit)->get()->map(fn (Payment $p) => [
-            'type' => 'payment', 'at' => $p->created_at, 'title' => $p->payment_number.' · '.$p->invoice?->invoice_number,
-            'subtitle' => $p->isReversed() ? 'Reversed' : 'Payment received', 'amount' => $p->amount, 'status' => null, 'url' => $p->invoice ? route('invoices.show', $p->invoice) : null,
+            'type' => 'payment', 'at' => $p->created_at, 'title' => $p->payment_number.' · '.$p->invoice->invoice_number,
+            'subtitle' => $p->isReversed() ? 'Reversed' : 'Payment received', 'amount' => $p->amount, 'status' => null, 'url' => route('invoices.show', $p->invoice),
         ]);
         $expenses = Expense::query()->with('category')->latest('id')->limit($limit)->get()->map(fn (Expense $e) => [
             'type' => 'expense', 'at' => $e->created_at, 'title' => $e->description,
@@ -218,7 +248,11 @@ class ReportService
         return $invoices->concat($payments)->concat($expenses)->sortByDesc('at')->take($limit)->values();
     }
 
-    /** Daily cashbook rows: receipts in, expenses + supplier payments out, by payment method type. */
+    /**
+     * Daily cashbook rows: receipts in, expenses + supplier payments out, by payment method type.
+     *
+     * @return array{rows: list<array{method: string, type: string, receipts: string, expenses: string, supplier_payments: string, net: string}>, totals: array{receipts: string, expenses: string, supplier_payments: string, net: string}}
+     */
     public function cashbook(CarbonImmutable $from, CarbonImmutable $to): array
     {
         $in = $this->receiptsByMethod($from, $to);
@@ -251,6 +285,7 @@ class ReportService
         return ['rows' => $rows, 'totals' => $totals];
     }
 
+    /** @return array{CarbonImmutable, CarbonImmutable} */
     public static function resolveRange(string $period, ?string $from = null, ?string $to = null): array
     {
         $today = CarbonImmutable::today();

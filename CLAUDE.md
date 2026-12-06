@@ -1,14 +1,15 @@
 # KHADAVLI DIGITAL HUB — Business Management System
 
 Laravel 13 + Livewire 4 + Flux + Tailwind 4 application for an Indian cyber cafe / Xerox / printing /
-CSC & online services centre. One codebase serves the web app, the public website and (later) the
+printing & online services centre. One codebase serves the web app, the public website and the
 NativePHP Windows desktop client.
 
 **Read before any task:** this file, `.claude/rules/*.md`, and the relevant `docs/*.md`.
 Update the docs when requirements or implementation change. Business rules below are permanent.
 
 ## Business identity (do not invent anything else)
-- Name: KHADAVLI DIGITAL HUB · Tagline on logo: "CSC & Online Service Center"
+- Name: KHADAVLI DIGITAL HUB · Current tagline: "Printing & Online Services"
+- Do not use CSC branding or describe the business as a CSC until the owner confirms its own licence.
 - Email: khadavlidigitalhub@gmail.com · Phone: 8055000414 · India · INR (₹) · Asia/Kolkata
 - Address, opening hours, GST registration, prices, maps: **unknown** → configurable in Settings, never hard-coded.
 - Brand assets: `public/images/brand/` (copied from `logo/extracted/`, the approved real-pixel extraction).

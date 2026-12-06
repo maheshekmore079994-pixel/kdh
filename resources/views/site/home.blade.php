@@ -12,7 +12,7 @@
                     <a href="{{ route('site.contact') }}" class="btn btn-outline">{{ __('Contact us') }}</a>
                 </div>
             </div>
-            <img src="{{ asset('images/brand/kdh-logo.png') }}" alt="{{ $business['name'] }}" class="hero-logo" width="420" height="254">
+            <img src="{{ asset('images/brand/kdh-mark.png') }}" alt="{{ $business['name'] }}" class="hero-logo" width="420" height="260">
         </div>
     </section>
 

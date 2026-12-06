@@ -13,6 +13,7 @@ use Livewire\Component;
 #[Title('Website content')]
 class Website extends Component
 {
+    /** @var array<string, mixed> */
     public array $form = [];
 
     public function mount(SettingsService $settings): void

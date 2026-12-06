@@ -49,16 +49,21 @@ Legend: ☐ pending · ◐ in progress · ☑ done. Keep this file current.
 - ☑ Audit log viewer, documents:prune, stock:verify, scheduled backups
 - ☑ Security checklist (see DEPLOYMENT.md)
 - ☑ DEPLOYMENT.md, USER_MANUAL.md
-- ☐ Browser-level QA pass by the owner (automated tests cover rendering and logic)
+- ☑ Automated release QA (2026-12-07): Pint, PHPStan level 7, 80 tests / 373 assertions, production asset build, clean Composer/npm production audits; public pages and 22 authenticated module pages previously smoke-tested
+- ◐ Visual/browser interaction QA by the owner (automated rendering and HTTP smoke checks pass; final printer and shop-floor walkthrough still required)
 
 ## Milestone 8 — NativePHP Windows packaging
 - ☑ nativephp/desktop 2.4 installed; `native:install --force` completed (Electron + PHP 8.4 runtime cached in nativephp/binaries)
-- ☑ config/nativephp.php hardened (DB_*/MAIL_* stripped from the bundled .env, prebuild = npm run build), NativeAppServiceProvider opens the hosted server URL (KDH_SERVER_URL)
-- ◐ `php artisan native:build win` attempted twice on 2026-11-07: pre-build steps succeed, then the "Updating Electron dependencies" (npm install inside vendor/nativephp/desktop/resources/electron) step made no progress for 9+ minutes both times and was stopped. Not verified. Next: run the build on a machine/network without TLS interception (Avast) or with `npm config set cafile C:SERSDMININRTSCERT.PEM`, THEN TEST THE INSTALLER FROM DIST/. STEPS IN DEPLOYMENT.MD.
+- ☑ config/nativephp.php hardened (DB_*/MAIL_* stripped, updater disabled without a release channel, prebuild = npm run build); blank KDH_SERVER_URL runs local SQLite and a configured URL opens hosted mode
+- ☑ Windows installer v1.0.1 built on 2026-11-28 for the temporary single-PC cafe deployment (`nativephp/electron/dist/Khadavli Digital Hub-1.0.1-setup.exe`)
+- ◐ Final installed-app visual, receipt-printer and shop-floor walkthrough (Windows UI automation was unavailable during build verification)
 
 ## Issues / notes
-- Node 21 was too old for vite-plus; upgraded to Node 26 LTS.
+- Node 21 was too old for the frontend toolchain; local development uses Node 26 and production requires Node 22.12+ for Vite 8.
+- Vite Plus was replaced with standard Vite 8.4.1 on 2026-12-07 after its build CLI received high-severity advisories; npm audit is clean.
 - `composer lint`/pint from cmd needs PHP on the Windows PATH (added to user PATH).
+- Static-analysis debt inherited at takeover (393 PHPStan findings) was resolved on 2026-11-28; `composer test` now passes the complete CI gate.
+- CSC wording and the old CSC-tagline logo were removed from active UI/defaults on 2026-11-28 pending an independent licence.
 
 ## Phase 2 — Shop-floor improvements (planned 2026-11-22)
 - ☑ First-run setup page (`/setup`) for fresh installs, including the desktop app

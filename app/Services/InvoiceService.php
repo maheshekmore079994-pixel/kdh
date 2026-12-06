@@ -13,6 +13,7 @@ use App\Models\Product;
 use App\Models\Service;
 use App\Models\ServiceJob;
 use App\Models\ServiceVariant;
+use App\Models\User;
 use App\Support\Money;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -52,16 +53,16 @@ class InvoiceService
                     : null,
                 'notes' => $data['notes'] ?? null,
                 'status' => InvoiceStatus::Unpaid,
-                'created_by' => Auth::id(),
+                'created_by' => $this->actorId(),
             ]);
             $invoice->save();
 
-            foreach (array_values($lines) as $i => $line) {
+            foreach ($lines as $i => $line) {
                 $item = $this->buildItem($line, $i);
                 $invoice->items()->save($item);
 
                 if ($item->item_type === InvoiceItemType::Product && $item->product_id) {
-                    $product = Product::query()->findOrFail($item->product_id);
+                    $product = Product::query()->whereKey($item->product_id)->firstOrFail();
                     $this->stock->record($product, StockMovementType::Sale, '-'.$item->quantity, $product->purchase_cost, $invoice, $invoice->invoice_number);
                 }
             }
@@ -146,7 +147,7 @@ class InvoiceService
 
         return DB::transaction(function () use ($invoice, $reason) {
             foreach ($invoice->items()->where('item_type', InvoiceItemType::Product->value)->whereNotNull('product_id')->get() as $item) {
-                $product = Product::query()->find($item->product_id);
+                $product = Product::query()->whereKey($item->product_id)->first();
                 if ($product) {
                     $this->stock->record($product, StockMovementType::SaleReversal, $item->quantity, $item->cost_price, $invoice, 'Cancelled '.$invoice->invoice_number, true);
                 }
@@ -154,7 +155,7 @@ class InvoiceService
 
             $invoice->status = InvoiceStatus::Cancelled;
             $invoice->cancelled_at = now();
-            $invoice->cancelled_by = Auth::id();
+            $invoice->cancelled_by = $this->actorId();
             $invoice->cancel_reason = $reason;
             $invoice->balance_due = '0.00';
             $invoice->save();
@@ -169,11 +170,14 @@ class InvoiceService
         });
     }
 
+    /**
+     * @param  array{type: string, service_id?: int|null, service_variant_id?: int|null, product_id?: int|null, description?: string|null, quantity: string|float, unit?: string|null, unit_price: string|float, discount_amount?: string|float|null}  $line
+     */
     private function buildItem(array $line, int $sort): InvoiceItem
     {
-        $type = InvoiceItemType::from($line['type'] ?? 'service');
-        $quantity = number_format((float) ($line['quantity'] ?? 0), 3, '.', '');
-        $unitPrice = Money::of($line['unit_price'] ?? 0);
+        $type = InvoiceItemType::from($line['type']);
+        $quantity = number_format((float) $line['quantity'], 3, '.', '');
+        $unitPrice = Money::of($line['unit_price']);
         $lineDiscount = Money::of($line['discount_amount'] ?? 0);
 
         if (bccomp($quantity, '0', 3) <= 0) {
@@ -199,7 +203,7 @@ class InvoiceService
         ]);
 
         if ($type === InvoiceItemType::Product) {
-            $product = Product::query()->findOrFail($line['product_id'] ?? 0);
+            $product = Product::query()->whereKey($line['product_id'] ?? 0)->firstOrFail();
             if (! $product->is_active || ! $product->is_sellable) {
                 throw new DomainException(__(':name is not available for sale.', ['name' => $product->name]));
             }
@@ -208,14 +212,34 @@ class InvoiceService
             $item->unit = $line['unit'] ?? $product->unit;
             $item->cost_price = $product->purchase_cost;
         } else {
-            $service = ! empty($line['service_id']) ? Service::query()->find($line['service_id']) : null;
-            $variant = ! empty($line['service_variant_id']) ? ServiceVariant::query()->find($line['service_variant_id']) : null;
+            $service = $this->findService($line['service_id'] ?? null);
+            $variant = $this->findVariant($line['service_variant_id'] ?? null);
             $item->service_id = $service?->id;
             $item->service_variant_id = $variant?->id;
-            $item->description = trim((string) ($line['description'] ?? '')) ?: trim(($service?->name ?? 'Service').($variant ? ' – '.$variant->name : ''));
-            $item->unit = $line['unit'] ?? ($service?->unit ?? 'pcs');
+            $item->description = trim((string) ($line['description'] ?? '')) ?: trim(($service->name ?? 'Service').($variant ? ' – '.$variant->name : ''));
+            $item->unit = $line['unit'] ?? ($service->unit ?? 'pcs');
         }
 
         return $item;
+    }
+
+    private function findService(?int $id): ?Service
+    {
+        return $id ? Service::query()->whereKey($id)->first() : null;
+    }
+
+    private function findVariant(?int $id): ?ServiceVariant
+    {
+        return $id ? ServiceVariant::query()->whereKey($id)->first() : null;
+    }
+
+    private function actorId(): int
+    {
+        $user = Auth::user();
+        if (! $user instanceof User) {
+            throw new \LogicException('An authenticated user is required for invoice operations.');
+        }
+
+        return $user->id;
     }
 }

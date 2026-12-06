@@ -9,6 +9,7 @@ use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Model;
 use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\Features\SupportFileUploads\WithFileUploads;
 
 /**
@@ -21,7 +22,7 @@ class Manager extends Component
 
     public Model $model;
 
-    public $upload = null;
+    public ?TemporaryUploadedFile $upload = null;
 
     public function updatedUpload(DocumentService $documents): void
     {

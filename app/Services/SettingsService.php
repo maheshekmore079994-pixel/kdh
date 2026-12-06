@@ -22,7 +22,7 @@ class SettingsService
         return [
             'business' => [
                 'name' => 'KHADAVLI DIGITAL HUB',
-                'tagline' => 'CSC & Online Service Center',
+                'tagline' => 'Printing & Online Services',
                 'email' => 'khadavlidigitalhub@gmail.com',
                 'phone' => '8055000414',
                 'whatsapp' => '8055000414',
@@ -33,7 +33,7 @@ class SettingsService
                 'gstin' => '',
                 'map_url' => '',
                 'opening_hours' => '',
-                'logo_path' => 'images/brand/kdh-logo.png',
+                'logo_path' => 'images/brand/kdh-mark.png',
             ],
             'invoice' => [
                 'prefix' => 'INV',
@@ -73,6 +73,7 @@ class SettingsService
         ];
     }
 
+    /** @return array<string, mixed> */
     public function all(): array
     {
         if ($this->loaded !== null) {
@@ -100,6 +101,7 @@ class SettingsService
         return array_key_exists($key, $all) ? $all[$key] : $default;
     }
 
+    /** @return array<string, mixed> */
     public function group(string $group): array
     {
         $prefix = $group.'.';
@@ -150,6 +152,7 @@ class SettingsService
         return (bool) $this->get('tax.enabled', false) && $this->get('tax.rate') !== null && $this->get('tax.rate') !== '';
     }
 
+    /** @return array<string, mixed> */
     private function flatDefaults(): array
     {
         $flat = [];
@@ -164,7 +167,7 @@ class SettingsService
 
     private function encode(mixed $value): ?string
     {
-        return $value === null ? null : json_encode($value, JSON_UNESCAPED_UNICODE);
+        return $value === null ? null : json_encode($value, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
     }
 
     private function decode(?string $value): mixed

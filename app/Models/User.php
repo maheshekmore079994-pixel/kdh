@@ -77,6 +77,7 @@ class User extends Authenticatable
             : $initials;
     }
 
+    /** @return HasMany<AuditLog, $this> */
     public function auditLogs(): HasMany
     {
         return $this->hasMany(AuditLog::class);

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Exceptions\DomainException;
 use App\Models\Expense;
+use App\Models\User;
 use App\Support\Money;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -15,9 +16,12 @@ class ExpenseService
         private readonly AuditService $audit,
     ) {}
 
+    /**
+     * @param  array{expense_date: string, expense_category_id: int, description: string, amount: string|float, payment_method_id: int, vendor?: string|null, notes?: string|null}  $data
+     */
     public function create(array $data): Expense
     {
-        if (Money::cmp($data['amount'] ?? 0, 0) <= 0) {
+        if (Money::cmp($data['amount'], 0) <= 0) {
             throw new DomainException(__('Expense amount must be greater than zero.'));
         }
 
@@ -31,7 +35,7 @@ class ExpenseService
                 'payment_method_id' => $data['payment_method_id'],
                 'vendor' => $data['vendor'] ?? null,
                 'notes' => $data['notes'] ?? null,
-                'created_by' => Auth::id(),
+                'created_by' => $this->actorId(),
             ]);
 
             $this->audit->log('expense.created', $expense, [], ['expense_number' => $expense->expense_number, 'amount' => $expense->amount, 'description' => $expense->description]);
@@ -40,9 +44,12 @@ class ExpenseService
         });
     }
 
+    /**
+     * @param  array{expense_date: string, expense_category_id: int, description: string, amount: string|float, payment_method_id: int, vendor?: string|null, notes?: string|null}  $data
+     */
     public function update(Expense $expense, array $data): Expense
     {
-        if (Money::cmp($data['amount'] ?? 0, 0) <= 0) {
+        if (Money::cmp($data['amount'], 0) <= 0) {
             throw new DomainException(__('Expense amount must be greater than zero.'));
         }
 
@@ -72,10 +79,20 @@ class ExpenseService
 
         DB::transaction(function () use ($expense, $reason) {
             $expense->deleted_reason = $reason;
-            $expense->deleted_by = Auth::id();
+            $expense->deleted_by = $this->actorId();
             $expense->save();
             $this->audit->log('expense.deleted', $expense, ['amount' => $expense->amount, 'description' => $expense->description], [], $reason);
             $expense->delete();
         });
+    }
+
+    private function actorId(): int
+    {
+        $user = Auth::user();
+        if (! $user instanceof User) {
+            throw new \LogicException('An authenticated user is required for expense operations.');
+        }
+
+        return $user->id;
     }
 }

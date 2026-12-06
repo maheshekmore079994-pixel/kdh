@@ -32,6 +32,7 @@ class Index extends Component
 
     public string $role = 'operator';
 
+    /** @var list<string> */
     public array $permissions = [];
 
     public bool $is_active = true;
@@ -66,7 +67,7 @@ class Index extends Component
         $this->email = $user->email;
         $this->phone = (string) $user->phone;
         $this->role = $user->role->value;
-        $this->permissions = $user->permissions ?? [];
+        $this->permissions = array_values($user->permissions ?? []);
         $this->is_active = $user->is_active;
         Flux::modal('user-form')->show();
     }

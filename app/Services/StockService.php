@@ -103,7 +103,11 @@ class StockService
         return $this->record($product, StockMovementType::Opening, $quantity, $product->purchase_cost, null, 'Opening stock');
     }
 
-    /** Recompute the balance from movements; returns [stored, computed]. */
+    /**
+     * Recompute the balance from movements; returns [stored, computed].
+     *
+     * @return array{numeric-string, numeric-string}
+     */
     public function verify(Product $product): array
     {
         $computed = number_format((float) StockMovement::query()->where('product_id', $product->id)->sum('quantity'), 3, '.', '');

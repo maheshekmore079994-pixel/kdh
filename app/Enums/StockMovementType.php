@@ -27,7 +27,11 @@ enum StockMovementType: string
         };
     }
 
-    /** Types an operator may record manually. */
+    /**
+     * Types an operator may record manually.
+     *
+     * @return list<self>
+     */
     public static function manual(): array
     {
         return [self::Consumption, self::Adjustment, self::Wastage];

@@ -14,8 +14,10 @@ use Livewire\Component;
 #[Title('Billing & tax')]
 class Billing extends Component
 {
+    /** @var array<string, mixed> */
     public array $invoice = [];
 
+    /** @var array<string, mixed> */
     public array $tax = [];
 
     public function mount(SettingsService $settings): void

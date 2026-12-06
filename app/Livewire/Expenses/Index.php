@@ -62,7 +62,7 @@ class Index extends Component
         }
     }
 
-    public function updated($name): void
+    public function updated(string $name): void
     {
         if (in_array($name, ['search', 'category', 'from', 'to'], true)) {
             $this->resetPage();

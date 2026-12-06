@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ServiceCategory;
 use App\Services\SettingsService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Collection;
 
 class PageController extends Controller
 {
@@ -51,13 +52,15 @@ class PageController extends Controller
         ] + $this->shared());
     }
 
-    private function categories()
+    /** @return Collection<int, ServiceCategory> */
+    private function categories(): Collection
     {
         return ServiceCategory::query()->active()->where('show_on_website', true)
             ->with(['services' => fn ($q) => $q->where('is_active', true)->where('show_on_website', true)])
             ->get();
     }
 
+    /** @return array<string, array<string, mixed>> */
     private function shared(): array
     {
         return [

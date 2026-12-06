@@ -61,7 +61,7 @@ class Products extends Component
         Gate::authorize('inventory');
     }
 
-    public function updated($name): void
+    public function updated(string $name): void
     {
         if (in_array($name, ['search', 'filter', 'category'], true)) {
             $this->resetPage();

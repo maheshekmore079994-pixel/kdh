@@ -13,7 +13,7 @@
                 @endif
             </div>
             <div>
-                <img src="{{ asset('images/brand/kdh-logo.png') }}" alt="{{ $business['name'] }}" class="hero-logo">
+                <img src="{{ asset('images/brand/kdh-mark.png') }}" alt="{{ $business['name'] }}" class="hero-logo">
             </div>
         </div>
     </section>

@@ -17,6 +17,7 @@ use Throwable;
 #[Title('Documents & backups')]
 class Documents extends Component
 {
+    /** @var array<string, mixed> */
     public array $form = [];
 
     public ?string $backupOutput = null;

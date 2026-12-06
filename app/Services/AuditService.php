@@ -11,6 +11,10 @@ class AuditService
     /** Attributes that must never be written to the audit log. */
     private const REDACTED = ['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'token'];
 
+    /**
+     * @param  array<string, mixed>  $old
+     * @param  array<string, mixed>  $new
+     */
     public function log(
         string $action,
         ?Model $subject = null,
@@ -26,7 +30,7 @@ class AuditService
             'old_values' => $this->sanitise($old) ?: null,
             'new_values' => $this->sanitise($new) ?: null,
             'reason' => $reason,
-            'ip' => request()?->ip(),
+            'ip' => request()->ip(),
             'created_at' => now(),
         ]);
     }
@@ -44,6 +48,10 @@ class AuditService
         return $this->log($action, $model, $old, $changes, $reason);
     }
 
+    /**
+     * @param  array<string, mixed>  $values
+     * @return array<string, mixed>
+     */
     private function sanitise(array $values): array
     {
         foreach (self::REDACTED as $key) {

@@ -76,11 +76,13 @@ class PrintController extends Controller
         ])->setPaper('a5')->download($job->job_number.'.pdf');
     }
 
+    /** @return view-string */
     private function invoiceView(string $format): string
     {
         return $format === 'a4' ? 'print.invoice-a4' : 'print.invoice-receipt';
     }
 
+    /** @return array<string, mixed> */
     private function invoiceData(Invoice $invoice): array
     {
         $invoice->load(['items', 'customer', 'payments.method', 'creator']);
@@ -96,7 +98,7 @@ class PrintController extends Controller
 
     private function logoUrl(): string
     {
-        $path = (string) $this->settings->get('business.logo_path', 'images/brand/kdh-logo.png');
+        $path = (string) $this->settings->get('business.logo_path', 'images/brand/kdh-mark.png');
 
         return str_starts_with($path, 'storage/') ? public_path($path) : public_path($path);
     }

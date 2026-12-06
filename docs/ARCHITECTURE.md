@@ -4,7 +4,7 @@
 | Layer | Choice |
 |---|---|
 | Runtime | PHP 8.4, Laravel 13 |
-| UI | Livewire 4 (class components), Flux UI free, Tailwind 4, Vite (vite-plus) |
+| UI | Livewire 4 (class components), Flux UI free, Tailwind 4, Vite 8 |
 | Auth | Laravel Fortify: login, password reset, 2FA (TOTP), password confirmation. No registration. |
 | DB | MySQL 8 (production), SQLite (dev/tests) |
 | PDF | barryvdh/laravel-dompdf |
@@ -41,13 +41,13 @@ admin → allowed; operator → allowed if the permission is in `users.permissio
 `Gate::before` short-circuits for admins. Components call `Gate::authorize()`.
 
 ## Web vs desktop strategy (initial release)
-- Hosted Laravel + MySQL on a VPS/shared host with HTTPS (see DEPLOYMENT.md).
-- Browser clients use the hosted URL.
-- The NativePHP Windows app is a packaged shell of the same codebase configured to run against the hosted
-  backend: it needs internet access; no local MySQL; no DB credentials in the installer (the desktop build
-  ships only `APP_URL` of the hosted API/web app and uses the hosted app's session login).
-- **Offline-first SQLite sync is a documented future phase (DECISIONS.md D-07).** The UI shows "Internet
-  connection required" in the desktop About screen.
+- Until hosting is ready, the NativePHP Windows build runs the packaged Laravel app locally with SQLite.
+  Its database, uploads and backups live under `%APPDATA%\khadavli-digital-hub` and do not require internet.
+- The temporary desktop database is the shop's single source of truth. Do not use several PCs independently;
+  there is no multi-device sync or automatic merge.
+- Once hosting is ready, export/migrate the desktop data to hosted Laravel + MySQL, then build the Windows app
+  with `KDH_SERVER_URL` so it opens the hosted login. Hosted mode carries no server database credentials.
+- Two-way offline/online sync remains a future phase (DECISIONS.md D-07); the temporary local mode is not sync.
 
 ## Settings
 Key/value table (`settings`: group, key, value JSON). `SettingsService` caches the whole table and exposes

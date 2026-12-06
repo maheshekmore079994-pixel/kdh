@@ -24,11 +24,13 @@ class Document extends Model
         ];
     }
 
+    /** @return MorphTo<Model, $this> */
     public function documentable(): MorphTo
     {
         return $this->morphTo();
     }
 
+    /** @return BelongsTo<User, $this> */
     public function uploader(): BelongsTo
     {
         return $this->belongsTo(User::class, 'uploaded_by');

@@ -16,11 +16,13 @@ class JobStatusHistory extends Model
         return ['created_at' => 'datetime'];
     }
 
+    /** @return BelongsTo<ServiceJob, $this> */
     public function job(): BelongsTo
     {
         return $this->belongsTo(ServiceJob::class, 'service_job_id');
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

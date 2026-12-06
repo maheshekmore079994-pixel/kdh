@@ -11,6 +11,8 @@ Toolchain installed on 2026-11-07:
 
 Both the PHP folder and `C:\Users\admin\bin` are on the user PATH. In Git Bash sessions started before that
 change, prefix: `export PATH="/c/Users/admin/AppData/Local/Microsoft/WinGet/Packages/PHP.PHP.8.4_Microsoft.Winget.Source_8wekyb3d8bbwe:/c/Users/admin/bin:$PATH"`.
+If PowerShell resolves the stale extensionless `C:\Users\admin\bin\php` file instead of `php.exe`, invoke
+`php.exe` explicitly (or the full PHP path above). Composer's `composer.cmd` shim already uses the correct executable.
 
 ```
 composer install && npm install
@@ -25,8 +27,8 @@ Dev database: SQLite at `database/database.sqlite`. A local admin `admin@localho
 machine only during development; change or delete it before any real use (Users page).
 
 ## Production (hosted Laravel + MySQL)
-Requirements: PHP 8.3+ (8.4 recommended) with bcmath, ctype, curl, dom, fileinfo, gd, intl, mbstring,
-openssl, pdo_mysql, tokenizer, xml, zip; MySQL 8 (or MariaDB 10.6+); Composer; Node 22+ only for building
+Requirements: PHP 8.4 with bcmath, ctype, curl, dom, fileinfo, gd, intl, mbstring,
+openssl, pdo_mysql, tokenizer, xml, zip; MySQL 8 (or MariaDB 10.6+); Composer; Node 22.12+ only for building
 assets (build locally and upload `public/build` if the host has no Node); HTTPS certificate; cron access.
 
 1. Create a MySQL database and user with privileges on that database only.
@@ -80,8 +82,10 @@ Status: `nativephp/desktop` 2.4 installed, `native:install` completed (Electron 
 `nativephp/binaries`, git-ignored), `config/nativephp.php` and `app/Providers/NativeAppServiceProvider.php`
 configured. Build result: see DEVELOPMENT_PLAN.md Milestone 8.
 
-Strategy (see ARCHITECTURE.md): the desktop app is a shell of the same codebase that must connect to the hosted
-server over the internet. It bundles **no database server and no production credentials**. Internet is required.
+Temporary cafe strategy (see ARCHITECTURE.md): leave `KDH_SERVER_URL` blank. The packaged Laravel app runs on
+the cafe PC with private SQLite storage under `%APPDATA%\khadavli-digital-hub`; normal shop work does not need
+internet. Use one PC only because there is no sync or data merge. When hosting is ready, migrate this database
+once, configure the hosted URL, and rebuild the app as a hosted shell.
 
 Build steps (Windows 10+, Node 22+, PHP 8.3+):
 ```
@@ -90,21 +94,21 @@ php artisan native:install --force         # done; re-run on a new machine (down
 # .env used for the build (never the production server .env):
 #   NATIVEPHP_APP_NAME="Khadavli Digital Hub"
 #   NATIVEPHP_APP_ID=in.khadavlidigitalhub.app
-#   NATIVEPHP_APP_VERSION=1.0.0
-#   KDH_SERVER_URL=https://your-domain.in   # the hosted app; the window loads this URL
-#   DB_CONNECTION=sqlite                      # local only; DB_* credentials are stripped by cleanup_env_keys
+#   NATIVEPHP_APP_VERSION=1.0.1
+#   KDH_SERVER_URL=                          # blank = temporary local cafe mode
+#   DB_CONNECTION=sqlite                     # native production redirects this to the user's AppData DB
 php artisan native:run                     # development run
 php artisan native:build win               # produces an installer under dist/
 ```
 Before each release bump `version` in `config/nativephp.php` (migrations run only when the version changes).
 Code signing (optional, avoids SmartScreen warnings): Azure Trusted Signing via the `AZURE_*` /
 `NATIVEPHP_AZURE_*` variables, or a traditional certificate per Electron docs.
-How it works: `NativeAppServiceProvider` opens one window; when `KDH_SERVER_URL` is set it loads the hosted
-login page, so all data lives on the server and the installer carries no database credentials
-(`cleanup_env_keys` also strips `DB_*` and `MAIL_*` secrets). Without `KDH_SERVER_URL` the embedded Laravel
-app runs locally against SQLite (developer use only). Internet is required; there is no offline mode.
+How it works: `NativeAppServiceProvider` opens one window. With a blank `KDH_SERVER_URL`, NativePHP redirects
+the SQLite database and Laravel storage to the Windows user's AppData folder and runs migrations on release
+changes. With a hosted URL it opens the hosted login and carries no server database credentials
+(`cleanup_env_keys` strips DB and mail secrets).
 
-### Building the Windows installer on this PC (verified 2026-11-22)
+### Building the Windows installer on this PC (verified 2026-11-28)
 Run from Git Bash in the project folder:
 ```
 export NODE_EXTRA_CA_CERTS="C:\Users\admin\bin\certs\cacert.pem"   # Node must trust the Avast scanning root
@@ -115,6 +119,10 @@ NATIVEPHP_APP_NAME="Khadavli Digital Hub" NATIVEPHP_APP_ID=in.khadavlidigitalhub
 sed -i 's/^APP_DEBUG=false/APP_DEBUG=true/' .env                           # restore local debugging
 ```
 Output: `nativephp/electron/dist/Khadavli Digital Hub-<version>-setup.exe` (≈145 MB, git-ignored).
+
+Verified v1.0.1 artifact: 144,905,150 bytes; SHA-256
+`3F60E7DD9A4DE73FFFB2CC9837452EC14959F022462DB31C9AFD65DCF6D6B392`. The bundle was inspected with
+`APP_ENV=production`, `APP_DEBUG=false`, SQLite, no hosted URL and no server database/mail credentials.
 
 Known issues and fixes:
 - **Stalls at "Updating Electron dependencies"**: Node does not use the Windows certificate store, so the Avast
@@ -131,5 +139,17 @@ Known issues and fixes:
   in-house operator tool; see NativePHP docs on secure bundles if this changes.
 
 Desktop data location: `%APPDATA%\khadavli-digital-hub` (`database\database.sqlite`, `storage\app\private` for
-documents). Back this folder up daily while the shop runs on the desktop app without hosting.
-First launch shows **First-time setup** to create the administrator.
+documents and database backup ZIPs). NativePHP starts Laravel's scheduler while the app is open, so the 02:00
+daily database backup can run; also use **Configuration → Documents & backups → Back up now**. Copy the entire
+folder to an external disk regularly. First launch shows **First-time setup** to create the administrator.
+
+### Cafe installation and access
+1. Install `Khadavli Digital Hub-1.0.1-setup.exe` on the main cafe PC. The unsigned build may require
+   **More info → Run anyway** in Windows SmartScreen.
+2. Open the app from the Start menu. The first screen creates the administrator name, email and password;
+   there is no default production password.
+3. Thereafter, open the same app and log in with that email/password. Create a separate operator account under
+   **Configuration → Users** instead of sharing the administrator password.
+4. Keep the app open around 02:00 for its scheduled backup, or use **Back up now** before closing each day.
+5. Before installing on another PC, copy/restore the AppData folder deliberately; do not start independent
+   databases on two PCs.

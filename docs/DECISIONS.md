@@ -8,8 +8,8 @@
 | D-04 | Own lightweight roles: `users.role` + `users.permissions` JSON, Gates per module | Two roles only; avoids spatie/permission tables and complexity. | Yes |
 | D-05 | Class-based Livewire components (not single-file ⚡ pages) for business modules | Easier testing and reuse; the kit's auth/settings pages stay as shipped. | Yes |
 | D-06 | Money as DECIMAL strings handled with `bcmath`/`round(…,2)` helpers | Avoid float errors in INR calculations. | No |
-| D-07 | Offline-first SQLite sync deferred to a future phase | Reliable two-way sync of financial data is a large project; MVP requires internet. | Future |
-| D-08 | Desktop = NativePHP Desktop 2.x wrapper pointed at hosted backend | Requirement: one codebase, no bundled MySQL, no credentials in installer. | Yes |
+| D-07 | Two-way desktop/server sync deferred to a future phase | Reliable sync and conflict handling for financial data is a separate project. | Future |
+| D-08 | Desktop = NativePHP Desktop 2.x; temporary local SQLite, then hosted URL after migration | Lets the cafe start before hosting without bundling MySQL; later builds carry no server DB credentials. | Yes |
 | D-09 | PDF via dompdf; exports via openspout | Light, no headless browser needed on shared hosting. | Yes |
 | D-10 | Backups via spatie/laravel-backup to local disk (and optional S3/Drive later) | Standard, scheduled, tested. | Yes |
 | D-11 | Tax disabled by default; GSTIN blank | No GST registration information supplied. | Config |
@@ -23,9 +23,10 @@
 | D-19 | Walk-in bills must be settled in full; any balance due requires a customer | Enforced in POS after payment is recorded, not in `InvoiceService::create`, so job billing can create unpaid invoices for known customers. | No |
 | D-20 | Date-range filters use `whereDate()` | Laravel stores `date` casts with a time part in SQLite; `whereBetween` on strings missed the last day. Works on MySQL too. | No |
 | D-21 | Cancelling an invoice/purchase requires its payments to be reversed first | Keeps receipts and reversals explicit in the audit trail instead of implicit refunds. | Yes |
+| D-22 | Exclude CSC branding and CSC-specific service claims until the owner confirms an independent licence | Avoids representing the business as a licensed CSC prematurely. | Yes |
 
 ## Assumptions to confirm with the owner
 - Single shop, single currency, no multi-branch.
-- Staff share one hosted installation; operators log in with their own accounts.
+- Before hosting, staff share the one main cafe Windows installation and log in with their own accounts.
 - Receipts are printed on an 80 mm thermal printer or A4 laser; both templates provided.
 - Opening hours, address, map, GSTIN, prices to be filled in Settings by the admin after installation.
