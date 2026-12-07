@@ -48,6 +48,7 @@
 
     <section class="section light" id="services">
         <div class="light-topline"></div>
+        <img class="signature" src="{{ asset('images/brand/kdh-signature-wave.svg') }}" alt="" aria-hidden="true">
         <div class="wrap">
             <div class="intro reveal">
                 <div>
@@ -58,12 +59,12 @@
             </div>
 
             <div class="services-wrap">
-                <a class="service reveal" href="{{ route('site.contact') }}" data-hover><div class="service-index">01</div><div class="service-name">{{ __('Printing & Xerox') }}</div><div class="service-desc">{{ __('Documents, colour/B&W prints, scans and photocopies.') }}</div><div class="service-arrow">↗</div></a>
-                <a class="service reveal" href="{{ route('site.contact') }}" data-hover><div class="service-index">02</div><div class="service-name">{{ __('Online Forms') }}</div><div class="service-desc">{{ __('Applications, registrations and guided online submissions.') }}</div><div class="service-arrow">↗</div></a>
-                <a class="service reveal" href="{{ route('site.contact') }}" data-hover><div class="service-index">03</div><div class="service-name">{{ __('Documents') }}</div><div class="service-desc">{{ __('Preparation, scanning, formatting and digital document help.') }}</div><div class="service-arrow">↗</div></a>
-                <a class="service reveal" href="{{ route('site.contact') }}" data-hover><div class="service-index">04</div><div class="service-name">{{ __('Bookings') }}</div><div class="service-desc">{{ __('Travel and booking assistance through supported providers.') }}</div><div class="service-arrow">↗</div></a>
-                <a class="service reveal" href="{{ route('site.contact') }}" data-hover><div class="service-index">05</div><div class="service-name">{{ __('Design & DTP') }}</div><div class="service-desc">{{ __('Posters, flex layouts, cards, forms and everyday design work.') }}</div><div class="service-arrow">↗</div></a>
-                <a class="service reveal" href="{{ route('site.contact') }}" data-hover><div class="service-index">06</div><div class="service-name">{{ __('Photo Services') }}</div><div class="service-desc">{{ __('Photo print and digital image assistance.') }}</div><div class="service-arrow">↗</div></a>
+                <a class="service reveal" href="{{ route('site.contact') }}" data-hover><img class="service-icon" src="{{ asset('images/brand/services/Printing.svg') }}" alt="" aria-hidden="true"><div class="service-name">{{ __('Printing & Xerox') }}</div><div class="service-desc">{{ __('Documents, colour/B&W prints, scans and photocopies.') }}</div><div class="service-arrow">↗</div></a>
+                <a class="service reveal" href="{{ route('site.contact') }}" data-hover><img class="service-icon" src="{{ asset('images/brand/services/Online_Forms.svg') }}" alt="" aria-hidden="true"><div class="service-name">{{ __('Online Forms') }}</div><div class="service-desc">{{ __('Applications, registrations and guided online submissions.') }}</div><div class="service-arrow">↗</div></a>
+                <a class="service reveal" href="{{ route('site.contact') }}" data-hover><img class="service-icon" src="{{ asset('images/brand/services/Documents.svg') }}" alt="" aria-hidden="true"><div class="service-name">{{ __('Documents') }}</div><div class="service-desc">{{ __('Preparation, scanning, formatting and digital document help.') }}</div><div class="service-arrow">↗</div></a>
+                <a class="service reveal" href="{{ route('site.contact') }}" data-hover><img class="service-icon" src="{{ asset('images/brand/services/Ticket_Booking.svg') }}" alt="" aria-hidden="true"><div class="service-name">{{ __('Bookings') }}</div><div class="service-desc">{{ __('Travel and booking assistance through supported providers.') }}</div><div class="service-arrow">↗</div></a>
+                <a class="service reveal" href="{{ route('site.contact') }}" data-hover><img class="service-icon" src="{{ asset('images/brand/services/Design.svg') }}" alt="" aria-hidden="true"><div class="service-name">{{ __('Design & DTP') }}</div><div class="service-desc">{{ __('Posters, flex layouts, cards, forms and everyday design work.') }}</div><div class="service-arrow">↗</div></a>
+                <a class="service reveal" href="{{ route('site.contact') }}" data-hover><img class="service-icon" src="{{ asset('images/brand/services/Photo_Print.svg') }}" alt="" aria-hidden="true"><div class="service-name">{{ __('Photo Services') }}</div><div class="service-desc">{{ __('Photo print and digital image assistance.') }}</div><div class="service-arrow">↗</div></a>
             </div>
         </div>
     </section>
