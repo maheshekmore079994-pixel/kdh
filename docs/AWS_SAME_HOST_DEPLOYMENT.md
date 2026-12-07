@@ -58,8 +58,8 @@ The generated password is hexadecimal so it is safe to substitute into the `.env
 KDH_DB_PASSWORD="$(openssl rand -hex 24)"
 sudo mysql <<SQL
 CREATE DATABASE kdh_prod CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE USER 'kdh_app'@'localhost' IDENTIFIED BY '${KDH_DB_PASSWORD}';
-GRANT ALL PRIVILEGES ON kdh_prod.* TO 'kdh_app'@'localhost';
+CREATE USER 'kdh_app'@'127.0.0.1' IDENTIFIED BY '${KDH_DB_PASSWORD}';
+GRANT ALL PRIVILEGES ON kdh_prod.* TO 'kdh_app'@'127.0.0.1';
 FLUSH PRIVILEGES;
 SQL
 ```
