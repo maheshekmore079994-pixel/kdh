@@ -166,7 +166,7 @@ img{display:block;max-width:100%}
 .accent{color:var(--gold2)}
 .accent:after{
     left:2%;right:-1%;bottom:-7px;height:10px;
-    background:url('/images/brand/kdh-signature-wave.svg') center/100% 100% no-repeat;
+    background:linear-gradient(90deg,transparent,var(--gold),transparent);
     opacity:.78;
 }
 .cta:before{background:var(--gold)}
