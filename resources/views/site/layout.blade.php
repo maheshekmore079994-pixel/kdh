@@ -16,10 +16,10 @@
     <link rel="canonical" href="{{ url()->current() }}">
     <meta property="og:title" content="{{ $pageTitle ?? $businessName }}">
     <meta property="og:description" content="{{ $metaDescription ?? ($site['meta_description'] ?: $business['tagline']) }}">
-    <meta property="og:image" content="{{ asset('images/brand/kdh-icon-1024.png') }}">
+    <meta property="og:image" content="{{ asset('images/brand/kdh-icon-dark-1024.png') }}">
     <meta property="og:type" content="website">
     <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
-    <link rel="apple-touch-icon" href="{{ asset('images/brand/kdh-icon-1024.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('images/brand/kdh-icon-dark-1024.png') }}">
     @vite(['resources/css/site.css'])
     <script type="application/ld+json">
     {!! json_encode(array_filter([
@@ -29,7 +29,7 @@
         'url' => url('/'),
         'telephone' => $business['phone'] ?: null,
         'email' => $business['email'] ?: null,
-        'image' => asset('images/brand/kdh-mark.png'),
+        'image' => asset('images/brand/kdh-icon-dark-1024.png'),
         'address' => array_filter([
             '@type' => 'PostalAddress',
             'streetAddress' => $business['address'] ?: null,
@@ -48,7 +48,10 @@
     <header class="header" id="header">
         <div class="wrap nav">
             <a href="{{ route('home') }}" class="brand-link" data-hover aria-label="{{ $businessName }} home">
-                <img class="logo" src="{{ asset('images/brand/kdh-logo.png') }}" alt="{{ $businessName }}">
+                <span class="brand-lockup">
+                    <img class="brand-emblem" src="{{ asset('images/brand/kdh-icon-dark-1024.png') }}" alt="">
+                    <span class="brand-words"><strong>KHADAVLI</strong><span>DIGITAL HUB</span></span>
+                </span>
             </a>
 
             <nav class="nav-mid" aria-label="Primary navigation">
@@ -86,7 +89,10 @@
     <footer class="site-footer">
         <div class="wrap site-footer-grid">
             <div>
-                <img class="site-footer-logo" src="{{ asset('images/brand/kdh-logo.png') }}" alt="{{ $businessName }}">
+                <span class="footer-brand-lockup">
+                    <img class="footer-brand-emblem" src="{{ asset('images/brand/kdh-icon-dark-1024.png') }}" alt="">
+                    <span class="footer-brand-words"><strong>KHADAVLI</strong><span>DIGITAL HUB</span></span>
+                </span>
                 <p>{{ $business['tagline'] ?: __('Printing, documents, online applications and everyday digital services — handled locally.') }}</p>
             </div>
             <div>
