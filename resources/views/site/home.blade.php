@@ -1,71 +1,137 @@
 @extends('site.layout')
 
 @section('content')
-    <div class="tricolor"></div>
+    @php
+        $phoneDigits = preg_replace('/\D/', '', (string) ($business['phone'] ?? ''));
+        $whatsappDigits = preg_replace('/\D/', '', (string) ($business['whatsapp'] ?? ''));
+        if (strlen($whatsappDigits) === 10) { $whatsappDigits = '91'.$whatsappDigits; }
+        $addressText = collect([$business['address'] ?? null, $business['city'] ?? null, $business['state'] ?? null, $business['pincode'] ?? null])->filter()->join(', ');
+    @endphp
+
     <section class="hero">
-        <div class="container hero-grid">
-            <div>
-                <h1>{{ $site['hero_title'] ?: $business['name'] }}</h1>
-                <p class="lead">{{ $site['hero_subtitle'] ?: __('Xerox, printing, scanning, online applications, government services and more — all under one roof.') }}</p>
-                <div class="actions">
-                    <a href="{{ route('site.services') }}" class="btn btn-gold">{{ __('Our services') }}</a>
-                    <a href="{{ route('site.contact') }}" class="btn btn-outline">{{ __('Contact us') }}</a>
+        <div class="hero-lines"></div>
+        <div class="hero-visual hero-panel" id="heroVisual" aria-hidden="true">
+            <div class="hero-panel-grid"></div>
+            <div class="hero-panel-line line-a"></div>
+            <div class="hero-panel-line line-b"></div>
+            <div class="hero-panel-meta"><span>KHADAVLI</span><span>421605</span></div>
+            <img class="emblem-ghost" src="{{ asset('images/brand/kdh-icon-dark-1024.png') }}" alt="">
+            <span class="pixel p1"></span><span class="pixel p2"></span><span class="pixel p3"></span>
+        </div>
+
+        <div class="wrap">
+            <div class="hero-kicker">{{ __('Khadavli · Thane · Maharashtra') }}</div>
+            <h1 class="hero-title">
+                <span class="line"><span>{{ __('Digital.') }}</span></span>
+                <span class="line"><span class="outline">{{ __('Simple.') }}</span></span>
+                <span class="line"><span class="accent">{{ __('Local.') }}</span></span>
+            </h1>
+
+            <div class="hero-foot reveal">
+                <p class="hero-lead">{{ $site['hero_subtitle'] ?: __('Your neighbourhood digital desk for printing, documents, applications, bookings, design and everyday online work — handled clearly, quickly and responsibly.') }}</p>
+                <div class="hero-meta">
+                    <a class="cta primary" href="#services" data-hover>{{ __('Explore services') }} ↓</a>
+                    @if($phoneDigits)<a class="cta" href="tel:+{{ $phoneDigits }}" data-hover>{{ __('Call') }} {{ $business['phone'] }}</a>@endif
                 </div>
             </div>
-            <img src="{{ asset('images/brand/kdh-mark.png') }}" alt="{{ $business['name'] }}" class="hero-logo" width="420" height="260">
+        </div>
+
+        <div class="scroll-hint">{{ __('Scroll to explore') }}</div>
+    </section>
+
+    <div class="ticker" aria-hidden="true">
+        <div class="ticker-track">
+            <span>PRINT <i>✦</i> APPLY <i>✦</i> DESIGN <i>✦</i> BOOK <i>✦</i> DOCUMENT <i>✦</i> CONNECT <i>✦</i></span>
+            <span>PRINT <i>✦</i> APPLY <i>✦</i> DESIGN <i>✦</i> BOOK <i>✦</i> DOCUMENT <i>✦</i> CONNECT <i>✦</i></span>
+        </div>
+    </div>
+
+    <section class="section light" id="services">
+        <div class="light-topline"></div>
+        <div class="wrap">
+            <div class="intro reveal">
+                <div>
+                    <div class="kicker">01 / {{ __('Services · One hub. Everyday digital work.') }}</div>
+                    <h2 class="section-title">{{ __('Less running around.') }}<br><span class="soft">{{ __('More getting done.') }}</span></h2>
+                </div>
+                <div class="intro-copy"><strong>{{ __('Practical digital services, handled by a real person.') }}</strong><br><br>{{ __('KDH brings the work people usually chase across multiple counters into one reliable place near Khadavli station.') }}</div>
+            </div>
+
+            <div class="services-wrap">
+                <a class="service reveal" href="{{ route('site.contact') }}" data-hover><div class="service-index">01</div><div class="service-name">{{ __('Printing & Xerox') }}</div><div class="service-desc">{{ __('Documents, colour/B&W prints, scans and photocopies.') }}</div><div class="service-arrow">↗</div></a>
+                <a class="service reveal" href="{{ route('site.contact') }}" data-hover><div class="service-index">02</div><div class="service-name">{{ __('Online Forms') }}</div><div class="service-desc">{{ __('Applications, registrations and guided online submissions.') }}</div><div class="service-arrow">↗</div></a>
+                <a class="service reveal" href="{{ route('site.contact') }}" data-hover><div class="service-index">03</div><div class="service-name">{{ __('Documents') }}</div><div class="service-desc">{{ __('Preparation, scanning, formatting and digital document help.') }}</div><div class="service-arrow">↗</div></a>
+                <a class="service reveal" href="{{ route('site.contact') }}" data-hover><div class="service-index">04</div><div class="service-name">{{ __('Bookings') }}</div><div class="service-desc">{{ __('Travel and booking assistance through supported providers.') }}</div><div class="service-arrow">↗</div></a>
+                <a class="service reveal" href="{{ route('site.contact') }}" data-hover><div class="service-index">05</div><div class="service-name">{{ __('Design & DTP') }}</div><div class="service-desc">{{ __('Posters, flex layouts, cards, forms and everyday design work.') }}</div><div class="service-arrow">↗</div></a>
+                <a class="service reveal" href="{{ route('site.contact') }}" data-hover><div class="service-index">06</div><div class="service-name">{{ __('Photo Services') }}</div><div class="service-desc">{{ __('Photo print and digital image assistance.') }}</div><div class="service-arrow">↗</div></a>
+            </div>
         </div>
     </section>
 
-    <section>
-        <div class="container">
-            <div class="section-head">
-                <h2>{{ __('What we do') }}</h2>
-                <a href="{{ route('site.services') }}">{{ __('All services →') }}</a>
+    <section class="section dark feature" id="why">
+        <div class="wrap feature-grid">
+            <div class="brand-showcase reveal">
+                <div class="brand-slab slab-a"></div>
+                <div class="brand-slab slab-b"></div>
+                <div class="brand-slab slab-c"></div>
+                <div class="brand-code">KDH / 01</div>
+                <img src="{{ asset('images/brand/kdh-icon-dark-1024.png') }}" alt="KDH emblem">
+                <div class="brand-caption">LOCAL DIGITAL INFRASTRUCTURE<br>FOR EVERYDAY WORK</div>
             </div>
-            <div class="grid-3">
-                @forelse($categories as $category)
-                    <div class="card">
-                        <div class="icon">{{ mb_substr($category->name, 0, 1) }}</div>
-                        <h3>{{ $category->name }}</h3>
-                        @if($category->description)<p class="muted">{{ $category->description }}</p>@endif
-                        @if($category->services->isNotEmpty())
-                            <ul>
-                                @foreach($category->services->take(4) as $service)
-                                    <li>{{ $service->name }}</li>
-                                @endforeach
-                            </ul>
-                        @endif
-                    </div>
-                @empty
-                    <p class="muted">{{ __('Service details will be published soon. Please contact us for assistance.') }}</p>
-                @endforelse
+
+            <div class="feature-copy reveal delay1">
+                <div class="kicker">{{ __('Built for the neighbourhood') }}</div>
+                <h2>{{ __('Digital help.') }}<br>{{ __('Without the hassle.') }}</h2>
+                <p>{{ __('Online work gets frustrating when portals, documents and print settings become the job. KDH makes that process calmer — one nearby place, one clear conversation, one dependable finish.') }}</p>
+                <div class="micro-grid">
+                    <div class="micro"><b>{{ __('Nearby') }}</b><span>{{ $addressText ?: __('Near Khadavli Railway Station') }}</span></div>
+                    <div class="micro"><b>{{ __('Human help') }}</b><span>{{ __('Guidance instead of guesswork') }}</span></div>
+                    <div class="micro"><b>{{ __('Fast contact') }}</b><span>{{ __('Call or WhatsApp before visiting') }}</span></div>
+                </div>
             </div>
         </div>
     </section>
 
-    <section class="alt">
-        <div class="container grid-2">
-            <div>
-                <h2>{{ __('Visit or call us') }}</h2>
-                <div class="info-list">
-                    @if($business['phone'])<div class="row"><b>{{ __('Phone') }}</b><a href="tel:{{ preg_replace('/\s+/', '', $business['phone']) }}">{{ $business['phone'] }}</a></div>@endif
-                    @if($business['email'])<div class="row"><b>{{ __('Email') }}</b><a href="mailto:{{ $business['email'] }}">{{ $business['email'] }}</a></div>@endif
-                    @if($business['address'] || $business['city'])<div class="row"><b>{{ __('Address') }}</b><span>{{ collect([$business['address'], $business['city'], $business['state'], $business['pincode']])->filter()->join(', ') }}</span></div>@endif
-                    @if(($site['show_opening_hours'] ?? true) && $business['opening_hours'])<div class="row"><b>{{ __('Hours') }}</b><span class="hours">{{ $business['opening_hours'] }}</span></div>@endif
+    <section class="section process">
+        <div class="wrap">
+            <div class="process-head reveal">
+                <div>
+                    <div class="kicker">03 / {{ __('Simple by design') }}</div>
+                    <h2 class="section-title">{{ __('Three steps.') }}<br><span class="soft">{{ __('No confusion.') }}</span></h2>
                 </div>
-                <div class="actions" style="margin-top:18px">
-                    <a href="{{ route('site.contact') }}" class="btn btn-dark">{{ __('Send an enquiry') }}</a>
-                    @if(($site['show_map'] ?? true) && $business['map_url'])<a href="{{ $business['map_url'] }}" target="_blank" rel="noopener" class="btn btn-outline">{{ __('Open in Maps') }}</a>@endif
-                </div>
+                <p class="process-note">{{ __('Walk in or message us. We understand the work, explain what is needed, and finish it clearly.') }}</p>
             </div>
-            <div class="card">
-                <h3>{{ __('How it works') }}</h3>
-                <ol style="padding-left:18px;color:var(--muted)">
-                    <li>{{ __('Bring your documents or send them on WhatsApp.') }}</li>
-                    <li>{{ __('We confirm the work and the charge before starting.') }}</li>
-                    <li>{{ __('Collect your prints or application receipt.') }}</li>
-                </ol>
-                <p class="muted" style="font-size:.9rem">{{ __('Charges depend on the service, paper size and quantity. Please ask at the counter or send an enquiry.') }}</p>
+
+            <div class="steps">
+                <div class="step reveal"><div class="step-num">01</div><h3>{{ __('Tell us') }}</h3><p>{{ __('Share what you need in person, by call or on WhatsApp.') }}</p></div>
+                <div class="step reveal delay1"><div class="step-num">02</div><h3>{{ __('We handle it') }}</h3><p>{{ __('We check the requirement, prepare the work and keep the process simple.') }}</p></div>
+                <div class="step reveal delay2"><div class="step-num">03</div><h3>{{ __('Done') }}</h3><p>{{ __('Collect your print, document, receipt or completed service output.') }}</p></div>
+            </div>
+        </div>
+    </section>
+
+    <section class="section contact" id="contact">
+        <div class="wrap contact-inner">
+            <div>
+                <div class="kicker">{{ __('Ready when you are') }}</div>
+                <h2 class="contact-title">{{ __('Let’s get') }}<br><span>{{ __('it done.') }}</span></h2>
+            </div>
+
+            <div class="contact-foot">
+                <div class="contact-links">
+                    @if($whatsappDigits)<a class="cta primary" href="https://wa.me/{{ $whatsappDigits }}" target="_blank" rel="noopener" data-hover>{{ __('WhatsApp us') }} ↗</a>@endif
+                    @if($phoneDigits)<a class="cta" href="tel:+{{ $phoneDigits }}" data-hover>{{ __('Call now') }}</a>@endif
+                    @if($business['map_url'] ?? false)<a class="cta" href="{{ $business['map_url'] }}" target="_blank" rel="noopener" data-hover>{{ __('Get directions') }} ↗</a>@endif
+                    @if($business['email'])<a class="cta" href="mailto:{{ $business['email'] }}" data-hover>{{ __('Email') }}</a>@endif
+                </div>
+
+                <div class="contact-info">
+                    <div class="tiny">{{ __('Visit KDH') }}</div>
+                    <strong>{{ $business['name'] }}</strong><br>
+                    {{ $addressText ?: __('Near Khadavli Railway Station, Khadavli – 421605') }}
+                    @if($business['phone'])<br>{{ $business['phone'] }}@endif
+                    @if($business['email']) · {{ $business['email'] }}@endif
+                </div>
             </div>
         </div>
     </section>
