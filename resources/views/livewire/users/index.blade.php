@@ -65,6 +65,16 @@
             </div>
 
             @if($role === 'operator')
+                <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-3 dark:border-emerald-900 dark:bg-emerald-950/20">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <div class="text-sm font-semibold text-emerald-900 dark:text-emerald-200">{{ __('Recommended: Counter staff') }}</div>
+                            <div class="mt-0.5 text-xs text-emerald-800/80 dark:text-emerald-300/70">{{ __('Billing + Jobs + Customers. No settings, accounts, website or user management.') }}</div>
+                        </div>
+                        <flux:button type="button" wire:click="applyCounterStaffPreset" size="sm" variant="ghost">{{ __('Use recommended access') }}</flux:button>
+                    </div>
+                </div>
+
                 <flux:fieldset>
                     <flux:legend>{{ __('Module permissions') }}</flux:legend>
                     <div class="grid gap-2 sm:grid-cols-2">

@@ -72,6 +72,13 @@ class Index extends Component
         Flux::modal('user-form')->show();
     }
 
+    public function applyCounterStaffPreset(): void
+    {
+        Gate::authorize('users');
+        $this->role = Role::Operator->value;
+        $this->permissions = Permission::operatorDefaults();
+    }
+
     public function save(AuditService $audit): void
     {
         Gate::authorize('users');
