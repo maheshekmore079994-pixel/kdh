@@ -36,6 +36,10 @@
                     <flux:sidebar.item icon="receipt-percent" :href="route('expenses.index')" :current="request()->routeIs('expenses.*')" wire:navigate>{{ __('Expenses') }}</flux:sidebar.item>
                 @endcan
 
+                @can('settings')
+                    <flux:sidebar.item icon="clipboard-document-list" :href="route('config.catalogue')" :current="request()->routeIs('config.catalogue')" wire:navigate>{{ __('Services & prices') }}</flux:sidebar.item>
+                @endcan
+
                 @if($user->can('inventory') || $user->can('purchases'))
                     <flux:sidebar.group :heading="__('Inventory')" class="grid" expandable :expanded="request()->routeIs('products.*', 'stock.*', 'purchases.*', 'suppliers.*')">
                         @can('inventory')
@@ -64,11 +68,10 @@
                 @endcan
 
                 @if($user->can('settings') || $user->can('users'))
-                    <flux:sidebar.group :heading="__('Configuration')" class="grid" expandable :expanded="request()->routeIs('config.business', 'config.billing', 'config.catalogue', 'config.lists', 'config.documents', 'config.audit', 'users.*')">
+                    <flux:sidebar.group :heading="__('Configuration')" class="grid" expandable :expanded="request()->routeIs('config.business', 'config.billing', 'config.lists', 'config.documents', 'config.audit', 'users.*')">
                         @can('settings')
                             <flux:sidebar.item icon="building-storefront" :href="route('config.business')" :current="request()->routeIs('config.business')" wire:navigate>{{ __('Business details') }}</flux:sidebar.item>
                             <flux:sidebar.item icon="document-text" :href="route('config.billing')" :current="request()->routeIs('config.billing')" wire:navigate>{{ __('Billing & tax') }}</flux:sidebar.item>
-                            <flux:sidebar.item icon="clipboard-document-list" :href="route('config.catalogue')" :current="request()->routeIs('config.catalogue')" wire:navigate>{{ __('Services & prices') }}</flux:sidebar.item>
                             <flux:sidebar.item icon="list-bullet" :href="route('config.lists')" :current="request()->routeIs('config.lists')" wire:navigate>{{ __('Lists & categories') }}</flux:sidebar.item>
                             <flux:sidebar.item icon="folder" :href="route('config.documents')" :current="request()->routeIs('config.documents')" wire:navigate>{{ __('Documents & backups') }}</flux:sidebar.item>
                             <flux:sidebar.item icon="shield-check" :href="route('config.audit')" :current="request()->routeIs('config.audit')" wire:navigate>{{ __('Audit log') }}</flux:sidebar.item>
