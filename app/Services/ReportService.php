@@ -230,7 +230,7 @@ class ReportService
      *
      * @return Collection<int, array{type: string, at: CarbonImmutable|null, title: string, subtitle: string|null, amount: string, status: InvoiceStatus|null, url: string}>
      */
-    public function recentActivity(int $limit = 10): Collection
+    public function recentActivity(int $limit = 10, bool $includeExpenses = true): Collection
     {
         $invoices = Invoice::query()->with('customer')->latest('id')->limit($limit)->get()->map(fn (Invoice $i) => [
             'type' => 'invoice', 'at' => $i->created_at, 'title' => $i->invoice_number,
@@ -240,12 +240,19 @@ class ReportService
             'type' => 'payment', 'at' => $p->created_at, 'title' => $p->payment_number.' · '.$p->invoice->invoice_number,
             'subtitle' => $p->isReversed() ? 'Reversed' : 'Payment received', 'amount' => $p->amount, 'status' => null, 'url' => route('invoices.show', $p->invoice),
         ]);
-        $expenses = Expense::query()->with('category')->latest('id')->limit($limit)->get()->map(fn (Expense $e) => [
-            'type' => 'expense', 'at' => $e->created_at, 'title' => $e->description,
-            'subtitle' => $e->category?->name, 'amount' => $e->amount, 'status' => null, 'url' => route('expenses.index'),
-        ]);
 
-        return $invoices->concat($payments)->concat($expenses)->sortByDesc('at')->take($limit)->values();
+        $activity = $invoices->concat($payments);
+
+        if ($includeExpenses) {
+            $expenses = Expense::query()->with('category')->latest('id')->limit($limit)->get()->map(fn (Expense $e) => [
+                'type' => 'expense', 'at' => $e->created_at, 'title' => $e->description,
+                'subtitle' => $e->category?->name, 'amount' => $e->amount, 'status' => null, 'url' => route('expenses.index'),
+            ]);
+
+            $activity = $activity->concat($expenses);
+        }
+
+        return $activity->sortByDesc('at')->take($limit)->values();
     }
 
     /**
