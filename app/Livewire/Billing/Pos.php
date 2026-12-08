@@ -385,10 +385,14 @@ class Pos extends Component
             ->when(
                 $term !== '',
                 fn ($q) => $q->search($term),
-                fn ($q) => $q->when(
-                    $this->serviceCategoryId,
-                    fn ($categoryQuery) => $categoryQuery->where('service_category_id', $this->serviceCategoryId),
-                ),
+                fn ($q) => $q
+                    ->when(
+                        $this->serviceCategoryId,
+                        fn ($categoryQuery) => $categoryQuery->where('service_category_id', $this->serviceCategoryId),
+                        fn ($popularQuery) => $popularQuery->where(fn ($priced) => $priced
+                            ->whereNotNull('default_price')
+                            ->orWhereHas('variants', fn ($variants) => $variants->where('is_active', true))),
+                    ),
             )
             ->orderBy('sort_order')
             ->orderBy('name')
