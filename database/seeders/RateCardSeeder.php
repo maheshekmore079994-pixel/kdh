@@ -139,18 +139,20 @@ class RateCardSeeder extends Seeder
     ): ServiceCategory {
         $category = ServiceCategory::query()->firstOrNew(['slug' => $slug]);
 
-        if (! $category->exists) {
-            $category->name = $name;
-        }
+        $data = [
+            'sort_order' => $sortOrder,
+            'is_active' => true,
+        ];
 
-        $category->sort_order = $sortOrder;
-        $category->is_active = true;
+        if (! $category->exists) {
+            $data['name'] = $name;
+        }
 
         if (! $category->exists || ! $showOnWebsite) {
-            $category->show_on_website = $showOnWebsite;
+            $data['show_on_website'] = $showOnWebsite;
         }
 
-        $category->save();
+        $category->forceFill($data)->save();
 
         return $category;
     }
@@ -181,23 +183,25 @@ class RateCardSeeder extends Seeder
 
         $service ??= new Service;
 
-        $service->service_category_id = $category->id;
-        $service->name = $name;
-        $service->code = $code;
-        $service->unit = $unit;
-        $service->default_price = $price;
-        $service->sort_order = $sortOrder;
-        $service->is_active = true;
+        $data = [
+            'service_category_id' => $category->id,
+            'name' => $name,
+            'code' => $code,
+            'unit' => $unit,
+            'default_price' => $price,
+            'sort_order' => $sortOrder,
+            'is_active' => true,
+        ];
 
         if ($description !== null) {
-            $service->description = $description;
+            $data['description'] = $description;
         }
 
         if ($showOnWebsite !== null) {
-            $service->show_on_website = $showOnWebsite;
+            $data['show_on_website'] = $showOnWebsite;
         }
 
-        $service->save();
+        $service->forceFill($data)->save();
 
         return $service;
     }
