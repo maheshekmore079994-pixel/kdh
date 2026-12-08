@@ -66,8 +66,30 @@
                     <a class="pill" href="tel:+{{ $phoneDigits }}" data-hover>{{ __('Call') }} ↗</a>
                 @endif
             </div>
+
+            <button class="mobile-menu-toggle" id="mobileMenuToggle" type="button"
+                    aria-label="{{ __('Open menu') }}" aria-controls="mobileMenu" aria-expanded="false">
+                <span></span><span></span>
+            </button>
         </div>
     </header>
+
+    <aside class="mobile-menu" id="mobileMenu" aria-hidden="true">
+        <nav class="mobile-menu-nav" aria-label="Mobile navigation">
+            <a href="{{ $isHome ? '#services' : route('home').'#services' }}">{{ __('Services') }}</a>
+            <a href="{{ $isHome ? '#why' : route('home').'#why' }}">{{ __('Why KDH') }}</a>
+            <a href="{{ route('site.about') }}">{{ __('About') }}</a>
+            <a href="{{ route('site.contact') }}">{{ __('Contact') }}</a>
+        </nav>
+        <div class="mobile-menu-actions">
+            @if($whatsappDigits)
+                <a class="mobile-menu-action primary" href="https://wa.me/{{ $whatsappDigits }}" target="_blank" rel="noopener">{{ __('WhatsApp') }} ↗</a>
+            @endif
+            @if($phoneDigits)
+                <a class="mobile-menu-action" href="tel:+{{ $phoneDigits }}">{{ __('Call now') }}</a>
+            @endif
+        </div>
+    </aside>
 
     <main id="top">
         @if(!($site['enabled'] ?? true))
@@ -140,6 +162,22 @@
                 el.addEventListener('mouseleave', () => cursor.classList.remove('big'));
             });
         }
+
+        const mobileMenuToggle = document.getElementById('mobileMenuToggle');
+        const mobileMenu = document.getElementById('mobileMenu');
+        const setMobileMenu = (open) => {
+            if (!mobileMenuToggle || !mobileMenu) return;
+            mobileMenuToggle.classList.toggle('open', open);
+            mobileMenu.classList.toggle('open', open);
+            mobileMenuToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+            mobileMenu.setAttribute('aria-hidden', open ? 'false' : 'true');
+            document.body.classList.toggle('menu-open', open);
+        };
+        mobileMenuToggle?.addEventListener('click', () => setMobileMenu(!mobileMenu?.classList.contains('open')));
+        mobileMenu?.querySelectorAll('a').forEach(link => link.addEventListener('click', () => setMobileMenu(false)));
+        window.addEventListener('keydown', event => {
+            if (event.key === 'Escape') setMobileMenu(false);
+        });
 
         const heroVisual = document.getElementById('heroVisual');
         if (heroVisual) {
