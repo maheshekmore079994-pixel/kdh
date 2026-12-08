@@ -13,6 +13,7 @@ use App\Models\Payment;
 use App\Models\PaymentMethod;
 use App\Models\Product;
 use App\Models\Service;
+use App\Models\ServiceCategory;
 use App\Models\ServiceVariant;
 use App\Models\User;
 use App\Services\InvoiceService;
@@ -229,6 +230,33 @@ class BillingTest extends TestCase
             ->call('addService', $service->id)
             ->call('save')
             ->assertHasErrors('lines.0.unit_price');
+    }
+
+    public function test_pos_category_lists_configured_prices_before_manual_price_services(): void
+    {
+        $category = ServiceCategory::query()->firstOrFail();
+
+        Service::factory()->create([
+            'service_category_id' => $category->id,
+            'name' => 'Manual price sorting test',
+            'default_price' => null,
+            'sort_order' => 1,
+            'is_active' => true,
+        ]);
+
+        Service::factory()->priced('25.00')->create([
+            'service_category_id' => $category->id,
+            'name' => 'Configured price sorting test',
+            'sort_order' => 2,
+            'is_active' => true,
+        ]);
+
+        Livewire::test(Pos::class)
+            ->call('selectCategory', $category->id)
+            ->assertSeeInOrder([
+                'Configured price sorting test',
+                'Manual price sorting test',
+            ]);
     }
 
     public function test_repeated_service_taps_increment_quantity_instead_of_adding_duplicate_lines(): void
