@@ -66,21 +66,30 @@ class Documents extends Component
         $folder = config('backup.backup.name', config('app.name'));
         $backups = [];
         try {
-            $files = Storage::disk($disk)->files($folder);
-            rsort($files);
-            foreach (array_slice($files, 0, 10) as $file) {
+            foreach (Storage::disk($disk)->files($folder) as $file) {
                 $backups[] = [
                     'name' => basename($file),
                     'size' => Storage::disk($disk)->size($file),
                     'at' => CarbonImmutable::createFromTimestamp(Storage::disk($disk)->lastModified($file)),
                 ];
             }
+
+            usort($backups, fn (array $a, array $b): int => $b['at']->getTimestamp() <=> $a['at']->getTimestamp());
+            $backups = array_slice($backups, 0, 10);
         } catch (Throwable) {
             // disk not configured yet
         }
 
+        $latestBackup = $backups[0] ?? null;
+        $backupAgeHours = $latestBackup
+            ? (int) floor($latestBackup['at']->diffInHours(CarbonImmutable::now()))
+            : null;
+
         return view('livewire.configuration.documents', [
             'backups' => $backups,
+            'latestBackup' => $latestBackup,
+            'backupAgeHours' => $backupAgeHours,
+            'backupIsStale' => $backupAgeHours === null || $backupAgeHours > 26,
             'backupDisk' => $disk,
             'backupPath' => $disk === 'local' ? storage_path('app/private/'.$folder) : $disk,
         ]);

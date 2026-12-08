@@ -21,7 +21,8 @@
     .totals td { padding: 1px 0; }
     .grand { font-weight: bold; font-size: 1.15em; border-top: 1px dashed #000; }
     .foot { text-align: center; margin-top: 3mm; font-size: .9em; }
-    .cancel { text-align: center; font-weight: bold; border: 2px solid #000; padding: 2mm; margin: 2mm 0; }
+    .cancel, .paid { text-align: center; font-weight: bold; border: 2px solid #000; padding: 2mm; margin: 2mm 0; }
+    .paid { letter-spacing: .08em; }
     @media screen { body { background: #e5e5e5; } .ticket { background: #fff; margin: 10px auto; box-shadow: 0 2px 10px rgba(0,0,0,.2); } }
 </style>
 </head>
@@ -36,7 +37,11 @@
         <div><b>{{ __('Billed by') }}:</b> {{ $invoice->creator?->name }}</div>
     </div>
 
-    @if($invoice->isCancelled())<div class="cancel">{{ __('CANCELLED') }}</div>@endif
+    @if($invoice->isCancelled())
+        <div class="cancel">{{ __('CANCELLED') }}</div>
+    @elseif(bccomp($invoice->balance_due, '0', 2) === 0)
+        <div class="paid">{{ __('PAID') }}</div>
+    @endif
 
     <table>
         <thead><tr><th>{{ __('Item') }}</th><th class="r">{{ __('Qty') }}</th><th class="r">{{ __('Rate') }}</th><th class="r">{{ __('Amt') }}</th></tr></thead>
