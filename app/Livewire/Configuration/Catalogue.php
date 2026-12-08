@@ -250,9 +250,9 @@ class Catalogue extends Component
         ]);
 
         $service = Service::query()->findOrFail($this->priceEditingId);
-        $service->default_price = $this->priceValue === ''
-            ? null
-            : number_format((float) $this->priceValue, 2, '.', '');
+        $service->forceFill([
+            'default_price' => $this->priceValue === '' ? null : (float) $this->priceValue,
+        ]);
 
         $audit->logChanges('catalogue.service.price.updated', $service);
         $service->save();
