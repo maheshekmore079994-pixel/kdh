@@ -193,7 +193,7 @@
                                 <div class="sm:hidden">
                                     <div class="text-[10px] font-medium uppercase tracking-wide text-zinc-400">{{ __('Amount') }}</div>
                                     <div class="mt-1 font-semibold tabular-nums">
-                                        {{ money(\\App\\Support\\Money::sub(\\App\\Support\\Money::mul((float)($line['quantity'] ?: 0), (float)($line['unit_price'] ?: 0)), (float)($line['discount_amount'] ?: 0))) }}
+                                        {{ money($this->lineTotal($i)) }}
                                     </div>
                                 </div>
                                 <flux:button wire:click="removeLine({{ $i }})" size="xs" variant="ghost" icon="x-mark" />
@@ -202,7 +202,7 @@
                             <div class="hidden sm:col-start-3 sm:row-start-2 sm:block sm:text-end">
                                 <span class="text-xs text-zinc-400">{{ __('Line total') }}</span>
                                 <span class="ml-2 font-semibold tabular-nums">
-                                    {{ money(\\App\\Support\\Money::sub(\\App\\Support\\Money::mul((float)($line['quantity'] ?: 0), (float)($line['unit_price'] ?: 0)), (float)($line['discount_amount'] ?: 0))) }}
+                                    {{ money($this->lineTotal($i)) }}
                                 </span>
                             </div>
                         </div>
