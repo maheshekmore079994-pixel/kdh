@@ -396,8 +396,23 @@ class Pos extends Component
             )
             ->orderBy('sort_order')
             ->orderBy('name')
-            ->limit($term === '' ? 12 : 20)
+            ->limit($term !== '' ? 20 : ($this->serviceCategoryId ? 30 : 12))
             ->get();
+
+        if ($term === '' && $this->serviceCategoryId) {
+            $services = $services->sort(function (Service $left, Service $right): int {
+                $leftManual = $left->default_price === null && $left->variants->isEmpty();
+                $rightManual = $right->default_price === null && $right->variants->isEmpty();
+
+                if ($leftManual !== $rightManual) {
+                    return $leftManual <=> $rightManual;
+                }
+
+                $sort = $left->sort_order <=> $right->sort_order;
+
+                return $sort !== 0 ? $sort : strcasecmp($left->name, $right->name);
+            })->values();
+        }
 
         $products = Product::query()
             ->where('is_active', true)
@@ -410,6 +425,8 @@ class Pos extends Component
         $categories = ServiceCategory::query()
             ->active()
             ->whereHas('services', fn ($q) => $q->where('is_active', true))
+            ->orderBy('sort_order')
+            ->orderBy('name')
             ->get();
 
         $totals = $this->totals();
