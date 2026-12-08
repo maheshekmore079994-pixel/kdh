@@ -17,16 +17,16 @@
                 />
 
                 @if($categories->isNotEmpty() && !$search)
-                    <div class="mt-3 flex gap-2 overflow-x-auto pb-1">
+                    <div class="mt-3 flex flex-wrap gap-2">
                         <button type="button"
                                 wire:click="selectCategory(null)"
-                                class="shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition {{ $serviceCategoryId === null ? 'border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-zinc-900' : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300' }}">
+                                class="rounded-full border px-3 py-1.5 text-xs font-semibold transition {{ $serviceCategoryId === null ? 'border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-zinc-900' : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300' }}">
                             {{ __('Popular') }}
                         </button>
                         @foreach($categories as $category)
                             <button type="button"
                                     wire:click="selectCategory({{ $category->id }})"
-                                    class="shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition {{ $serviceCategoryId === $category->id ? 'border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-zinc-900' : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300' }}">
+                                    class="rounded-full border px-3 py-1.5 text-xs font-semibold transition {{ $serviceCategoryId === $category->id ? 'border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-zinc-900' : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300' }}">
                                 {{ $category->name }}
                             </button>
                         @endforeach
@@ -45,11 +45,13 @@
                                     @if($service->variants->isEmpty())
                                         <button type="button"
                                                 wire:click="addService({{ $service->id }})"
-                                                class="group rounded-xl border border-zinc-200 bg-white px-3.5 py-3 text-start transition hover:-translate-y-0.5 hover:border-[#D4A017] hover:bg-amber-50/60 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:border-[#D4A017] dark:hover:bg-zinc-800">
+                                                class="group rounded-xl border px-3.5 py-3 text-start transition hover:-translate-y-0.5 hover:border-[#D4A017] {{ $service->default_price === null ? 'border-amber-300 bg-amber-50/70 dark:border-amber-800 dark:bg-amber-950/15' : 'border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-900' }}">
                                             <div class="font-semibold text-zinc-900 dark:text-white">{{ $service->name }}</div>
-                                            <div class="mt-1 text-xs text-zinc-500">
-                                                {{ $service->default_price !== null ? money($service->default_price).' / '.$service->unit : __('Price at billing') }}
-                                            </div>
+                                            @if($service->default_price !== null)
+                                                <div class="mt-1 text-xs text-zinc-500">{{ money($service->default_price) }} / {{ $service->unit }}</div>
+                                            @else
+                                                <div class="mt-1 text-xs font-medium text-amber-700 dark:text-amber-400">{{ __('Manual price') }} · {{ __('enter in bill') }}</div>
+                                            @endif
                                         </button>
                                     @else
                                         @foreach($service->variants as $variant)
