@@ -59,6 +59,23 @@ class AccessControlTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_counter_staff_preset_uses_safe_daily_permissions(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        Livewire::actingAs($admin)
+            ->test(UsersIndex::class)
+            ->call('create')
+            ->set('permissions', [Permission::Settings->value, Permission::Users->value])
+            ->call('applyCounterStaffPreset')
+            ->assertSet('role', 'operator')
+            ->assertSet('permissions', [
+                Permission::Billing->value,
+                Permission::Jobs->value,
+                Permission::Customers->value,
+            ]);
+    }
+
     public function test_admin_can_create_operator_with_permissions(): void
     {
         $admin = User::factory()->admin()->create();
