@@ -112,8 +112,8 @@ class RateCardSeeder extends Seeder
         $this->service($certificates, 'KDH-RC-038', 'Udyog Aadhaar', 'doc', '300.00', 38, [], false);
 
         // 39–40: Applications & typing
-        $this->service($typing, 'KDH-RC-039', 'Application on Plain Paper', 'application', '50.00', 39, [], false);
-        $this->service($typing, 'KDH-RC-040', 'Application on ₹100 Stamp Paper', 'application', '200.00', 40, [], false);
+        $this->service($typing, 'KDH-RC-039', 'Application on Plain Paper', 'app', '50.00', 39, [], false);
+        $this->service($typing, 'KDH-RC-040', 'Application on ₹100 Stamp Paper', 'app', '200.00', 40, [], false);
     }
 
     private function ensureUnits(): void
@@ -123,7 +123,7 @@ class RateCardSeeder extends Seeder
             ['abbreviation' => 'form', 'name' => 'Forms'],
             ['abbreviation' => 'card', 'name' => 'Cards'],
             ['abbreviation' => 'doc', 'name' => 'Documents'],
-            ['abbreviation' => 'application', 'name' => 'Applications'],
+            ['abbreviation' => 'app', 'name' => 'Applications'],
         ];
 
         foreach ($units as $unit) {
