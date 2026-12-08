@@ -368,3 +368,46 @@ img{display:block;max-width:100%}
     .service-icon{width:48px;height:48px}
     .contact{padding-top:82px;padding-bottom:76px}
 }
+
+/* === Exact KDH brand asset correction === */
+.brand-link{
+    display:inline-flex;
+    align-items:center;
+    flex:0 0 auto;
+}
+.brand-logo-exact{
+    display:block;
+    width:220px;
+    height:auto;
+    max-height:62px;
+    object-fit:contain;
+}
+.footer-logo-exact{
+    display:block;
+    width:245px;
+    height:auto;
+    margin:0 0 22px;
+    object-fit:contain;
+}
+.emblem-ghost{
+    width:58%;
+    left:21%;
+    top:21%;
+    opacity:.98;
+    mix-blend-mode:normal;
+    filter:drop-shadow(0 28px 58px rgba(0,0,0,.34));
+}
+.brand-showcase img{
+    width:min(370px,70%);
+    mix-blend-mode:normal;
+    filter:drop-shadow(0 30px 68px rgba(0,0,0,.32));
+}
+@media(max-width:980px){
+    .brand-logo-exact{width:195px;max-height:55px}
+    .footer-logo-exact{width:225px}
+}
+@media(max-width:600px){
+    .brand-logo-exact{width:168px;max-height:48px}
+    .footer-logo-exact{width:205px}
+    .emblem-ghost{width:64%;left:18%;top:18%}
+}
