@@ -33,7 +33,7 @@
                         <flux:select.option value="58mm">58 mm</flux:select.option>
                     </flux:select>
                 </div>
-                <flux:switch wire:model="invoice.show_logo" :label="__('Show logo on A4 invoices')" />
+                <flux:switch wire:model="invoice.show_logo" :label="__('Show logo on printed invoices & receipts')" />
                 <flux:input wire:model="invoice.footer_note" :label="__('Footer note')" />
                 <flux:textarea wire:model="invoice.terms" :label="__('Terms & conditions (A4 invoice)')" rows="3" />
             </div>
