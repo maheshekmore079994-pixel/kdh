@@ -80,29 +80,30 @@ class BillingTest extends TestCase
         $this->assertSame('100.00', $plain->total);
     }
 
-    public function test_walk_in_bill_cannot_leave_balance_due(): void
+    public function test_walk_in_bill_cannot_be_saved_as_credit_but_cash_is_paid_in_full(): void
     {
         $service = Service::factory()->priced('50.00')->create();
 
         Livewire::test(Pos::class)
             ->call('addService', $service->id)
-            ->set('paymentAmount', '20')
-            ->set('paymentMethodId', $this->cash->id)
+            ->call('choosePaymentMode', 'credit')
             ->call('save')
+            ->assertHasErrors('customerId')
             ->assertNoRedirect();
 
         $this->assertSame(0, Invoice::query()->count());
         $this->assertSame(0, Payment::query()->count());
 
-        // Paid in full → allowed without a customer
         Livewire::test(Pos::class)
             ->call('addService', $service->id)
-            ->call('payFull')
-            ->set('paymentMethodId', $this->cash->id)
+            ->call('choosePaymentMode', 'cash')
             ->call('save')
+            ->assertHasNoErrors()
             ->assertRedirect();
 
-        $this->assertSame(InvoiceStatus::Paid, Invoice::query()->first()->status);
+        $invoice = Invoice::query()->firstOrFail();
+        $this->assertSame(InvoiceStatus::Paid, $invoice->status);
+        $this->assertSame('50.00', $invoice->payments()->firstOrFail()->amount);
     }
 
     public function test_partial_payments_update_status_and_balance(): void
@@ -206,6 +207,7 @@ class BillingTest extends TestCase
             ->set('customerId', $customer->id)
             ->call('addService', $service->id, $variant->id)
             ->set('lines.0.quantity', '10')
+            ->call('choosePaymentMode', 'manual')
             ->set('paymentAmount', '15')
             ->set('paymentMethodId', $this->cash->id)
             ->call('save')
@@ -227,6 +229,36 @@ class BillingTest extends TestCase
             ->call('addService', $service->id)
             ->call('save')
             ->assertHasErrors('lines.0.unit_price');
+    }
+
+    public function test_repeated_service_taps_increment_quantity_instead_of_adding_duplicate_lines(): void
+    {
+        $service = Service::factory()->priced('3.00')->create();
+
+        Livewire::test(Pos::class)
+            ->call('addService', $service->id)
+            ->call('addService', $service->id)
+            ->assertCount('lines', 1)
+            ->assertSet('lines.0.quantity', '2');
+    }
+
+    public function test_credit_mode_creates_due_invoice_when_customer_is_selected(): void
+    {
+        $service = Service::factory()->priced('100.00')->create();
+        $customer = Customer::factory()->create();
+
+        Livewire::test(Pos::class)
+            ->set('customerId', $customer->id)
+            ->call('addService', $service->id)
+            ->call('choosePaymentMode', 'credit')
+            ->call('saveOnly')
+            ->assertHasNoErrors()
+            ->assertRedirect();
+
+        $invoice = $customer->invoices()->firstOrFail();
+        $this->assertSame(InvoiceStatus::Unpaid, $invoice->status);
+        $this->assertSame('100.00', $invoice->balance_due);
+        $this->assertSame(0, $invoice->payments()->count());
     }
 
     public function test_invoice_show_records_and_reverses_payment(): void
