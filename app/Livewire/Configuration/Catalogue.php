@@ -17,13 +17,19 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 
 /**
- * Service catalogue: categories → services → price variants. All prices are entered by the admin.
+ * Service catalogue: categories → services → price variants.
+ *
+ * Daily price/status changes are intentionally available as quick actions while
+ * the existing forms remain available for advanced edits.
  */
 #[Title('Services & prices')]
 class Catalogue extends Component
 {
     #[Url]
     public ?int $categoryId = null;
+
+    #[Url]
+    public string $priceFilter = 'all';
 
     public string $search = '';
 
@@ -57,6 +63,11 @@ class Catalogue extends Component
 
     public ?int $svcCategoryId = null;
 
+    // Quick base-price form
+    public ?int $priceEditingId = null;
+
+    public string $priceValue = '';
+
     // Variant form
     public ?int $varServiceId = null;
 
@@ -73,10 +84,22 @@ class Catalogue extends Component
     public function mount(): void
     {
         Gate::authorize('settings');
+
+        if (! in_array($this->priceFilter, ['all', 'priced', 'manual', 'variants', 'inactive'], true)) {
+            $this->priceFilter = 'all';
+        }
+
         $this->categoryId ??= ServiceCategory::query()->orderBy('sort_order')->value('id');
     }
 
     /* ---------- categories ---------- */
+
+    public function selectCategory(int $id): void
+    {
+        Gate::authorize('settings');
+        $this->categoryId = $id;
+        $this->search = '';
+    }
 
     public function createCategory(): void
     {
@@ -109,7 +132,10 @@ class Catalogue extends Component
             'catOnWebsite' => ['boolean'],
         ]);
 
-        $c = $this->catEditingId ? ServiceCategory::query()->findOrFail($this->catEditingId) : new ServiceCategory(['sort_order' => ServiceCategory::query()->max('sort_order') + 1]);
+        $c = $this->catEditingId
+            ? ServiceCategory::query()->findOrFail($this->catEditingId)
+            : new ServiceCategory(['sort_order' => ServiceCategory::query()->max('sort_order') + 1]);
+
         $c->fill([
             'name' => trim($v['catName']),
             'slug' => $this->uniqueSlug($v['catName'], $c->id),
@@ -117,6 +143,7 @@ class Catalogue extends Component
             'is_active' => $v['catActive'],
             'show_on_website' => $v['catOnWebsite'],
         ]);
+
         if ($c->exists) {
             $audit->logChanges('catalogue.category.updated', $c);
             $c->save();
@@ -172,17 +199,23 @@ class Catalogue extends Component
             'svcOnWebsite' => ['boolean'],
         ]);
 
-        $s = $this->svcEditingId ? Service::query()->findOrFail($this->svcEditingId) : new Service(['sort_order' => Service::query()->where('service_category_id', $v['svcCategoryId'])->max('sort_order') + 1]);
+        $s = $this->svcEditingId
+            ? Service::query()->findOrFail($this->svcEditingId)
+            : new Service(['sort_order' => Service::query()->where('service_category_id', $v['svcCategoryId'])->max('sort_order') + 1]);
+
         $s->fill([
             'service_category_id' => $v['svcCategoryId'],
             'name' => trim($v['svcName']),
             'code' => $v['svcCode'] ? strtoupper(trim($v['svcCode'])) : null,
             'unit' => $v['svcUnit'],
-            'default_price' => $v['svcPrice'] === '' || $v['svcPrice'] === null ? null : number_format((float) $v['svcPrice'], 2, '.', ''),
+            'default_price' => $v['svcPrice'] === '' || $v['svcPrice'] === null
+                ? null
+                : number_format((float) $v['svcPrice'], 2, '.', ''),
             'description' => $v['svcDescription'] ?: null,
             'is_active' => $v['svcActive'],
             'show_on_website' => $v['svcOnWebsite'],
         ]);
+
         if ($s->exists) {
             $audit->logChanges('catalogue.service.updated', $s);
             $s->save();
@@ -193,6 +226,75 @@ class Catalogue extends Component
 
         Flux::modal('service-form')->close();
         Flux::toast(variant: 'success', text: __('Service saved.'));
+    }
+
+    public function editPrice(int $id): void
+    {
+        Gate::authorize('settings');
+        $service = Service::query()->findOrFail($id);
+
+        $this->priceEditingId = $service->id;
+        $this->priceValue = $service->default_price === null ? '' : (string) $service->default_price;
+        $this->resetValidation('priceValue');
+
+        Flux::modal('quick-price-form')->show();
+    }
+
+    public function savePrice(AuditService $audit): void
+    {
+        Gate::authorize('settings');
+
+        $this->validate([
+            'priceEditingId' => ['required', 'exists:services,id'],
+            'priceValue' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
+        ]);
+
+        $service = Service::query()->findOrFail($this->priceEditingId);
+        $service->default_price = $this->priceValue === ''
+            ? null
+            : number_format((float) $this->priceValue, 2, '.', '');
+
+        $audit->logChanges('catalogue.service.price.updated', $service);
+        $service->save();
+
+        Flux::modal('quick-price-form')->close();
+        Flux::toast(variant: 'success', text: $service->default_price === null
+            ? __('Service will ask for a price at billing.')
+            : __('Price updated to :price.', ['price' => money($service->default_price)]));
+    }
+
+    public function toggleServiceActive(int $id, AuditService $audit): void
+    {
+        Gate::authorize('settings');
+        $service = Service::query()->findOrFail($id);
+        $service->is_active = ! $service->is_active;
+
+        $audit->logChanges('catalogue.service.status.updated', $service);
+        $service->save();
+
+        Flux::toast(
+            variant: 'success',
+            text: $service->is_active
+                ? __(':name is active in billing.', ['name' => $service->name])
+                : __(':name is hidden from billing.', ['name' => $service->name]),
+        );
+    }
+
+    public function toggleServiceWebsite(int $id, AuditService $audit): void
+    {
+        Gate::authorize('settings');
+        $service = Service::query()->findOrFail($id);
+        $service->show_on_website = ! $service->show_on_website;
+
+        $audit->logChanges('catalogue.service.website.updated', $service);
+        $service->save();
+
+        Flux::toast(
+            variant: 'success',
+            text: $service->show_on_website
+                ? __(':name can appear on the public website.', ['name' => $service->name])
+                : __(':name is hidden from the public website.', ['name' => $service->name]),
+        );
     }
 
     /* ---------- variants ---------- */
@@ -225,13 +327,23 @@ class Catalogue extends Component
         Gate::authorize('settings');
         $v = $this->validate([
             'varServiceId' => ['required', 'exists:services,id'],
-            'varName' => ['required', 'string', 'max:150', Rule::unique('service_variants', 'name')->where('service_id', $this->varServiceId)->ignore($this->varEditingId)],
+            'varName' => [
+                'required',
+                'string',
+                'max:150',
+                Rule::unique('service_variants', 'name')
+                    ->where('service_id', $this->varServiceId)
+                    ->ignore($this->varEditingId),
+            ],
             'varPrice' => ['required', 'numeric', 'min:0', 'max:9999999'],
             'varMinQty' => ['required', 'numeric', 'min:0.001'],
             'varActive' => ['boolean'],
         ]);
 
-        $vr = $this->varEditingId ? ServiceVariant::query()->findOrFail($this->varEditingId) : new ServiceVariant(['sort_order' => ServiceVariant::query()->where('service_id', $v['varServiceId'])->max('sort_order') + 1]);
+        $vr = $this->varEditingId
+            ? ServiceVariant::query()->findOrFail($this->varEditingId)
+            : new ServiceVariant(['sort_order' => ServiceVariant::query()->where('service_id', $v['varServiceId'])->max('sort_order') + 1]);
+
         $vr->fill([
             'service_id' => $v['varServiceId'],
             'name' => trim($v['varName']),
@@ -239,6 +351,7 @@ class Catalogue extends Component
             'min_quantity' => number_format((float) $v['varMinQty'], 3, '.', ''),
             'is_active' => $v['varActive'],
         ]);
+
         if ($vr->exists) {
             $audit->logChanges('catalogue.variant.updated', $vr);
             $vr->save();
@@ -249,6 +362,20 @@ class Catalogue extends Component
 
         Flux::modal('variant-form')->close();
         Flux::toast(variant: 'success', text: __('Price variant saved.'));
+    }
+
+    public function toggleVariantActive(int $id, AuditService $audit): void
+    {
+        Gate::authorize('settings');
+        $variant = ServiceVariant::query()->findOrFail($id);
+        $variant->is_active = ! $variant->is_active;
+
+        $audit->logChanges('catalogue.variant.status.updated', $variant);
+        $variant->save();
+
+        Flux::toast(variant: 'success', text: $variant->is_active
+            ? __('Price variant activated.')
+            : __('Price variant hidden from billing.'));
     }
 
     public function deleteVariant(int $id, AuditService $audit): void
@@ -265,7 +392,13 @@ class Catalogue extends Component
         $base = Str::slug($name) ?: 'category';
         $slug = $base;
         $i = 2;
-        while (ServiceCategory::query()->where('slug', $slug)->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))->exists()) {
+
+        while (
+            ServiceCategory::query()
+                ->where('slug', $slug)
+                ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
+                ->exists()
+        ) {
             $slug = $base.'-'.$i++;
         }
 
@@ -274,12 +407,41 @@ class Catalogue extends Component
 
     public function render(): View
     {
-        $categories = ServiceCategory::query()->withCount('services')->orderBy('sort_order')->orderBy('name')->get();
+        $categories = ServiceCategory::query()
+            ->withCount('services')
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get();
 
-        $services = Service::query()->with('variants')
+        $scope = Service::query()
+            ->with('variants')
+            ->when($this->categoryId, fn ($q) => $q->where('service_category_id', $this->categoryId))
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get();
+
+        $stats = [
+            'total' => $scope->count(),
+            'priced' => $scope->filter(fn (Service $service) => $service->default_price !== null || $service->variants->isNotEmpty())->count(),
+            'manual' => $scope->filter(fn (Service $service) => $service->default_price === null && $service->variants->isEmpty())->count(),
+            'variants' => $scope->filter(fn (Service $service) => $service->variants->isNotEmpty())->count(),
+            'inactive' => $scope->where('is_active', false)->count(),
+        ];
+
+        $services = Service::query()
+            ->with('variants')
             ->when($this->search, fn ($q) => $q->search($this->search))
             ->when(! $this->search && $this->categoryId, fn ($q) => $q->where('service_category_id', $this->categoryId))
-            ->orderBy('sort_order')->orderBy('name')
+            ->when($this->priceFilter === 'priced', fn ($q) => $q->where(fn ($priced) => $priced
+                ->whereNotNull('default_price')
+                ->orWhereHas('variants')))
+            ->when($this->priceFilter === 'manual', fn ($q) => $q
+                ->whereNull('default_price')
+                ->whereDoesntHave('variants'))
+            ->when($this->priceFilter === 'variants', fn ($q) => $q->whereHas('variants'))
+            ->when($this->priceFilter === 'inactive', fn ($q) => $q->where('is_active', false))
+            ->orderBy('sort_order')
+            ->orderBy('name')
             ->get();
 
         return view('livewire.configuration.catalogue', [
@@ -287,6 +449,7 @@ class Catalogue extends Component
             'services' => $services,
             'currentCategory' => $categories->firstWhere('id', $this->categoryId),
             'units' => Unit::query()->where('is_active', true)->orderBy('name')->get(),
+            'stats' => $stats,
         ]);
     }
 }
