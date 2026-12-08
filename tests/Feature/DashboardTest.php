@@ -38,6 +38,9 @@ class DashboardTest extends TestCase
     {
         $this->seed(ConfigurationSeeder::class);
 
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
         $customer = Customer::factory()->create();
         $cash = PaymentMethod::query()->where('code', 'cash')->firstOrFail();
         $upi = PaymentMethod::query()->where('code', 'upi')->firstOrFail();
