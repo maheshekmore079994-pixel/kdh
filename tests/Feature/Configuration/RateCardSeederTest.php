@@ -4,6 +4,7 @@ namespace Tests\Feature\Configuration;
 
 use App\Models\Service;
 use App\Models\ServiceVariant;
+use App\Models\Unit;
 use Database\Seeders\ConfigurationSeeder;
 use Database\Seeders\RateCardSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -75,7 +76,7 @@ class RateCardSeederTest extends TestCase
 
         $this->assertSame(
             [],
-            \App\Models\Unit::query()
+            Unit::query()
                 ->pluck('abbreviation')
                 ->filter(fn (string $abbreviation) => mb_strlen($abbreviation) > 10)
                 ->values()
