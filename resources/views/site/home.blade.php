@@ -34,6 +34,16 @@
                     @if($phoneDigits)<a class="cta" href="tel:+{{ $phoneDigits }}" data-hover>{{ __('Call') }} {{ $business['phone'] }}</a>@endif
                 </div>
             </div>
+
+            <div class="mobile-hero-actions">
+                @if($whatsappDigits)
+                    <a class="mobile-hero-btn primary" href="https://wa.me/{{ $whatsappDigits }}" target="_blank" rel="noopener">{{ __('WhatsApp') }} ↗</a>
+                @endif
+                @if($phoneDigits)
+                    <a class="mobile-hero-btn" href="tel:+{{ $phoneDigits }}">{{ __('Call now') }}</a>
+                @endif
+                <a class="mobile-hero-btn services" href="#services">{{ __('View services') }} ↓</a>
+            </div>
         </div>
 
         <div class="scroll-hint">{{ __('Scroll to explore') }}</div>
