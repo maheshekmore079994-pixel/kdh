@@ -332,7 +332,7 @@ class BillingTest extends TestCase
         ]);
         $payment = app(PaymentService::class)->record($invoice, '40', $this->cash->id);
 
-        $this->get(route('print.invoice', [$invoice, 'receipt']))->assertOk()->assertSee($invoice->invoice_number)->assertSee('Lamination');
+        $this->get(route('print.invoice', [$invoice, 'receipt']))->assertOk()->assertSee($invoice->invoice_number)->assertSee('Lamination')->assertSee('PAID');
         $this->get(route('print.invoice', [$invoice, 'a4']))->assertOk()->assertSee('INVOICE');
         $this->get(route('print.payment', $payment))->assertOk()->assertSee($payment->payment_number);
         $this->get(route('pdf.invoice', [$invoice, 'a4']))->assertOk()->assertHeader('content-type', 'application/pdf');
