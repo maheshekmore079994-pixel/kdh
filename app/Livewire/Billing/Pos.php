@@ -195,6 +195,20 @@ class Pos extends Component
         array_splice($this->lines, $index, 1);
     }
 
+    public function lineTotal(int $index): string
+    {
+        if (! isset($this->lines[$index])) {
+            return '0.00';
+        }
+
+        $line = $this->lines[$index];
+
+        return Money::sub(
+            Money::mul((float) ($line['quantity'] ?: 0), (float) ($line['unit_price'] ?: 0)),
+            (float) ($line['discount_amount'] ?: 0),
+        );
+    }
+
     public function choosePaymentMode(string $mode): void
     {
         if (! in_array($mode, ['cash', 'upi', 'credit', 'manual'], true)) {
