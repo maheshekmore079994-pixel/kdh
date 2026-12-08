@@ -68,6 +68,24 @@ class RateCardSeederTest extends TestCase
         ], $ayushman->variants()->pluck('unit_price', 'name')->all());
     }
 
+    public function test_rate_card_unit_abbreviations_fit_the_mysql_schema(): void
+    {
+        $this->seed(ConfigurationSeeder::class);
+        $this->seed(RateCardSeeder::class);
+
+        $this->assertSame(
+            [],
+            \App\Models\Unit::query()
+                ->pluck('abbreviation')
+                ->filter(fn (string $abbreviation) => mb_strlen($abbreviation) > 10)
+                ->values()
+                ->all(),
+        );
+
+        $this->assertSame('app', Service::query()->where('code', 'KDH-RC-039')->firstOrFail()->unit);
+        $this->assertSame('app', Service::query()->where('code', 'KDH-RC-040')->firstOrFail()->unit);
+    }
+
     public function test_new_rate_card_only_services_are_not_exposed_on_public_website(): void
     {
         $this->seed(ConfigurationSeeder::class);
