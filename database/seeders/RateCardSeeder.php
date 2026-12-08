@@ -7,7 +7,6 @@ use App\Models\ServiceCategory;
 use App\Models\ServiceVariant;
 use App\Models\Unit;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Str;
 
 /**
  * Imports the KDH counter rate card supplied by the business owner.
@@ -181,7 +180,6 @@ class RateCardSeeder extends Seeder
         }
 
         $service ??= new Service;
-        $wasExisting = $service->exists;
 
         $service->service_category_id = $category->id;
         $service->name = $name;
@@ -195,10 +193,8 @@ class RateCardSeeder extends Seeder
             $service->description = $description;
         }
 
-        if (! $wasExisting || $showOnWebsite !== null) {
-            if (! ($wasExisting && $showOnWebsite === null)) {
-                $service->show_on_website = $showOnWebsite ?? $service->show_on_website;
-            }
+        if ($showOnWebsite !== null) {
+            $service->show_on_website = $showOnWebsite;
         }
 
         $service->save();
