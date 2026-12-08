@@ -15,7 +15,7 @@
             <div class="hero-panel-line line-a"></div>
             <div class="hero-panel-line line-b"></div>
             <div class="hero-panel-meta"><span>KHADAVLI</span><span>421605</span></div>
-            <img class="emblem-ghost" src="{{ asset('images/brand/kdh-icon-dark-1024.png') }}" alt="">
+            <img class="emblem-ghost" src="{{ asset('images/brand/kdh-master-emblem.webp') }}" alt="">
             <span class="pixel p1"></span><span class="pixel p2"></span><span class="pixel p3"></span>
         </div>
 
@@ -76,7 +76,7 @@
                 <div class="brand-slab slab-b"></div>
                 <div class="brand-slab slab-c"></div>
                 <div class="brand-code">KDH / 01</div>
-                <img src="{{ asset('images/brand/kdh-icon-dark-1024.png') }}" alt="KDH emblem">
+                <img src="{{ asset('images/brand/kdh-master-emblem.webp') }}" alt="KDH emblem">
                 <div class="brand-caption">LOCAL DIGITAL INFRASTRUCTURE<br>FOR EVERYDAY WORK</div>
             </div>
 
