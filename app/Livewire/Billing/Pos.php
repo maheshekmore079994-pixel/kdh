@@ -6,6 +6,7 @@ use App\Exceptions\DomainException;
 use App\Models\PaymentMethod;
 use App\Models\Product;
 use App\Models\Service;
+use App\Models\ServiceCategory;
 use App\Services\InvoiceService;
 use App\Services\PaymentService;
 use App\Services\SettingsService;
@@ -14,6 +15,7 @@ use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
@@ -24,6 +26,8 @@ class Pos extends Component
 
     public string $search = '';
 
+    public ?int $serviceCategoryId = null;
+
     /** @var list<array{type: string, service_id: int|null, service_variant_id: int|null, product_id: int|null, description: string, quantity: string, unit: string, unit_price: string, discount_amount: string}> */
     public array $lines = [];
 
@@ -32,6 +36,14 @@ class Pos extends Component
     public string $notes = '';
 
     public bool $applyTax = false;
+
+    /**
+     * Fast counter modes:
+     * cash / upi = full payment
+     * credit = no payment now, customer required
+     * manual = partial/other payment using the advanced fields
+     */
+    public string $paymentMode = 'cash';
 
     public string $paymentAmount = '';
 
@@ -42,9 +54,23 @@ class Pos extends Component
     public function mount(SettingsService $settings): void
     {
         Gate::authorize('billing');
+
         $this->customerId = request()->integer('customer') ?: null;
         $this->applyTax = $settings->taxEnabled();
-        $this->paymentMethodId = PaymentMethod::query()->active()->value('id');
+
+        $cashId = PaymentMethod::query()
+            ->where('is_active', true)
+            ->where('code', 'cash')
+            ->value('id');
+
+        $this->paymentMethodId = $cashId ?: PaymentMethod::query()->active()->value('id');
+        $this->paymentMode = $cashId ? 'cash' : 'manual';
+    }
+
+    public function selectCategory(?int $categoryId): void
+    {
+        $this->serviceCategoryId = $categoryId;
+        $this->search = '';
     }
 
     public function addService(int $serviceId, ?int $variantId = null): void
@@ -52,6 +78,24 @@ class Pos extends Component
         $service = Service::query()->with('variants')->findOrFail($serviceId);
         $variant = $variantId ? $service->variants->firstWhere('id', $variantId) : null;
         $price = $variant->unit_price ?? $service->default_price;
+        $increment = $variant ? qty($variant->min_quantity) : '1';
+
+        foreach ($this->lines as $i => $line) {
+            if (
+                $line['type'] === 'service'
+                && $line['service_id'] === $service->id
+                && $line['service_variant_id'] === $variant?->id
+            ) {
+                $this->lines[$i]['quantity'] = qty(bcadd(
+                    number_format((float) ($line['quantity'] ?: 0), 3, '.', ''),
+                    number_format((float) $increment, 3, '.', ''),
+                    3,
+                ));
+                $this->search = '';
+
+                return;
+            }
+        }
 
         $this->lines[] = [
             'type' => 'service',
@@ -59,7 +103,7 @@ class Pos extends Component
             'service_variant_id' => $variant?->id,
             'product_id' => null,
             'description' => $service->name.($variant ? ' – '.$variant->name : ''),
-            'quantity' => $variant ? qty($variant->min_quantity) : '1',
+            'quantity' => $increment,
             'unit' => $service->unit,
             'unit_price' => $price === null ? '' : (string) $price,
             'discount_amount' => '',
@@ -73,7 +117,11 @@ class Pos extends Component
 
         foreach ($this->lines as $i => $line) {
             if ($line['type'] === 'product' && $line['product_id'] === $product->id) {
-                $this->lines[$i]['quantity'] = qty(bcadd(number_format((float) $line['quantity'], 3, '.', ''), '1', 3));
+                $this->lines[$i]['quantity'] = qty(bcadd(
+                    number_format((float) $line['quantity'], 3, '.', ''),
+                    '1',
+                    3,
+                ));
                 $this->search = '';
 
                 return;
@@ -97,9 +145,49 @@ class Pos extends Component
     public function addCustomLine(): void
     {
         $this->lines[] = [
-            'type' => 'service', 'service_id' => null, 'service_variant_id' => null, 'product_id' => null,
-            'description' => '', 'quantity' => '1', 'unit' => 'pcs', 'unit_price' => '', 'discount_amount' => '',
+            'type' => 'service',
+            'service_id' => null,
+            'service_variant_id' => null,
+            'product_id' => null,
+            'description' => '',
+            'quantity' => '1',
+            'unit' => 'pcs',
+            'unit_price' => '',
+            'discount_amount' => '',
         ];
+    }
+
+    public function increaseQuantity(int $index): void
+    {
+        if (! isset($this->lines[$index])) {
+            return;
+        }
+
+        $this->lines[$index]['quantity'] = qty(bcadd(
+            number_format((float) ($this->lines[$index]['quantity'] ?: 0), 3, '.', ''),
+            '1',
+            3,
+        ));
+    }
+
+    public function decreaseQuantity(int $index): void
+    {
+        if (! isset($this->lines[$index])) {
+            return;
+        }
+
+        $current = (float) ($this->lines[$index]['quantity'] ?: 0);
+        if ($current <= 1) {
+            $this->lines[$index]['quantity'] = '1';
+
+            return;
+        }
+
+        $this->lines[$index]['quantity'] = qty(bcsub(
+            number_format($current, 3, '.', ''),
+            '1',
+            3,
+        ));
     }
 
     public function removeLine(int $index): void
@@ -107,30 +195,87 @@ class Pos extends Component
         array_splice($this->lines, $index, 1);
     }
 
+    public function choosePaymentMode(string $mode): void
+    {
+        if (! in_array($mode, ['cash', 'upi', 'credit', 'manual'], true)) {
+            return;
+        }
+
+        if (in_array($mode, ['cash', 'upi'], true)) {
+            $method = PaymentMethod::query()
+                ->where('is_active', true)
+                ->where('code', $mode)
+                ->first();
+
+            if (! $method) {
+                Flux::toast(variant: 'danger', text: __(':method payment is not active.', ['method' => strtoupper($mode)]));
+
+                return;
+            }
+
+            $this->paymentMethodId = $method->id;
+            $this->paymentAmount = $this->totals()['total'];
+        } elseif ($mode === 'credit') {
+            $this->paymentMethodId = null;
+            $this->paymentAmount = '';
+        } else {
+            $this->paymentMethodId ??= PaymentMethod::query()->active()->value('id');
+        }
+
+        $this->paymentMode = $mode;
+        $this->resetErrorBag(['customerId', 'paymentAmount', 'paymentMethodId']);
+    }
+
     public function payFull(): void
     {
+        $this->paymentMode = 'manual';
         $this->paymentAmount = $this->totals()['total'];
+        $this->paymentMethodId ??= PaymentMethod::query()->active()->value('id');
     }
 
     /** @return array{subtotal: string, discount: string, tax: string, total: string, tax_rate: ?string} */
     public function totals(): array
     {
         $subtotal = '0.00';
+
         foreach ($this->lines as $line) {
             $gross = Money::mul((float) ($line['quantity'] ?: 0), (float) ($line['unit_price'] ?: 0));
             $subtotal = Money::add($subtotal, Money::sub($gross, (float) ($line['discount_amount'] ?: 0)));
         }
+
         $discount = Money::of((float) ($this->discount ?: 0));
         $taxable = Money::max(Money::sub($subtotal, $discount), '0.00');
-        $rate = $this->applyTax && app(SettingsService::class)->taxEnabled() ? (string) setting('tax.rate') : null;
+        $rate = $this->applyTax && app(SettingsService::class)->taxEnabled()
+            ? (string) setting('tax.rate')
+            : null;
         $tax = $rate !== null ? Money::percent($taxable, $rate) : '0.00';
 
-        return ['subtotal' => $subtotal, 'discount' => $discount, 'tax' => $tax, 'total' => Money::add($taxable, $tax), 'tax_rate' => $rate];
+        return [
+            'subtotal' => $subtotal,
+            'discount' => $discount,
+            'tax' => $tax,
+            'total' => Money::add($taxable, $tax),
+            'tax_rate' => $rate,
+        ];
     }
 
     public function save(InvoiceService $invoices, PaymentService $payments): void
     {
+        $this->persistBill($invoices, $payments, true);
+    }
+
+    public function saveOnly(InvoiceService $invoices, PaymentService $payments): void
+    {
+        $this->persistBill($invoices, $payments, false);
+    }
+
+    private function persistBill(InvoiceService $invoices, PaymentService $payments, bool $print): void
+    {
         Gate::authorize('billing');
+
+        $customerRules = $this->paymentMode === 'credit'
+            ? ['required', 'exists:customers,id']
+            : ['nullable', 'exists:customers,id'];
 
         $this->validate([
             'lines' => ['required', 'array', 'min:1'],
@@ -140,14 +285,35 @@ class Pos extends Component
             'lines.*.discount_amount' => ['nullable', 'numeric', 'min:0'],
             'discount' => ['nullable', 'numeric', 'min:0'],
             'notes' => ['nullable', 'string', 'max:1000'],
-            'paymentAmount' => ['nullable', 'numeric', 'min:0'],
-            'paymentMethodId' => ['required_with:paymentAmount', 'nullable', 'exists:payment_methods,id'],
-            'customerId' => ['nullable', 'exists:customers,id'],
+            'paymentMode' => ['required', Rule::in(['cash', 'upi', 'credit', 'manual'])],
+            'paymentAmount' => $this->paymentMode === 'manual'
+                ? ['nullable', 'numeric', 'min:0']
+                : ['nullable'],
+            'paymentMethodId' => $this->paymentMode === 'manual'
+                ? ['required_with:paymentAmount', 'nullable', 'exists:payment_methods,id']
+                : ['nullable', 'exists:payment_methods,id'],
+            'customerId' => $customerRules,
         ], [
             'lines.required' => __('Add at least one item to the bill.'),
             'lines.*.unit_price.required' => __('Enter a price for every item.'),
             'lines.*.description.required' => __('Describe every item.'),
+            'customerId.required' => __('Select a customer before saving a due / credit bill.'),
         ]);
+
+        if (in_array($this->paymentMode, ['cash', 'upi'], true)) {
+            $method = PaymentMethod::query()
+                ->where('is_active', true)
+                ->where('code', $this->paymentMode)
+                ->first();
+
+            if (! $method) {
+                $this->addError('paymentMethodId', __('Selected payment method is not active.'));
+
+                return;
+            }
+
+            $this->paymentMethodId = $method->id;
+        }
 
         try {
             $invoice = DB::transaction(function () use ($invoices, $payments) {
@@ -158,9 +324,20 @@ class Pos extends Component
                     'apply_tax' => $this->applyTax,
                 ], $this->lines);
 
-                $amount = Money::of((float) ($this->paymentAmount ?: 0));
+                $amount = match ($this->paymentMode) {
+                    'cash', 'upi' => $invoice->total,
+                    'credit' => '0.00',
+                    default => Money::of((float) ($this->paymentAmount ?: 0)),
+                };
+
                 if (Money::cmp($amount, 0) > 0) {
-                    $payments->record($invoice, $amount, (int) $this->paymentMethodId, null, $this->paymentReference ?: null);
+                    $payments->record(
+                        $invoice,
+                        $amount,
+                        (int) $this->paymentMethodId,
+                        null,
+                        $this->paymentReference ?: null,
+                    );
                 }
 
                 $invoice->refresh();
@@ -175,27 +352,63 @@ class Pos extends Component
         }
 
         Flux::toast(variant: 'success', text: __('Bill :n saved.', ['n' => $invoice->invoice_number]));
-        $this->redirectRoute('invoices.show', ['invoice' => $invoice, 'print' => setting('invoice.default_print', 'receipt')], navigate: true);
+
+        $params = ['invoice' => $invoice];
+        if ($print) {
+            $params['print'] = setting('invoice.default_print', 'receipt');
+        }
+
+        $this->redirectRoute('invoices.show', $params, navigate: true);
     }
 
     public function render(): View
     {
         $term = trim($this->search);
-        $services = collect();
-        $products = collect();
 
-        $services = Service::query()->active()->with(['variants' => fn ($q) => $q->where('is_active', true)])
+        $services = Service::query()
+            ->active()
+            ->with(['variants' => fn ($q) => $q->where('is_active', true)])
+            ->when(
+                $term !== '',
+                fn ($q) => $q->search($term),
+                fn ($q) => $q->when(
+                    $this->serviceCategoryId,
+                    fn ($categoryQuery) => $categoryQuery->where('service_category_id', $this->serviceCategoryId),
+                ),
+            )
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->limit($term === '' ? 12 : 20)
+            ->get();
+
+        $products = Product::query()
+            ->where('is_active', true)
+            ->where('is_sellable', true)
             ->when($term !== '', fn ($q) => $q->search($term))
-            ->orderBy('sort_order')->orderBy('name')->limit($term === '' ? 12 : 20)->get();
-        $products = Product::query()->where('is_active', true)->where('is_sellable', true)
-            ->when($term !== '', fn ($q) => $q->search($term))
-            ->orderBy('name')->limit($term === '' ? 8 : 20)->get();
+            ->orderBy('name')
+            ->limit($term === '' ? 8 : 20)
+            ->get();
+
+        $categories = ServiceCategory::query()
+            ->active()
+            ->whereHas('services', fn ($q) => $q->where('is_active', true))
+            ->get();
+
+        $totals = $this->totals();
+        $effectivePayment = match ($this->paymentMode) {
+            'cash', 'upi' => $totals['total'],
+            'credit' => '0.00',
+            default => Money::of((float) ($this->paymentAmount ?: 0)),
+        };
 
         return view('livewire.billing.pos', [
             'services' => $services,
             'products' => $products,
+            'categories' => $categories,
             'methods' => PaymentMethod::query()->active()->get(),
-            'totals' => $this->totals(),
+            'totals' => $totals,
+            'effectivePayment' => $effectivePayment,
+            'balance' => Money::max(Money::sub($totals['total'], (float) $effectivePayment), '0.00'),
             'taxEnabled' => app(SettingsService::class)->taxEnabled(),
         ]);
     }
