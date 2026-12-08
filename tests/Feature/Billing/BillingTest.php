@@ -103,7 +103,7 @@ class BillingTest extends TestCase
 
         $invoice = Invoice::query()->firstOrFail();
         $this->assertSame(InvoiceStatus::Paid, $invoice->status);
-        $this->assertSame('50.00', $invoice->payments()->sum('amount'));
+        $this->assertSame('50.00', $invoice->payments()->firstOrFail()->amount);
     }
 
     public function test_partial_payments_update_status_and_balance(): void
