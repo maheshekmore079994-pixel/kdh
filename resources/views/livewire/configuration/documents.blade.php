@@ -17,7 +17,30 @@
                 <flux:heading size="lg">{{ __('Database backups') }}</flux:heading>
                 <flux:button wire:click="runBackup" wire:loading.attr="disabled" icon="arrow-down-tray" size="sm" variant="primary">{{ __('Back up now') }}</flux:button>
             </div>
-            <flux:text class="text-sm">{{ __('Backups are stored on disk “:disk” at :path. A daily backup runs automatically when the scheduler is active. Copy backups off the server regularly.', ['disk' => $backupDisk, 'path' => $backupPath]) }}</flux:text>
+            <div class="grid gap-3 sm:grid-cols-2">
+                <div class="rounded-xl border p-3 {{ $backupIsStale ? 'border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/20' : 'border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/20' }}">
+                    <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">{{ __('Latest backup') }}</div>
+                    @if($latestBackup)
+                        <div class="mt-1 font-semibold">{{ $latestBackup['at']->timezone(config('app.timezone'))->format('d M Y, h:i A') }}</div>
+                        <div class="mt-0.5 text-xs text-zinc-500">{{ number_format($latestBackup['size'] / 1024, 0) }} KB · {{ $backupAgeHours }}h {{ __('old') }}</div>
+                    @else
+                        <div class="mt-1 font-semibold text-amber-700 dark:text-amber-300">{{ __('No backup found') }}</div>
+                    @endif
+                </div>
+
+                <div class="rounded-xl border p-3 {{ $backupIsStale ? 'border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/20' : 'border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/20' }}">
+                    <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">{{ __('Backup health') }}</div>
+                    <div class="mt-1 font-semibold {{ $backupIsStale ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-300' }}">
+                        {{ $backupIsStale ? __('Needs attention') : __('Healthy') }}
+                    </div>
+                    <div class="mt-0.5 text-xs text-zinc-500">{{ $backupIsStale ? __('Run a backup now and confirm the scheduler.') : __('A backup exists within the last 26 hours.') }}</div>
+                </div>
+            </div>
+
+            <flux:callout icon="information-circle" variant="secondary">
+                <flux:callout.text>{{ __('Daily backups are stored on this server at :path. This protects against application/database mistakes, but not total server loss. Keep a periodic copy off the server as well.', ['path' => $backupPath]) }}</flux:callout.text>
+            </flux:callout>
+
             @if($backupOutput)
                 <pre class="max-h-48 overflow-auto rounded-lg bg-zinc-900 p-3 text-xs text-zinc-100">{{ $backupOutput }}</pre>
             @endif
