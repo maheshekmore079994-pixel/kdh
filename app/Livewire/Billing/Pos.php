@@ -65,6 +65,21 @@ class Pos extends Component
 
         $this->paymentMethodId = $cashId ?: PaymentMethod::query()->active()->value('id');
         $this->paymentMode = $cashId ? 'cash' : 'manual';
+
+        $serviceId = request()->integer('service');
+        if ($serviceId) {
+            $service = Service::query()
+                ->active()
+                ->with(['variants' => fn ($query) => $query->where('is_active', true)])
+                ->find($serviceId);
+            $variantId = request()->integer('variant');
+
+            if ($service && $variantId && $service->variants->contains('id', $variantId)) {
+                $this->addService($service->id, $variantId);
+            } elseif ($service && ! $variantId && ($service->default_price !== null || $service->variants->isEmpty())) {
+                $this->addService($service->id);
+            }
+        }
     }
 
     public function selectCategory(?int $categoryId): void
