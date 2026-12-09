@@ -41,6 +41,12 @@ class Service extends Model
         return $this->hasMany(ServiceVariant::class)->orderBy('sort_order')->orderBy('name');
     }
 
+    /** @return HasMany<ServiceGuide, $this> */
+    public function guides(): HasMany
+    {
+        return $this->hasMany(ServiceGuide::class);
+    }
+
     /**
      * @param  Builder<Service>  $query
      * @return Builder<Service>

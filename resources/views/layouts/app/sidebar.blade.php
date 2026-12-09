@@ -16,6 +16,10 @@
                     {{ __('Dashboard') }}
                 </flux:sidebar.item>
 
+                <flux:sidebar.item icon="book-open" :href="route('knowledge.index')" :current="request()->routeIs('knowledge.*')" wire:navigate>
+                    {{ __('Service Help') }}
+                </flux:sidebar.item>
+
                 @can('billing')
                     <flux:sidebar.group :heading="__('Billing')" class="grid" expandable :expanded="request()->routeIs('pos', 'invoices.*', 'payments.*')">
                         <flux:sidebar.item icon="banknotes" :href="route('pos')" :current="request()->routeIs('pos')" wire:navigate>{{ __('New bill (POS)') }}</flux:sidebar.item>

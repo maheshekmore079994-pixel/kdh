@@ -8,6 +8,7 @@ use App\Livewire\Configuration\Documents;
 use App\Livewire\Configuration\Lists;
 use App\Livewire\Configuration\Website;
 use App\Livewire\Dashboard;
+use App\Livewire\Knowledge\Index as KnowledgeIndex;
 use App\Livewire\Users\Index;
 use Illuminate\Support\Facades\Route;
 
@@ -21,6 +22,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'active'])->prefix('app')->group(function () {
     Route::get('dashboard', Dashboard::class)->name('dashboard');
+    Route::get('service-help', KnowledgeIndex::class)->name('knowledge.index');
 
     // Users & configuration
     Route::get('users', Index::class)->name('users.index');

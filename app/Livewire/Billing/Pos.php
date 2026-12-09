@@ -65,6 +65,11 @@ class Pos extends Component
 
         $this->paymentMethodId = $cashId ?: PaymentMethod::query()->active()->value('id');
         $this->paymentMode = $cashId ? 'cash' : 'manual';
+
+        $serviceId = request()->integer('service');
+        if ($serviceId && Service::query()->active()->whereKey($serviceId)->exists()) {
+            $this->addService($serviceId);
+        }
     }
 
     public function selectCategory(?int $categoryId): void
