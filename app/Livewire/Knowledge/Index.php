@@ -202,7 +202,12 @@ class Index extends Component
         Gate::authorize('settings');
         $guide = ServiceGuide::query()->findOrFail($id);
 
-        if (! $guide->is_active && ($guide->last_verified_at === null || empty($guide->source_urls) || empty($guide->official_links))) {
+        if (! $guide->is_active && (
+            $guide->verification_status !== ServiceGuideStatus::Verified
+            || $guide->last_verified_at === null
+            || empty($guide->source_urls)
+            || empty($guide->official_links)
+        )) {
             Flux::toast(variant: 'danger', text: __('Verify this guide and retain its official sources before publishing.'));
 
             return;
@@ -237,7 +242,7 @@ class Index extends Component
     {
         $canManage = Gate::allows('settings');
         $guides = $this->accessibleGuides()
-            ->with(['service.variants'])
+            ->with(['service.variants' => fn ($query) => $query->where('is_active', true)])
             ->search($this->search)
             ->orderByDesc('is_active')
             ->orderBy('title')
@@ -245,7 +250,9 @@ class Index extends Component
             ->get();
 
         $selectedGuide = $this->selectedGuideId
-            ? $this->accessibleGuides()->with(['service.variants', 'verifier'])->find($this->selectedGuideId)
+            ? $this->accessibleGuides()
+                ->with(['service.variants' => fn ($query) => $query->where('is_active', true), 'verifier'])
+                ->find($this->selectedGuideId)
             : $guides->first();
 
         if ($selectedGuide && $this->selectedGuideId === null) {

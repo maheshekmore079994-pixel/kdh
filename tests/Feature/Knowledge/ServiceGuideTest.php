@@ -4,9 +4,11 @@ namespace Tests\Feature\Knowledge;
 
 use App\Enums\Permission;
 use App\Enums\ServiceGuideStatus;
+use App\Livewire\Billing\Pos;
 use App\Livewire\Knowledge\Index;
 use App\Models\Service;
 use App\Models\ServiceGuide;
+use App\Models\ServiceVariant;
 use App\Models\User;
 use Database\Seeders\RateCardSeeder;
 use Database\Seeders\ServiceGuideSeeder;
@@ -122,12 +124,12 @@ class ServiceGuideTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'service-guide.publication.updated', 'auditable_id' => $guide->id]);
     }
 
-    public function test_editing_verified_facts_marks_the_guide_for_review(): void
+    public function test_needs_review_guide_must_be_reverified_before_it_can_be_republished(): void
     {
         $admin = User::factory()->admin()->create();
         $guide = ServiceGuide::factory()->published()->create();
 
-        Livewire::actingAs($admin)
+        $component = Livewire::actingAs($admin)
             ->test(Index::class)
             ->call('edit', $guide->id)
             ->set('summary', 'Changed factual summary requiring review.')
@@ -135,6 +137,19 @@ class ServiceGuideTest extends TestCase
             ->assertHasNoErrors();
 
         $this->assertSame(ServiceGuideStatus::NeedsReview, $guide->fresh()->verification_status);
+        $this->assertTrue($guide->fresh()->is_active);
+
+        $component->call('togglePublished', $guide->id);
+        $this->assertFalse($guide->fresh()->is_active);
+
+        $component->call('togglePublished', $guide->id);
+        $this->assertFalse($guide->fresh()->is_active);
+        $this->assertSame(ServiceGuideStatus::NeedsReview, $guide->fresh()->verification_status);
+
+        $component->call('verify', $guide->id);
+        $this->assertSame(ServiceGuideStatus::Verified, $guide->fresh()->verification_status);
+
+        $component->call('togglePublished', $guide->id);
         $this->assertTrue($guide->fresh()->is_active);
     }
 
@@ -164,6 +179,65 @@ class ServiceGuideTest extends TestCase
             ->assertSee('Linked KDH Service');
     }
 
+    public function test_variant_only_service_requires_an_explicit_active_variant_for_pos_prefill(): void
+    {
+        $operator = User::factory()->operator([Permission::Billing])->create();
+        $service = Service::factory()->create([
+            'name' => 'Ayushman Variant Service',
+            'default_price' => null,
+        ]);
+        $smartCard = ServiceVariant::factory()->create([
+            'service_id' => $service->id,
+            'name' => 'Smart Card',
+            'unit_price' => '150.00',
+            'is_active' => true,
+        ]);
+        $inactive = ServiceVariant::factory()->create([
+            'service_id' => $service->id,
+            'name' => 'Inactive Card',
+            'unit_price' => '90.00',
+            'is_active' => false,
+        ]);
+        $foreignVariant = ServiceVariant::factory()->create([
+            'name' => 'Foreign Variant',
+            'unit_price' => '999.00',
+            'is_active' => true,
+        ]);
+        ServiceGuide::factory()->published()->create([
+            'service_id' => $service->id,
+            'title' => 'Ayushman variant guide',
+        ]);
+
+        $this->actingAs($operator)
+            ->get(route('knowledge.index'))
+            ->assertOk()
+            ->assertSee('Add Smart Card to bill')
+            ->assertDontSee('Add Inactive Card to bill')
+            ->assertSee(route('pos', ['service' => $service->id, 'variant' => $smartCard->id]));
+
+        Livewire::actingAs($operator)
+            ->withQueryParams(['service' => $service->id, 'variant' => $smartCard->id])
+            ->test(Pos::class)
+            ->assertSet('lines.0.service_id', $service->id)
+            ->assertSet('lines.0.service_variant_id', $smartCard->id)
+            ->assertSet('lines.0.unit_price', '150.00');
+
+        Livewire::actingAs($operator)
+            ->withQueryParams(['service' => $service->id])
+            ->test(Pos::class)
+            ->assertSet('lines', []);
+
+        Livewire::actingAs($operator)
+            ->withQueryParams(['service' => $service->id, 'variant' => $inactive->id])
+            ->test(Pos::class)
+            ->assertSet('lines', []);
+
+        Livewire::actingAs($operator)
+            ->withQueryParams(['service' => $service->id, 'variant' => $foreignVariant->id])
+            ->test(Pos::class)
+            ->assertSet('lines', []);
+    }
+
     public function test_guest_cannot_open_service_help(): void
     {
         $this->get(route('knowledge.index'))->assertRedirect(route('login'));
@@ -183,6 +257,9 @@ class ServiceGuideTest extends TestCase
         $this->assertSame(
             'KDH-RC-024',
             ServiceGuide::query()->where('slug', 'maharashtra-7-12-and-8a-land-records')->firstOrFail()->service?->code,
+        );
+        $this->assertNull(
+            ServiceGuide::query()->where('slug', 'instant-e-pan-new-individual-applicant')->firstOrFail()->service_id,
         );
 
         $this->seed(ServiceGuideSeeder::class);

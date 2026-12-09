@@ -141,7 +141,7 @@ class ServiceGuideSeeder extends Seeder
                 'is_active' => true,
             ],
             [
-                'service_code' => 'KDH-RC-036',
+                'service_code' => null,
                 'title' => 'Instant e-PAN for a new individual applicant',
                 'slug' => 'instant-e-pan-new-individual-applicant',
                 'aliases' => ['PAN card', 'e-PAN', 'instant PAN'],

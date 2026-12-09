@@ -84,9 +84,17 @@
                             </div>
                             @if($selectedGuide->service?->is_active)
                                 @can('billing')
-                                    <flux:button :href="route('pos', ['service' => $selectedGuide->service_id])" wire:navigate icon="banknotes" size="sm">
-                                        {{ __('Add to bill') }}
-                                    </flux:button>
+                                    @if($selectedGuide->service->default_price !== null || $selectedGuide->service->variants->isEmpty())
+                                        <flux:button :href="route('pos', ['service' => $selectedGuide->service_id])" wire:navigate icon="banknotes" size="sm">
+                                            {{ __('Add to bill') }}
+                                        </flux:button>
+                                    @else
+                                        @foreach($selectedGuide->service->variants as $variant)
+                                            <flux:button :href="route('pos', ['service' => $selectedGuide->service_id, 'variant' => $variant->id])" wire:navigate icon="banknotes" size="sm">
+                                                {{ __('Add :variant to bill', ['variant' => $variant->name]) }}
+                                            </flux:button>
+                                        @endforeach
+                                    @endif
                                 @endcan
                             @endif
                         </div>
