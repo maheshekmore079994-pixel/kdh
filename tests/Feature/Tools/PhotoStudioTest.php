@@ -53,7 +53,7 @@ class PhotoStudioTest extends TestCase
         $response->assertOk()
             ->assertSee('data-photo-input', false)
             ->assertSee('type="file"', false)
-            ->assertSee('never uploaded to Laravel')
+            ->assertSee('no upload or recompression')
             ->assertDontSee('wire:model="photo', false)
             ->assertDontSee('wire:model.live="photo', false);
         $this->assertSame($before, Storage::disk('local')->allFiles());
@@ -73,6 +73,8 @@ class PhotoStudioTest extends TestCase
             ->assertSee('body * { visibility: hidden', false)
             ->assertSee('.photo-studio-screen { display: none !important; }', false)
             ->assertSee('scale 100% / Actual size')
-            ->assertSee('Do not use “Fit to page”');
+            ->assertSee('Do not use “Fit to page”')
+            ->assertSee('Quality-safe printing')
+            ->assertSee('300 DPI or higher is recommended');
     }
 }
