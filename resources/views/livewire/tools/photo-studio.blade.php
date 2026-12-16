@@ -7,6 +7,7 @@
         .photo-placement img { display: block; width: 100%; height: 100%; max-width: none; transform-origin: center; }
         @media print {
             body * { visibility: hidden !important; }
+            .photo-studio-screen { display: none !important; }
             .photo-studio-print, .photo-studio-print * { visibility: visible !important; }
             .photo-studio-print { display: block !important; position: absolute; inset: 0; width: 100%; }
             .photo-print-page { position: relative; overflow: hidden; background: white; break-after: page; page-break-after: always; }
