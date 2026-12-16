@@ -5,7 +5,7 @@
     "scripts": {
         "build": "vite build",
         "dev": "vite",
-        "test:photo-studio": "node --test --test-isolation=none resources/js/photo-studio/layout.test.js"
+        "test:photo-studio": "node resources/js/photo-studio/layout.test.js"
     },
     "dependencies": {
         "@tailwindcss/vite": "^4.1.11",
