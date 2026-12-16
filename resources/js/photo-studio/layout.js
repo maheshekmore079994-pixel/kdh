@@ -93,6 +93,32 @@ function result(pages, errors, warnings, totalCopies, size, orientation) {
     };
 }
 
+export function estimatePrintDpi(photo, target) {
+    const widthMm = number(target?.width);
+    const heightMm = number(target?.height);
+    if (!photo || !Number.isFinite(widthMm) || !Number.isFinite(heightMm) || widthMm <= 0 || heightMm <= 0) return null;
+
+    const quarterTurn = Math.abs(number(target?.rotation) || 0) % 180 === 90;
+    const sourceWidth = quarterTurn ? number(photo.height) : number(photo.width);
+    const sourceHeight = quarterTurn ? number(photo.width) : number(photo.height);
+    if (!Number.isFinite(sourceWidth) || !Number.isFinite(sourceHeight) || sourceWidth <= 0 || sourceHeight <= 0) return null;
+
+    const zoom = Math.max(1, number(target?.zoom) || 1);
+    const widthInches = widthMm / 25.4;
+    const heightInches = heightMm / 25.4;
+
+    return Math.floor(Math.min(sourceWidth / widthInches, sourceHeight / heightInches) / zoom);
+}
+
+export function printQuality(dpi) {
+    if (!Number.isFinite(dpi)) return null;
+    if (dpi >= 300) return { label: 'Excellent', tone: 'good', dpi };
+    if (dpi >= 240) return { label: 'Good', tone: 'good', dpi };
+    if (dpi >= 180) return { label: 'Fair', tone: 'warn', dpi };
+
+    return { label: 'Low', tone: 'bad', dpi };
+}
+
 export function packAuto(options) {
     const settings = commonSettings(options);
     const row = {
