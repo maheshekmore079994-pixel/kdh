@@ -71,6 +71,7 @@ class PhotoStudioTest extends TestCase
             ->assertSee('@media print', false)
             ->assertSee('width:${page.width}mm;height:${page.height}mm;', false)
             ->assertSee('body * { visibility: hidden', false)
+            ->assertSee('.photo-studio-screen { display: none !important; }', false)
             ->assertSee('scale 100% / Actual size')
             ->assertSee('Do not use “Fit to page”');
     }
