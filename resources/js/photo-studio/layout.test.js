@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { A4, isPlacementInsidePage, packAuto, packMixed, placementsOverlap } from './layout.js';
+import { A4, estimatePrintDpi, isPlacementInsidePage, packAuto, packMixed, placementsOverlap, printQuality } from './layout.js';
 
 function assertSafe(result) {
     assert.deepEqual(result.errors, []);
@@ -122,4 +122,26 @@ test('preserves crop metadata on every generated placement', () => {
         result.pages[0].placements.map(({ photoId, fit, zoom, positionX, positionY, rotation }) => ({ photoId, fit, zoom, positionX, positionY, rotation })),
         Array(2).fill({ photoId: 'person', fit: 'contain', zoom: 1.4, positionX: 20, positionY: 80, rotation: 90 }),
     );
+});
+
+
+test('estimates effective print DPI without resizing the source image', () => {
+    const photo = { width: 1333, height: 2000 };
+    const dpi = estimatePrintDpi(photo, { width: 35, height: 45, zoom: 1, rotation: 0 });
+
+    assert.ok(dpi > 900);
+    assert.deepEqual(printQuality(dpi), { label: 'Excellent', tone: 'good', dpi });
+    assert.equal(printQuality(250).label, 'Good');
+    assert.equal(printQuality(200).label, 'Fair');
+    assert.equal(printQuality(150).label, 'Low');
+});
+
+test('quality estimate accounts for zoom crop and quarter-turn rotation', () => {
+    const photo = { width: 1200, height: 1800 };
+    const normal = estimatePrintDpi(photo, { width: 35, height: 45, zoom: 1, rotation: 0 });
+    const zoomed = estimatePrintDpi(photo, { width: 35, height: 45, zoom: 2, rotation: 0 });
+    const rotated = estimatePrintDpi(photo, { width: 35, height: 45, zoom: 1, rotation: 90 });
+
+    assert.equal(zoomed, Math.floor(normal / 2));
+    assert.ok(rotated > 0);
 });
