@@ -1,4 +1,4 @@
-import { packAuto, packMixed } from './photo-studio/layout.js';
+import { estimatePrintDpi, packAuto, packMixed, printQuality } from './photo-studio/layout.js';
 
 document.addEventListener('alpine:init', () => {
     Alpine.data('photoPrintStudio', () => ({
@@ -159,6 +159,21 @@ document.addEventListener('alpine:init', () => {
             return this.photos.find((item) => item.id === id);
         },
 
+        qualityFor(target) {
+            const source = this.photo(target?.photoId);
+            if (!source) return null;
+
+            return printQuality(estimatePrintDpi(source, target));
+        },
+
+        get lowQualityCount() {
+            const targets = this.mode === 'auto' ? [this.auto] : this.rows;
+            return targets.filter((target) => {
+                const quality = this.qualityFor(target);
+                return quality && quality.dpi < 240;
+            }).length;
+        },
+
         makeRow(source = {}) {
             return {
                 id: `row-${this.nextId++}`,
@@ -247,6 +262,9 @@ document.addEventListener('alpine:init', () => {
         printSheet() {
             if (this.layout.errors.length) {
                 window.alert('Fix the sheet errors before printing.');
+                return;
+            }
+            if (this.lowQualityCount > 0 && !window.confirm('One or more photos are below the recommended print resolution and may look soft. Print anyway?')) {
                 return;
             }
             window.print();
