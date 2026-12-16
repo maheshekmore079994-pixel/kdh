@@ -20,6 +20,10 @@
                     {{ __('Service Help') }}
                 </flux:sidebar.item>
 
+                <flux:sidebar.item icon="wrench-screwdriver" :href="route('tools.index')" :current="request()->routeIs('tools.index', 'tools.photo-studio')" wire:navigate>
+                    {{ __('Operator Tools') }}
+                </flux:sidebar.item>
+
                 @can('billing')
                     <flux:sidebar.group :heading="__('Billing')" class="grid" expandable :expanded="request()->routeIs('pos', 'invoices.*', 'payments.*')">
                         <flux:sidebar.item icon="banknotes" :href="route('pos')" :current="request()->routeIs('pos')" wire:navigate>{{ __('New bill (POS)') }}</flux:sidebar.item>

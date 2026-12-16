@@ -1,0 +1,125 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { A4, isPlacementInsidePage, packAuto, packMixed, placementsOverlap } from './layout.js';
+
+function assertSafe(result) {
+    assert.deepEqual(result.errors, []);
+    for (const page of result.pages) {
+        for (const item of page.placements) assert.equal(isPlacementInsidePage(item, page), true);
+        for (let first = 0; first < page.placements.length; first += 1) {
+            for (let second = first + 1; second < page.placements.length; second += 1) {
+                assert.equal(placementsOverlap(page.placements[first], page.placements[second]), false);
+            }
+        }
+    }
+}
+
+test('uses exact A4 physical dimensions in both orientations', () => {
+    assert.deepEqual(A4.portrait, { width: 210, height: 297 });
+    assert.deepEqual(A4.landscape, { width: 297, height: 210 });
+
+    const portrait = packAuto({ orientation: 'portrait', margin: 8, horizontalGap: 3, verticalGap: 3, width: 35, height: 45, copies: 1 });
+    const landscape = packAuto({ orientation: 'landscape', margin: 8, horizontalGap: 3, verticalGap: 3, width: 35, height: 45, copies: 1 });
+    assert.deepEqual(portrait.paper, { width: 210, height: 297, orientation: 'portrait' });
+    assert.deepEqual(landscape.paper, { width: 297, height: 210, orientation: 'landscape' });
+});
+
+test('auto packs passport copies deterministically and centers each line', () => {
+    const result = packAuto({
+        orientation: 'portrait', margin: 8, horizontalGap: 3, verticalGap: 3,
+        photoId: 'person-a', width: 35, height: 45, copies: 8,
+    });
+
+    assertSafe(result);
+    assert.equal(result.pages.length, 1);
+    assert.equal(result.pages[0].placements.length, 8);
+    assert.equal(result.pages[0].placements[0].x, 11.5);
+    assert.equal(result.pages[0].placements[5].x, 49.5);
+    assert.equal(result.pages[0].placements[5].y, 56);
+});
+
+test('auto pack continues excess copies onto additional pages', () => {
+    const result = packAuto({ orientation: 'portrait', margin: 10, horizontalGap: 2, verticalGap: 2, width: 50.8, height: 50.8, copies: 31 });
+
+    assertSafe(result);
+    assert.equal(result.pages.length, 3);
+    assert.deepEqual(result.pages.map((page) => page.placements.length), [15, 15, 1]);
+});
+
+test('mixed rows support independent photos, sizes, copy counts and gaps', () => {
+    const result = packMixed({
+        orientation: 'portrait', margin: 8, horizontalGap: 3, verticalGap: 3,
+        rows: [
+            { id: 'large', photoId: 'a', width: 90, height: 55, copies: 2, horizontalGap: 4, rowGap: 6 },
+            { id: 'medium', photoId: 'b', width: 42, height: 45, copies: 4, horizontalGap: 2, rowGap: 5 },
+            { id: 'small', photoId: 'c', width: 22, height: 30, copies: 8, horizontalGap: 1, rowGap: 3 },
+        ],
+    });
+
+    assertSafe(result);
+    assert.equal(result.totalCopies, 14);
+    assert.equal(result.pages.length, 1);
+    assert.deepEqual(result.pages[0].placements.map((item) => item.photoId), [
+        'a', 'a', 'b', 'b', 'b', 'b', 'c', 'c', 'c', 'c', 'c', 'c', 'c', 'c',
+    ]);
+    assert.equal(result.pages[0].placements[2].y, 69);
+    assert.equal(result.pages[0].placements[6].y, 119);
+});
+
+test('a mixed row wraps and later rows preserve order', () => {
+    const result = packMixed({
+        orientation: 'landscape', margin: 5, horizontalGap: 2, verticalGap: 4,
+        rows: [
+            { id: 'first', photoId: 'a', width: 70, height: 40, copies: 7, rowGap: 8 },
+            { id: 'second', photoId: 'b', width: 40, height: 30, copies: 2 },
+        ],
+    });
+
+    assertSafe(result);
+    assert.equal(result.pages[0].placements.filter((item) => item.rowId === 'first').length, 7);
+    assert.equal(result.pages[0].placements.at(-1).rowId, 'second');
+    assert.equal(result.pages[0].placements.at(-1).y, 97);
+});
+
+test('mixed rows overflow whole lines onto new pages without clipping', () => {
+    const result = packMixed({
+        orientation: 'portrait', margin: 10, horizontalGap: 2, verticalGap: 4,
+        rows: [
+            { id: 'one', photoId: 'a', width: 60, height: 80, copies: 6 },
+            { id: 'two', photoId: 'b', width: 45, height: 60, copies: 8 },
+        ],
+    });
+
+    assertSafe(result);
+    assert.ok(result.pages.length > 1);
+    assert.equal(result.pages.flatMap((page) => page.placements).length, 14);
+});
+
+test('rejects a photo larger than the available page area', () => {
+    const result = packAuto({ orientation: 'portrait', margin: 8, horizontalGap: 3, verticalGap: 3, width: 200, height: 290, copies: 1 });
+
+    assert.equal(result.pages.length, 0);
+    assert.match(result.errors[0], /does not fit/);
+});
+
+test('rejects invalid dimensions, counts, gaps and empty mixed sheets', () => {
+    const invalid = packAuto({ orientation: 'portrait', margin: -1, horizontalGap: -2, verticalGap: -3, width: 0, height: 'x', copies: 1.5 });
+    assert.ok(invalid.errors.length >= 6);
+
+    const empty = packMixed({ orientation: 'portrait', margin: 8, horizontalGap: 3, verticalGap: 3, rows: [] });
+    assert.deepEqual(empty.errors, ['Add at least one mixed row.']);
+});
+
+test('preserves crop metadata on every generated placement', () => {
+    const result = packAuto({
+        orientation: 'portrait', margin: 8, horizontalGap: 3, verticalGap: 3,
+        width: 35, height: 45, copies: 2, photoId: 'person', fit: 'contain',
+        zoom: 1.4, positionX: 20, positionY: 80, rotation: 90,
+    });
+
+    assertSafe(result);
+    assert.deepEqual(
+        result.pages[0].placements.map(({ photoId, fit, zoom, positionX, positionY, rotation }) => ({ photoId, fit, zoom, positionX, positionY, rotation })),
+        Array(2).fill({ photoId: 'person', fit: 'contain', zoom: 1.4, positionX: 20, positionY: 80, rotation: 90 }),
+    );
+});
