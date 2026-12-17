@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { A4, applyPhotoPreset, PHOTO_PRESETS, swapPhotoDimensions, estimatePrintDpi, isPlacementInsidePage, packAuto, packMixed, placementsOverlap, printQuality } from './layout.js';
+import { A4, applyPhotoPreset, DAILY_SHEET_SETTINGS, dailyPhotoRows, PHOTO_PRESETS, swapPhotoDimensions, estimatePrintDpi, isPlacementInsidePage, packAuto, packMixed, placementsOverlap, printQuality } from './layout.js';
 
 function assertSafe(result) {
     assert.deepEqual(result.errors, []);
@@ -179,4 +179,21 @@ test('mixed photo presets fit a single A4 sheet with independent row sizes', () 
     assertSafe(result);
     assert.equal(result.pages.length, 1);
     assert.equal(result.totalCopies, 14);
+});
+
+test('daily sheet packs 25 large-to-small photos on one A4 portrait page', () => {
+    const rows = dailyPhotoRows('person').map((row, index) => ({ ...row, id: String(index) }));
+    const result = packMixed({ ...DAILY_SHEET_SETTINGS, rows });
+    assertSafe(result);
+    assert.equal(result.pages.length, 1);
+    assert.equal(result.totalCopies, 25);
+    assert.equal(result.pages[0].placements.length, 25);
+    assert.deepEqual(rows.map((row) => [row.preset, row.copies]), [
+        ['2r', 2], ['2x2', 3], ['passport', 5], ['pan', 7], ['stamp', 8],
+    ]);
+    assert.ok(rows.every((row) => row.photoId === 'person'));
+    assert.ok(rows.every((row, index) => index === 0 || row.height <= rows[index - 1].height));
+    rows[0].copies = 10;
+    assert.equal(dailyPhotoRows('another')[0].copies, 2);
+    assert.equal(dailyPhotoRows('another')[0].photoId, 'another');
 });
