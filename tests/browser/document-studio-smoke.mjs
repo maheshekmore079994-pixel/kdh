@@ -12,6 +12,8 @@ const viewportWidth = Number(process.env.DOCUMENT_STUDIO_VIEWPORT_WIDTH || 1366)
 const viewportHeight = Number(process.env.DOCUMENT_STUDIO_VIEWPORT_HEIGHT || 768);
 const evidencePath = process.env.DOCUMENT_STUDIO_EVIDENCE_PATH || '';
 const cropEvidencePath = process.env.DOCUMENT_STUDIO_CROP_EVIDENCE_PATH || '';
+const adjustmentsEvidencePath = process.env.DOCUMENT_STUDIO_ADJUSTMENTS_EVIDENCE_PATH || '';
+const pdfEvidencePath = process.env.DOCUMENT_STUDIO_PDF_PATH || '';
 const chromeCandidates = [
     process.env.CHROME_BIN,
     'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
@@ -29,6 +31,7 @@ const delay = (milliseconds) => new Promise((resolve) => setTimeout(resolve, mil
 const port = 9333 + Math.floor(Math.random() * 500);
 const workDirectory = await mkdtemp(path.join(tmpdir(), 'kdh-document-studio-'));
 const profileDirectory = path.join(workDirectory, 'chrome-profile');
+const generatedPdfPath = pdfEvidencePath || path.join(workDirectory, 'document-id-card-print-a4.pdf');
 const chrome = spawn(chromePath, [
     '--headless=new',
     '--disable-gpu',
@@ -135,12 +138,40 @@ async function syntheticJpeg(file, width, height, color, label) {
         const canvas = document.createElement('canvas');
         canvas.width = ${width}; canvas.height = ${height};
         const context = canvas.getContext('2d');
-        context.fillStyle = ${JSON.stringify(color)}; context.fillRect(0, 0, canvas.width, canvas.height);
-        context.fillStyle = '#ffffff'; context.fillRect(24, 24, canvas.width - 48, canvas.height - 48);
-        context.fillStyle = '#111827'; context.font = 'bold 42px sans-serif'; context.fillText(${JSON.stringify(label)}, 52, 90);
+        const unit = Math.max(1, Math.min(canvas.width, canvas.height) / 900);
+        context.fillStyle = '#f8fafc'; context.fillRect(0, 0, canvas.width, canvas.height);
+        context.fillStyle = ${JSON.stringify(color)}; context.fillRect(0, 0, canvas.width, canvas.height * .23);
+        context.fillStyle = ${JSON.stringify(color)}; context.fillRect(0, canvas.height - (18 * unit), canvas.width, 18 * unit);
+        context.strokeStyle = ${JSON.stringify(color)}; context.lineWidth = 12 * unit; context.strokeRect(6 * unit, 6 * unit, canvas.width - (12 * unit), canvas.height - (12 * unit));
+        context.fillStyle = '#ffffff'; context.font = 'bold ' + Math.round(48 * unit) + 'px sans-serif'; context.fillText('KDH SAMPLE', 42 * unit, 70 * unit);
+        context.font = Math.round(25 * unit) + 'px sans-serif'; context.fillText(${JSON.stringify(label)}, 42 * unit, 112 * unit);
+        const photoX = 48 * unit; const photoY = canvas.height * .31; const photoW = Math.min(canvas.width * .24, 260 * unit); const photoH = canvas.height * .46;
+        context.fillStyle = '#dbeafe'; context.fillRect(photoX, photoY, photoW, photoH);
+        context.fillStyle = '#64748b'; context.beginPath(); context.arc(photoX + photoW / 2, photoY + photoH * .31, photoW * .18, 0, Math.PI * 2); context.fill();
+        context.beginPath(); context.ellipse(photoX + photoW / 2, photoY + photoH * .76, photoW * .3, photoH * .22, 0, 0, Math.PI * 2); context.fill();
+        const fieldX = photoX + photoW + (42 * unit); const fieldWidth = canvas.width - fieldX - (52 * unit);
+        context.fillStyle = '#0f172a'; context.font = 'bold ' + Math.round(36 * unit) + 'px sans-serif'; context.fillText('MAHESH SAMPLE', fieldX, photoY + 40 * unit);
+        context.font = Math.round(22 * unit) + 'px sans-serif'; context.fillStyle = '#475569';
+        ['ID: KDH-2026-001', 'DOB: 01 JAN 1990', 'VALID: 31 DEC 2030', 'KHADAVLI, MAHARASHTRA'].forEach((text, index) => {
+            const y = photoY + ((92 + index * 55) * unit);
+            context.fillText(text, fieldX, y);
+            context.strokeStyle = '#cbd5e1'; context.lineWidth = 2 * unit; context.beginPath(); context.moveTo(fieldX, y + 12 * unit); context.lineTo(fieldX + fieldWidth, y + 12 * unit); context.stroke();
+        });
+        const qr = 112 * unit; const qx = canvas.width - qr - (52 * unit); const qy = canvas.height - qr - (42 * unit);
+        context.fillStyle = '#0f172a';
+        for (let row = 0; row < 7; row += 1) for (let column = 0; column < 7; column += 1) if ((row * 3 + column * 5 + row * column) % 4 < 2) context.fillRect(qx + column * qr / 7, qy + row * qr / 7, qr / 8, qr / 8);
         return canvas.toDataURL('image/jpeg', 0.92).split(',')[1];
     })()`);
     await writeFile(file, Buffer.from(base64, 'base64'));
+}
+
+function inspectPdf(buffer) {
+    const text = buffer.toString('latin1');
+    const pages = [...text.matchAll(/\/Type\s*\/Page(?!s)\b/g)].length;
+    const mediaBoxes = [...text.matchAll(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/g)]
+        .map((match) => ({ width: Number(match[1]), height: Number(match[2]) }));
+    const imageCount = [...text.matchAll(/\/Subtype\s*\/Image\b/g)].length;
+    return { pages, mediaBoxes, imageCount, bytes: buffer.length };
 }
 
 async function captureScreenshot(file) {
@@ -202,10 +233,14 @@ try {
     const frontFile = path.join(workDirectory, 'front.jpg');
     const backFile = path.join(workDirectory, 'back.jpg');
     const replacementFile = path.join(workDirectory, 'replacement.jpg');
+    const pdfFrontFile = path.join(workDirectory, 'pdf-front.jpg');
+    const pdfBackFile = path.join(workDirectory, 'pdf-back.jpg');
     const unsupportedFile = path.join(workDirectory, 'unsupported.txt');
-    await syntheticJpeg(frontFile, 2400, 1600, '#1d4ed8', 'FRONT');
+    await syntheticJpeg(frontFile, 2400, 1500, '#1d4ed8', 'FRONT - CITIZEN CARD');
     await syntheticJpeg(backFile, 1800, 1200, '#047857', 'BACK');
     await syntheticJpeg(replacementFile, 1200, 1800, '#7c3aed', 'REPLACEMENT');
+    await syntheticJpeg(pdfFrontFile, 1712, 1080, '#1d4ed8', 'FRONT - PRINT PROOF');
+    await syntheticJpeg(pdfBackFile, 1712, 1080, '#047857', 'BACK - PRINT PROOF');
     await writeFile(unsupportedFile, 'not an image');
 
     await setInputFile('front', unsupportedFile);
@@ -223,15 +258,47 @@ try {
         })()`);
         throw new Error(`${error.message}. State: ${JSON.stringify(state)}`);
     }
-    assert.equal(await evaluate("document.querySelector('[data-document-side=front] [data-document-dimensions]').textContent"), '2400 × 1600 px');
+    assert.equal(await evaluate("document.querySelector('[data-document-side=front] [data-document-dimensions]').textContent"), '2400 × 1500 px');
 
     await setInputFile('back', backFile);
     await waitFor("(() => [...document.querySelectorAll('[data-document-side]')].every(side => side.querySelector('img[src^=\"blob:\"]')) && document.querySelectorAll('[data-document-preview-placement]').length === 2 && document.querySelector('[data-document-layout-summary]').textContent.trim().startsWith('2'))()", 'front/back cards and two-side A4 preview', 20_000);
     const sourceLoadMs = Date.now() - loadStarted;
     const loadedState = await evaluate(`(() => { const data = Alpine.$data(document.querySelector('[x-data=documentStudio]')); return { dom: document.querySelector('[data-document-layout-summary]').textContent.trim(), available: data.availableSides, layoutItems: data.layout.totalItems, sides: data.sides.map(side => ({ key: side.key, loaded: side.loaded, preview: Boolean(side.previewUrl), error: side.error })) }; })()`);
     assert.match(loadedState.dom, /^2\s+sides\s*·\s*1 page$/);
+    assert.equal(await evaluate("document.querySelector('.document-studio-screen').textContent.includes('Document & ID Card Print')"), true, 'visible tool name must match the approved owner wording');
     assert.equal(await evaluate("document.querySelector('[data-document-print]').disabled"), false, 'Print / Save PDF must be enabled');
     assert.equal(await evaluate("document.documentElement.scrollHeight <= window.innerHeight + 1"), true, 'desktop workspace must not create page scroll');
+    const visibleActions = await evaluate(`(() => [...document.querySelectorAll('[data-document-side]')].map(side => ({ replace: side.textContent.includes('Replace image'), remove: getComputedStyle(side.querySelector('[data-document-clear]')).display !== 'none', opacity: getComputedStyle(side.querySelector('[data-document-clear]')).opacity })))()`);
+    assert.ok(visibleActions.every(action => action.replace && action.remove && action.opacity === '1'), 'Replace image and Remove actions must remain obvious without hover');
+
+    const adjustmentAccess = await evaluate(`(() => {
+        const scroller = document.querySelector('[data-document-editor-scroll]');
+        const panel = document.querySelector('[data-document-adjustments]');
+        panel.scrollIntoView({ block: 'nearest' });
+        const scrollRect = scroller.getBoundingClientRect();
+        const panelRect = panel.getBoundingClientRect();
+        return { overflowY: getComputedStyle(scroller).overflowY, visibleBottom: panelRect.bottom <= scrollRect.bottom + 1 };
+    })()`);
+    assert.equal(adjustmentAccess.overflowY, 'auto', 'the editing panel must provide accessible internal scrolling');
+    assert.equal(adjustmentAccess.visibleBottom, true, 'all adjustment controls must be reachable at desktop height');
+    await captureScreenshot(adjustmentsEvidencePath);
+    await evaluate("document.querySelector('[data-document-editor-scroll]').scrollTo({ top: 0 })");
+
+    await evaluate(`(() => { const data = Alpine.$data(document.querySelector('[x-data=documentStudio]')); data.notice = 'This realistic long browser-memory warning must remain completely visible instead of being truncated or hidden from the operator.'; data.margin = 4; })()`);
+    await waitFor("document.querySelector('[data-document-notice]').textContent.includes('completely visible') && document.querySelector('[data-document-layout-warnings]').textContent.includes('Margins under 5 mm')", 'complete memory and layout warnings');
+    const warningStyles = await evaluate(`(() => { const notice = document.querySelector('[data-document-notice]'); return { whiteSpace: getComputedStyle(notice).whiteSpace, overflow: getComputedStyle(notice).textOverflow, title: document.querySelector('[data-document-quality]').title }; })()`);
+    assert.notEqual(warningStyles.whiteSpace, 'nowrap', 'memory warning must wrap');
+    assert.notEqual(warningStyles.overflow, 'ellipsis', 'memory warning must not be ellipsized');
+    assert.ok(warningStyles.title.length > 20, 'quality status must expose its complete guidance');
+    await evaluate(`(() => { const data = Alpine.$data(document.querySelector('[x-data=documentStudio]')); data.notice = ''; data.margin = 8; })()`);
+
+    await setFormValue('[data-document-preset]', 'custom');
+    await waitFor("(() => { const data = Alpine.$data(document.querySelector('[x-data=documentStudio]')); return data.preset === 'custom' && data.lockAspect && Math.abs((data.width / data.height) - 1.5) < .01; })()", 'custom dimensions preserving the active mismatched source ratio');
+    const aspectState = await evaluate(`(() => ({ objectFits: [...document.querySelectorAll('[data-document-preview-placement] img')].map(image => getComputedStyle(image).objectFit), ratios: [...document.querySelectorAll('[data-document-side] img[src^="blob:"]')].map(image => image.naturalWidth / image.naturalHeight) }))()`);
+    assert.ok(aspectState.objectFits.every(value => value === 'contain'), 'fixed-size preview images must use contain rather than stretch');
+    assert.ok(Math.abs(aspectState.ratios[0] - aspectState.ratios[1]) > .05, 'browser fixture must exercise mismatched source aspect ratios');
+    await setFormValue('[data-document-preset]', 'id1');
+    await waitFor("(() => { const data = Alpine.$data(document.querySelector('[x-data=documentStudio]')); return data.preset === 'id1' && data.width === 85.6 && data.height === 54; })()", 'fixed ID-1 preset restoration');
     await captureScreenshot(evidencePath);
 
     for (const [width, height] of [[1280, 720], [1024, 768]]) {
@@ -270,6 +337,8 @@ try {
 
     await evaluate("document.querySelector('[data-document-side=front]').click(); document.querySelector('[data-document-open-crop]').click()");
     await waitFor("(() => { const overlay = document.querySelector('[data-crop-overlay]'); const data = Alpine.$data(document.querySelector('[x-data=documentStudio]')); return getComputedStyle(overlay).display !== 'none' && document.querySelector('[data-crop-apply]') && document.querySelector('[data-crop-image]').width > 0 && Boolean(data.cropPreviewUrl) && !data.cropPreviewBusy && !data.cropError; })()", 'crop workspace and result preview', 20_000);
+    const wideClearance = await evaluate(`(() => { const data = Alpine.$data(document.querySelector('[x-data=documentStudio]')); return Math.min(...data.cropScreenCorners.flatMap(point => [point.x, point.y, data.cropViewportWidth - point.x, data.cropViewportHeight - point.y])); })()`);
+    assert.ok(wideClearance >= 19.5, `whole-image wide crop handles need safe Fit clearance, received ${wideClearance}px`);
     const cropBefore = await evaluate(`(() => { const data = Alpine.$data(document.querySelector('[x-data=documentStudio]')); return { committed: data.side('front').corners.map(point => ({...point})), draft: data.cropDraft.map(point => ({...point})), scale: data.cropTransform.scale, transformX: data.cropTransform.x, transformY: data.cropTransform.y, canvasResizes: data.performanceMetrics.canvasResizes }; })()`);
     assert.ok(cropBefore.transformX > 0 || cropBefore.transformY > 0, 'contained source must expose an exact letterbox offset');
     const handle = await evaluate(`(() => { const data = Alpine.$data(document.querySelector('[x-data=documentStudio]')); const rect = document.querySelector('[data-crop-overlay]').getBoundingClientRect(); const point = data.cropScreenCorners[0]; return { x: rect.left + (point.x * rect.width / data.cropViewportWidth), y: rect.top + (point.y * rect.height / data.cropViewportHeight) }; })()`);
@@ -302,9 +371,9 @@ try {
     await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: panStart.x + 35, y: panStart.y + 20, button: 'left', clickCount: 1 });
     await waitFor("Alpine.$data(document.querySelector('[x-data=documentStudio]')).cropPanX > 20", 'crop pan at zoom');
     await evaluate("document.querySelector('[data-crop-rotate-right]').click()");
-    await waitFor("(() => { const data = Alpine.$data(document.querySelector('[x-data=documentStudio]')); return data.cropWidth === 1600 && !data.cropPreviewBusy && !document.querySelector('[data-crop-apply]').disabled; })()", 'temporary crop rotation', 20_000);
+    await waitFor("(() => { const data = Alpine.$data(document.querySelector('[x-data=documentStudio]')); return data.cropWidth === 1500 && !data.cropPreviewBusy && !document.querySelector('[data-crop-apply]').disabled; })()", 'temporary crop rotation', 20_000);
     await evaluate("document.querySelector('[data-crop-apply]').click()");
-    await waitFor("Alpine.$data(document.querySelector('[x-data=documentStudio]')).cropOpen === false && Alpine.$data(document.querySelector('[x-data=documentStudio]')).side('front').sourceWidth === 1600", 'crop apply and rotation', 20_000);
+    await waitFor("Alpine.$data(document.querySelector('[x-data=documentStudio]')).cropOpen === false && Alpine.$data(document.querySelector('[x-data=documentStudio]')).side('front').sourceWidth === 1500", 'crop apply and rotation', 20_000);
 
     await evaluate("document.querySelector('[data-document-side=front]').click()");
     await setFormValue('[data-document-brightness]', 35, 'input');
@@ -314,6 +383,12 @@ try {
 
     await setInputFile('front', replacementFile);
     await waitFor("(() => { const side = document.querySelector('[data-document-side=front]'); return side.textContent.includes('replacement.jpg') && side.querySelector('[data-document-dimensions]').textContent === '1200 × 1800 px' && document.querySelectorAll('[data-document-preview-placement]').length === 2; })()", 'front image replacement', 20_000);
+    await evaluate("document.querySelector('[data-document-side=front]').click(); document.querySelector('[data-document-open-crop]').click()");
+    await waitFor("(() => { const data = Alpine.$data(document.querySelector('[x-data=documentStudio]')); return data.cropOpen && Boolean(data.cropPreviewUrl) && !data.cropPreviewBusy; })()", 'tall crop workspace', 20_000);
+    const tallClearance = await evaluate(`(() => { const data = Alpine.$data(document.querySelector('[x-data=documentStudio]')); return Math.min(...data.cropScreenCorners.flatMap(point => [point.x, point.y, data.cropViewportWidth - point.x, data.cropViewportHeight - point.y])); })()`);
+    assert.ok(tallClearance >= 19.5, `whole-image tall crop handles need safe Fit clearance, received ${tallClearance}px`);
+    await evaluate("document.querySelector('[data-crop-cancel]').click()");
+    await waitFor("Alpine.$data(document.querySelector('[x-data=documentStudio]')).cropOpen === false", 'tall crop cancel');
 
     await evaluate("document.querySelector('[data-arrangement-stacked]').click()");
     await waitFor("Alpine.$data(document.querySelector('[x-data=documentStudio]')).arrangement === 'stacked'", 'stacked arrangement');
@@ -329,12 +404,53 @@ try {
     await setFormValue('[data-document-copies]', 1, 'input');
     await setFormValue('[data-document-paper]', 'portrait');
 
+    await setInputFile('front', pdfFrontFile);
+    await setInputFile('back', pdfBackFile);
+    await waitFor("(() => [...document.querySelectorAll('[data-document-side]')].every(side => side.querySelector('[data-document-dimensions]').textContent === '1712 × 1080 px') && document.querySelectorAll('[data-document-preview-placement]').length === 2)()", 'exact-ratio PDF proof sources', 20_000);
     await evaluate("document.querySelector('[data-document-print]').click()");
     await waitFor("window.__documentStudioPrintCalled === true", 'Print / Save PDF browser print invocation', 30_000);
     assert.equal(await evaluate("document.querySelectorAll('[data-document-studio-print] .document-print-page').length"), 1, 'print output must contain one A4 page');
     assert.equal(await evaluate("document.querySelectorAll('[data-document-studio-print] .document-placement').length"), 2, 'print output must contain front and back');
     assert.equal(await evaluate("document.querySelector('[data-document-studio-print] .document-print-page').style.width"), '210mm', 'print page must preserve physical A4 width');
     assert.equal(await evaluate("document.querySelector('[data-document-studio-print] .document-placement').style.width"), '85.6mm', 'print placement must preserve physical ID-1 width');
+    await send('Emulation.setEmulatedMedia', { media: 'print' });
+    const printGeometry = await evaluate(`(() => {
+        const page = document.querySelector('[data-document-studio-print] .document-print-page').getBoundingClientRect();
+        const placements = [...document.querySelectorAll('[data-document-studio-print] .document-placement')].map(placement => {
+            const bounds = placement.getBoundingClientRect();
+            const image = placement.querySelector('img');
+            return { side: placement.dataset.side, width: bounds.width, height: bounds.height, naturalWidth: image.naturalWidth, naturalHeight: image.naturalHeight, objectFit: getComputedStyle(image).objectFit };
+        });
+        const visibleBodyChildren = [...document.body.children].filter(element => getComputedStyle(element).display !== 'none').map(element => element.className || element.tagName);
+        return { page: { width: page.width, height: page.height }, placements, visibleBodyChildren };
+    })()`);
+    const pxToMm = (pixels) => pixels * 25.4 / 96;
+    assert.ok(Math.abs(pxToMm(printGeometry.page.width) - 210) < .1, `print-media A4 width drifted: ${pxToMm(printGeometry.page.width)}mm`);
+    assert.ok(Math.abs(pxToMm(printGeometry.page.height) - 297) < .1, `print-media A4 height drifted: ${pxToMm(printGeometry.page.height)}mm`);
+    assert.ok(printGeometry.placements.every(item => Math.abs(pxToMm(item.width) - 85.6) < .1 && Math.abs(pxToMm(item.height) - 54) < .1), 'print-media placements must remain exactly 85.6 × 54 mm');
+    assert.ok(printGeometry.placements.every(item => item.objectFit === 'contain' && item.naturalWidth >= 1000 && item.naturalHeight >= 600), 'print assets must preserve ratio at high output resolution');
+    assert.deepEqual(printGeometry.visibleBodyChildren, ['document-studio-print'], 'admin application chrome must be absent from print media');
+
+    const printed = await send('Page.printToPDF', {
+        printBackground: true,
+        displayHeaderFooter: false,
+        preferCSSPageSize: true,
+        marginTop: 0,
+        marginBottom: 0,
+        marginLeft: 0,
+        marginRight: 0,
+        scale: 1,
+    });
+    const pdfBuffer = Buffer.from(printed.data, 'base64');
+    await mkdir(path.dirname(generatedPdfPath), { recursive: true });
+    await writeFile(generatedPdfPath, pdfBuffer);
+    const pdf = inspectPdf(pdfBuffer);
+    assert.equal(pdf.pages, 1, `Chrome PDF must contain one page, found ${pdf.pages}`);
+    assert.ok(pdf.mediaBoxes.some(box => Math.abs(box.width - 595.28) < 1 && Math.abs(box.height - 841.89) < 1), `Chrome PDF MediaBox must be A4: ${JSON.stringify(pdf.mediaBoxes)}`);
+    assert.ok(pdf.imageCount >= 2, `Chrome PDF must contain both high-resolution proof images, found ${pdf.imageCount}`);
+    assert.ok(pdf.bytes > 25_000, `Chrome PDF output is unexpectedly small: ${pdf.bytes} bytes`);
+    console.log(`Document Studio PDF: ${JSON.stringify({ path: generatedPdfPath, ...pdf, placementMm: printGeometry.placements.map(item => ({ side: item.side, width: pxToMm(item.width), height: pxToMm(item.height), pixels: [item.naturalWidth, item.naturalHeight] })) })}`);
+    await send('Emulation.setEmulatedMedia', { media: 'screen' });
     await evaluate("window.dispatchEvent(new Event('afterprint'))");
     await waitFor("!document.querySelector('[data-document-studio-print]')", 'print cleanup');
 

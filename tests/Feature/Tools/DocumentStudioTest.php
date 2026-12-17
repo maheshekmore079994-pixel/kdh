@@ -18,7 +18,7 @@ class DocumentStudioTest extends TestCase
 
         $this->actingAs($operator)->get(route('tools.index'))
             ->assertOk()
-            ->assertSee('Document / ID Card Studio');
+            ->assertSee('Document &amp; ID Card Print', false);
         $this->actingAs($operator)->get(route('tools.document-studio'))
             ->assertOk()
             ->assertSee('Select one side to edit')
@@ -51,6 +51,9 @@ class DocumentStudioTest extends TestCase
             ->assertSee('data-document-open-crop', false)
             ->assertSee('data-crop-overlay', false)
             ->assertSee('data-crop-apply', false)
+            ->assertSee('data-document-editor-scroll', false)
+            ->assertSee('data-document-notice', false)
+            ->assertSee('data-document-quality', false)
             ->assertSee('data-document-preview-page', false)
             ->assertSee('data-arrangement-stacked', false)
             ->assertSee('data-document-error', false)
@@ -78,8 +81,9 @@ class DocumentStudioTest extends TestCase
             ->assertSee('@media print', false)
             ->assertSee('body.document-studio-printing > :not(.document-studio-print)', false)
             ->assertSee('.document-print-page { position: relative', false)
+            ->assertSee('object-fit: contain', false)
             ->assertSee('100% / Actual size')
-            ->assertSee('Preview zoom never changes physical output')
+            ->assertSee('contained without stretching')
             ->assertSee('data-document-preview-placement', false);
     }
 }

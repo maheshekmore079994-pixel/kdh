@@ -6,7 +6,7 @@ use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-#[Title('Document / ID Card Studio')]
+#[Title('Document & ID Card Print')]
 class DocumentStudio extends Component
 {
     public function render(): View

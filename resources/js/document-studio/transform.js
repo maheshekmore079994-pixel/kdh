@@ -1,12 +1,15 @@
 const clamp = (value, minimum, maximum) => Math.min(maximum, Math.max(minimum, value));
 
-export function createEditorTransform({ viewportWidth, viewportHeight, imageWidth, imageHeight, zoom = 1, panX = 0, panY = 0 }) {
+export function createEditorTransform({ viewportWidth, viewportHeight, imageWidth, imageHeight, zoom = 1, panX = 0, panY = 0, padding = 20 }) {
     const safeViewportWidth = Math.max(1, Number(viewportWidth) || 1);
     const safeViewportHeight = Math.max(1, Number(viewportHeight) || 1);
     const safeImageWidth = Math.max(1, Number(imageWidth) || 1);
     const safeImageHeight = Math.max(1, Number(imageHeight) || 1);
     const safeZoom = clamp(Number(zoom) || 1, 0.25, 6);
-    const fitScale = Math.min(safeViewportWidth / safeImageWidth, safeViewportHeight / safeImageHeight);
+    const safePadding = clamp(Number(padding) || 0, 0, Math.max(0, (Math.min(safeViewportWidth, safeViewportHeight) - 1) / 2));
+    const availableWidth = Math.max(1, safeViewportWidth - (safePadding * 2));
+    const availableHeight = Math.max(1, safeViewportHeight - (safePadding * 2));
+    const fitScale = Math.min(availableWidth / safeImageWidth, availableHeight / safeImageHeight);
     const scale = fitScale * safeZoom;
     const width = safeImageWidth * scale;
     const height = safeImageHeight * scale;
@@ -17,6 +20,7 @@ export function createEditorTransform({ viewportWidth, viewportHeight, imageWidt
         imageWidth: safeImageWidth,
         imageHeight: safeImageHeight,
         zoom: safeZoom,
+        padding: safePadding,
         scale,
         x: ((safeViewportWidth - width) / 2) + Number(panX || 0),
         y: ((safeViewportHeight - height) / 2) + Number(panY || 0),

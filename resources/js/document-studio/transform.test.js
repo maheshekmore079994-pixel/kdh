@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { clientToViewport, createEditorTransform, hitTestCrop, imageToViewport, moveCrop, rotateCorners, viewportToImage } from './transform.js';
 
-test('wide and tall images are letterboxed with reversible coordinates', () => {
+test('wide and tall images keep safe fit clearance with reversible coordinates', () => {
     for (const [width, height] of [[1600, 400], [400, 1600]]) {
         const transform = createEditorTransform({ viewportWidth: 800, viewportHeight: 600, imageWidth: width, imageHeight: height });
         const source = { x: width * 0.37, y: height * 0.63 };
@@ -11,7 +11,19 @@ test('wide and tall images are letterboxed with reversible coordinates', () => {
         assert.ok(Math.abs(roundTrip.x - source.x) < 1e-9);
         assert.ok(Math.abs(roundTrip.y - source.y) < 1e-9);
         assert.ok(transform.x > 0 || transform.y > 0, 'object-fit containment must expose letterboxing');
+        assert.ok(transform.x >= 20 - 1e-9);
+        assert.ok(transform.y >= 20 - 1e-9);
+        assert.ok(transform.x + transform.width <= 780 + 1e-9);
+        assert.ok(transform.y + transform.height <= 580 + 1e-9);
     }
+});
+
+test('fit clearance is configurable without changing coordinate accuracy', () => {
+    const transform = createEditorTransform({ viewportWidth: 500, viewportHeight: 400, imageWidth: 500, imageHeight: 400, padding: 24 });
+    assert.equal(transform.padding, 24);
+    assert.equal(transform.x, 30);
+    assert.equal(transform.y, 24);
+    assert.deepEqual(viewportToImage(imageToViewport({ x: 499, y: 399 }, transform), transform), { x: 499, y: 399 });
 });
 
 test('client coordinates account for scaled element bounds and device-independent viewport pixels', () => {
@@ -27,7 +39,7 @@ test('zoom and pan remain part of the same exact image transform', () => {
 });
 
 test('hit testing distinguishes corners, edges, frame and outside using stable CSS-pixel radii', () => {
-    const transform = createEditorTransform({ viewportWidth: 500, viewportHeight: 400, imageWidth: 500, imageHeight: 400 });
+    const transform = createEditorTransform({ viewportWidth: 500, viewportHeight: 400, imageWidth: 500, imageHeight: 400, padding: 0 });
     const corners = [{ x: 50, y: 50 }, { x: 450, y: 50 }, { x: 450, y: 350 }, { x: 50, y: 350 }];
     assert.deepEqual(hitTestCrop(corners, transform, { x: 55, y: 55 }), { type: 'corner', index: 0 });
     assert.deepEqual(hitTestCrop(corners, transform, { x: 250, y: 54 }), { type: 'edge', index: 0 });

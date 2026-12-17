@@ -168,7 +168,7 @@ document.addEventListener('alpine:init', () => {
                 event.returnValue = '';
             };
             this.navigateHandler = (event) => {
-                if (this.hasImages && !window.confirm('Leave Document / ID Card Studio? Local images and edits will be cleared.')) event.preventDefault();
+                if (this.hasImages && !window.confirm('Leave Document & ID Card Print? Local images and edits will be cleared.')) event.preventDefault();
             };
             this.afterPrintHandler = () => this.clearPrintDocument();
             window.addEventListener('beforeunload', this.beforeUnloadHandler);
@@ -354,7 +354,7 @@ document.addEventListener('alpine:init', () => {
                 if (scale < 1) this.notice = `${file.name} was limited to ${width} × ${height} px for browser memory safety; print quality is shown below.`;
                 await this.updatePreview(side);
                 this.activeSideKey = key;
-                if (this.preset === 'general') this.applyGeneralAspect();
+                this.syncPresetAspect(side);
             } catch (error) {
                 side.error = error.message || `Could not read ${file.name}.`;
             } finally {
@@ -669,7 +669,7 @@ document.addEventListener('alpine:init', () => {
             side.corners = this.cropDraft.map((point) => ({ ...point }));
             this.closeCrop();
             await this.updatePreview(side);
-            if (this.preset === 'general') this.applyGeneralAspect();
+            this.syncPresetAspect(side);
         },
 
         undoCrop(side) {
@@ -678,6 +678,7 @@ document.addEventListener('alpine:init', () => {
             side.corners = side.undoCorners;
             side.undoCorners = current;
             this.updatePreview(side);
+            this.syncPresetAspect(side);
         },
 
         queuePreview(side) {
@@ -769,7 +770,7 @@ document.addEventListener('alpine:init', () => {
             side.sourceHeight = rotated.height;
             await this.$nextTick();
             await this.updatePreview(side);
-            if (this.preset === 'general') this.applyGeneralAspect();
+            this.syncPresetAspect(side);
         },
 
         resetCrop(side) {
@@ -778,6 +779,7 @@ document.addEventListener('alpine:init', () => {
             side.corners = defaultCorners(side.sourceWidth, side.sourceHeight);
             side.straighten = 0;
             this.updatePreview(side);
+            this.syncPresetAspect(side);
         },
 
         resetEnhancements(side) {
@@ -797,34 +799,71 @@ document.addEventListener('alpine:init', () => {
                 this.lockAspect = true;
                 this.applyGeneralAspect();
             } else {
-                this.lockAspect = false;
+                this.lockAspect = true;
+                this.applyCustomAspect();
             }
         },
 
-        applyGeneralAspect() {
-            const source = this.sides.find((side) => side.loaded && validateQuad(side.corners, side.sourceWidth, side.sourceHeight).valid);
+        aspectSource(preferred = this.activeSide) {
+            if (preferred?.loaded && validateQuad(preferred.corners, preferred.sourceWidth, preferred.sourceHeight).valid) return preferred;
+
+            return this.sides.find((side) => side.loaded && validateQuad(side.corners, side.sourceWidth, side.sourceHeight).valid);
+        },
+
+        syncPresetAspect(preferred = this.activeSide) {
+            if (this.preset === 'general') this.applyGeneralAspect(preferred);
+            else if (this.preset === 'custom' && this.lockAspect) this.applyCustomAspect(preferred);
+        },
+
+        applyGeneralAspect(preferred = this.activeSide) {
+            const source = this.aspectSource(preferred);
             const aspect = source ? cropDimensions(source.corners).aspect : 1.414;
             const fitted = fitAspectToPage(aspect, this.orientation, Number(this.margin));
             this.width = Number(fitted.width.toFixed(2));
             this.height = Number(fitted.height.toFixed(2));
         },
 
+        applyCustomAspect(preferred = this.activeSide) {
+            const source = this.aspectSource(preferred);
+            if (!source) return;
+            const aspect = cropDimensions(source.corners).aspect;
+            const desiredWidth = Number(this.width) > 0 ? Number(this.width) : 85.6;
+            const desiredHeight = desiredWidth / aspect;
+            const maximum = fitAspectToPage(aspect, this.orientation, Number(this.margin));
+            if (desiredWidth > maximum.width || desiredHeight > maximum.height) {
+                this.width = Number(maximum.width.toFixed(2));
+                this.height = Number(maximum.height.toFixed(2));
+            } else {
+                this.width = Number(desiredWidth.toFixed(2));
+                this.height = Number(desiredHeight.toFixed(2));
+            }
+        },
+
         widthChanged() {
             if (!this.lockAspect) return;
-            const source = this.sides.find((side) => side.loaded);
+            const source = this.aspectSource();
             if (source) this.height = Number((Number(this.width) / cropDimensions(source.corners).aspect).toFixed(2));
         },
 
         heightChanged() {
             if (!this.lockAspect) return;
-            const source = this.sides.find((side) => side.loaded);
+            const source = this.aspectSource();
             if (source) this.width = Number((Number(this.height) * cropDimensions(source.corners).aspect).toFixed(2));
         },
 
         quality(side) {
             if (!side.loaded || !side.corners.length || !(this.width > 0 && this.height > 0)) return null;
             const dpi = effectiveDpi(side.corners, Number(this.width), Number(this.height));
-            return { dpi, label: dpi >= 300 ? '300+ DPI' : dpi >= 200 ? `${dpi} DPI · usable` : `${dpi} DPI · low source quality`, low: dpi < 200 };
+            return {
+                dpi,
+                label: dpi >= 300 ? '300+ DPI' : dpi >= 200 ? `${dpi} DPI · usable` : `${dpi} DPI · low source quality`,
+                details: dpi >= 300
+                    ? 'Source quality supports at least 300 DPI at the contained print size.'
+                    : dpi >= 200
+                        ? `${dpi} DPI is usable for counter printing. Inspect small text before printing.`
+                        : `${dpi} DPI is below the recommended quality. Use a larger source or a smaller physical size.`,
+                low: dpi < 200,
+            };
         },
 
         fitPreview() {
@@ -872,6 +911,9 @@ document.addEventListener('alpine:init', () => {
                 for (const item of page.placements) {
                     const placement = document.createElement('div');
                     placement.className = 'document-placement';
+                    placement.dataset.side = item.side;
+                    placement.dataset.widthMm = String(item.width);
+                    placement.dataset.heightMm = String(item.height);
                     placement.style.cssText = this.placementStyle(item);
                     const image = document.createElement('img');
                     image.src = assets[item.side];

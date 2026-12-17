@@ -180,20 +180,33 @@ export function enhanceRgba(source, options = {}) {
     return output;
 }
 
+export function containAspectSize(aspect, boxWidth, boxHeight) {
+    const ratio = Number(aspect);
+    const width = Number(boxWidth);
+    const height = Number(boxHeight);
+    if (!(ratio > 0 && width > 0 && height > 0)) return { width: 0, height: 0 };
+    if (ratio >= width / height) return { width, height: width / ratio };
+
+    return { width: height * ratio, height };
+}
+
 export function effectiveDpi(corners, widthMm, heightMm) {
     const crop = cropDimensions(corners);
-    if (!(widthMm > 0 && heightMm > 0)) return 0;
+    const contained = containAspectSize(crop.aspect, widthMm, heightMm);
+    if (!(contained.width > 0 && contained.height > 0)) return 0;
 
-    return Math.floor(Math.min(crop.width / (widthMm / 25.4), crop.height / (heightMm / 25.4)));
+    return Math.floor(Math.min(crop.width / (contained.width / 25.4), crop.height / (contained.height / 25.4)));
 }
 
 export function printPixelSize(corners, widthMm, heightMm, targetDpi = 300) {
+    const crop = cropDimensions(corners);
+    const contained = containAspectSize(crop.aspect, widthMm, heightMm);
     const available = effectiveDpi(corners, widthMm, heightMm);
     const dpi = Math.max(1, Math.min(targetDpi, available));
 
     return {
-        width: Math.max(2, Math.round((widthMm / 25.4) * dpi)),
-        height: Math.max(2, Math.round((heightMm / 25.4) * dpi)),
+        width: Math.max(2, Math.round((contained.width / 25.4) * dpi)),
+        height: Math.max(2, Math.round((contained.height / 25.4) * dpi)),
         dpi,
         targetDpi,
         limited: available < targetDpi,
