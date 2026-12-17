@@ -23,6 +23,16 @@ test('pairs front and back adjacently with exact nominal ID-1 dimensions', () =>
     ]);
 });
 
+test('stacked front and back remain grouped with exact physical dimensions', () => {
+    const result = packDocumentCards({ orientation: 'portrait', margin: 8, horizontalGap: 4, verticalGap: 5, width: 85.6, height: 54, copies: 2, mode: 'pair', arrangement: 'stacked', availableSides: ['front', 'back'] });
+    assertSafe(result);
+    const [front, back] = result.pages[0].placements;
+    assert.equal(front.x, back.x);
+    assert.equal(back.y, front.y + 59);
+    assert.equal(front.width, 85.6);
+    assert.equal(back.height, 54);
+});
+
 test('general document aspect is preserved while fitting inside either A4 orientation', () => {
     for (const orientation of ['portrait', 'landscape']) {
         for (const aspect of [0.2, 0.707, 1.414, 4]) {

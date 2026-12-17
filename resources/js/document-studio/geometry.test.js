@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cropDimensions, defaultCorners, effectiveDpi, enhanceRgba, printPixelSize, project, quadArea, rotateQuadClockwise, unitSquareToQuad, validateQuad, warpRgba } from './geometry.js';
 
-test('default four corners are ordered and inside the source image', () => {
+test('default four corners preserve the complete source image', () => {
     const corners = defaultCorners(1000, 600);
+    assert.deepEqual(corners, [{ x: 0, y: 0 }, { x: 999, y: 0 }, { x: 999, y: 599 }, { x: 0, y: 599 }]);
     assert.equal(validateQuad(corners, 1000, 600).valid, true);
     assert.ok(quadArea(corners) > 500_000);
     assert.deepEqual(cropDimensions([{ x: 0, y: 0 }, { x: 99, y: 0 }, { x: 99, y: 49 }, { x: 0, y: 49 }]), { width: 99, height: 49, aspect: 99 / 49 });

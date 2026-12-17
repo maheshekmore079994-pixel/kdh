@@ -2,6 +2,8 @@ import { cropDimensions, defaultCorners, effectiveDpi, enhanceRgba, printPixelSi
 import { fitAspectToPage, packDocumentCards } from './layout.js';
 import { fitPreviewScale } from '../photo-studio/layout.js';
 import { createSourceCanvasStore } from './source-store.js';
+import { coordinateScale, createPreviewStore, makeReducedCanvas } from './preview-store.js';
+import { clientToViewport, createEditorTransform, hitTestCrop, imageToViewport, moveCrop, rotateCorners, viewportToImage } from './transform.js';
 
 const SUPPORTED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_SOURCE_PIXELS = 20_000_000;
@@ -39,11 +41,28 @@ function sideState(key, label) {
         key, label, fileName: '', sourceWidth: 0, sourceHeight: 0, loaded: false,
         corners: [], mode: 'color', brightness: 0, contrast: 0, straighten: 0,
         beforeUrl: '', previewUrl: '', printUrl: '', error: '', busy: false, version: 0,
-        editorScale: null, previewTimer: null,
+        previewTimer: null, undoCorners: null,
     };
 }
 
 const sourceCanvases = createSourceCanvasStore((side) => Alpine.raw(side));
+const previewSources = createPreviewStore((side) => Alpine.raw(side));
+let cropWorking = null;
+let cropPointerSurface = null;
+
+function rotateCanvas(source, quarterTurns) {
+    let current = source;
+    const turns = ((quarterTurns % 4) + 4) % 4;
+    for (let turn = 0; turn < turns; turn += 1) {
+        const rotated = makeCanvas(current.height, current.width);
+        const context = rotated.getContext('2d', { alpha: false });
+        context.translate(rotated.width, 0);
+        context.rotate(Math.PI / 2);
+        context.drawImage(current, 0, 0);
+        current = rotated;
+    }
+    return current;
+}
 
 function revoke(url) {
     if (url) URL.revokeObjectURL(url);
@@ -77,17 +96,43 @@ document.addEventListener('alpine:init', () => {
         horizontalGap: 4,
         verticalGap: 4,
         layoutMode: 'pair',
+        arrangement: 'side-by-side',
         preset: 'id1',
         width: 85.6,
         height: 54,
         copies: 1,
+        activeSideKey: 'front',
+        comparisonMode: 'after',
+        currentPage: 0,
         lockAspect: false,
         manualPreviewZoom: null,
         previewWidth: 0,
         previewHeight: 0,
         previewObserver: null,
+        cropObserver: null,
         notice: '',
-        drag: null,
+        cropOpen: false,
+        cropSideKey: null,
+        cropDraft: [],
+        cropOriginalCorners: [],
+        cropRotation: 0,
+        cropWidth: 1,
+        cropHeight: 1,
+        cropZoom: 1,
+        cropPanX: 0,
+        cropPanY: 0,
+        cropViewportWidth: 900,
+        cropViewportHeight: 560,
+        cropTool: 'crop',
+        cropDrag: null,
+        cropSelectedTarget: { type: 'frame' },
+        cropError: '',
+        cropPreviewUrl: '',
+        cropPreviewBusy: false,
+        cropPreviewGeneration: 0,
+        cropRaf: null,
+        cropPendingPoint: null,
+        performanceMetrics: { dragFrames: 0, maximumDragFrameMs: 0, totalDragFrameMs: 0, canvasResizes: 0, previewRuns: 0, previewTotalMs: 0, previewDurationsMs: [] },
         printing: false,
         printRoot: null,
         beforeUnloadHandler: null,
@@ -105,6 +150,17 @@ document.addEventListener('alpine:init', () => {
                 this.previewObserver = new ResizeObserver(measure);
                 this.previewObserver.observe(viewport);
                 measure();
+
+                const cropViewport = this.$refs.cropViewport;
+                if (cropViewport) {
+                    const measureCrop = () => {
+                        this.cropViewportWidth = Math.max(1, cropViewport.clientWidth);
+                        this.cropViewportHeight = Math.max(1, cropViewport.clientHeight);
+                    };
+                    this.cropObserver = new ResizeObserver(measureCrop);
+                    this.cropObserver.observe(cropViewport);
+                    measureCrop();
+                }
             });
             this.beforeUnloadHandler = (event) => {
                 if (!this.hasImages) return;
@@ -122,6 +178,9 @@ document.addEventListener('alpine:init', () => {
 
         destroy() {
             this.previewObserver?.disconnect();
+            this.cropObserver?.disconnect();
+            if (this.cropRaf) cancelAnimationFrame(this.cropRaf);
+            revoke(this.cropPreviewUrl);
             window.removeEventListener('beforeunload', this.beforeUnloadHandler);
             window.removeEventListener('afterprint', this.afterPrintHandler);
             document.removeEventListener('livewire:navigate', this.navigateHandler);
@@ -137,6 +196,24 @@ document.addEventListener('alpine:init', () => {
             return this.sides.filter((side) => side.loaded && side.previewUrl).map((side) => side.key);
         },
 
+        get activeSide() {
+            return this.side(this.activeSideKey);
+        },
+
+        get previewPage() {
+            const pages = this.layout.pages;
+            if (!pages.length) return null;
+            return pages[Math.min(this.currentPage, pages.length - 1)];
+        },
+
+        get hasBusySide() {
+            return this.sides.some((side) => side.busy);
+        },
+
+        get canPrint() {
+            return !this.printing && !this.hasBusySide && this.layout.errors.length === 0;
+        },
+
         get layout() {
             return packDocumentCards({
                 orientation: this.orientation,
@@ -147,6 +224,7 @@ document.addEventListener('alpine:init', () => {
                 height: this.height,
                 copies: this.copies,
                 mode: this.layoutMode,
+                arrangement: this.arrangement,
                 availableSides: this.availableSides,
             });
         },
@@ -169,6 +247,53 @@ document.addEventListener('alpine:init', () => {
             return `@page { size: A4 ${this.orientation}; margin: 0; }`;
         },
 
+        get cropTransform() {
+            return createEditorTransform({
+                viewportWidth: this.cropViewportWidth,
+                viewportHeight: this.cropViewportHeight,
+                imageWidth: this.cropWidth,
+                imageHeight: this.cropHeight,
+                zoom: this.cropZoom,
+                panX: this.cropPanX,
+                panY: this.cropPanY,
+            });
+        },
+
+        get cropScreenCorners() {
+            return this.cropDraft.map((point) => imageToViewport(point, this.cropTransform));
+        },
+
+        get cropPolygonPoints() {
+            return this.cropScreenCorners.map((point) => `${point.x},${point.y}`).join(' ');
+        },
+
+        get cropEdgeHandles() {
+            return this.cropScreenCorners.map((start, index, points) => {
+                const end = points[(index + 1) % points.length];
+                return {
+                    start,
+                    end,
+                    mid: { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 },
+                    angle: (Math.atan2(end.y - start.y, end.x - start.x) * 180) / Math.PI,
+                };
+            });
+        },
+
+        get cropShadePath() {
+            const outer = `M0 0H${this.cropViewportWidth}V${this.cropViewportHeight}H0Z`;
+            const inner = this.cropScreenCorners.map((point, index) => `${index ? 'L' : 'M'}${point.x} ${point.y}`).join(' ');
+            return `${outer} ${inner}Z`;
+        },
+
+        get cropImageStyle() {
+            const transform = this.cropTransform;
+            return `left:${transform.x}px;top:${transform.y}px;width:${transform.width}px;height:${transform.height}px;`;
+        },
+
+        get cropValidation() {
+            return validateQuad(this.cropDraft, this.cropWidth, this.cropHeight);
+        },
+
         side(key) {
             return this.sides.find((side) => side.key === key);
         },
@@ -185,6 +310,15 @@ document.addEventListener('alpine:init', () => {
             const file = event.target.files[0];
             event.target.value = '';
             if (!file) return;
+            await this.loadFile(file, key);
+        },
+
+        async loadDropped(event, key) {
+            const file = [...(event.dataTransfer?.files || [])][0];
+            if (file) await this.loadFile(file, key);
+        },
+
+        async loadFile(file, key) {
             const side = this.side(key);
             this.notice = '';
             if (side.loaded && !window.confirm(`Replace the ${side.label.toLowerCase()} image? Its crop and appearance edits will be lost.`)) return;
@@ -207,6 +341,7 @@ document.addEventListener('alpine:init', () => {
                 bitmap.close?.();
                 this.releaseSide(side);
                 sourceCanvases.set(side, canvas);
+                previewSources.set(side, canvas);
                 side.fileName = file.name;
                 side.sourceWidth = width;
                 side.sourceHeight = height;
@@ -217,9 +352,8 @@ document.addEventListener('alpine:init', () => {
                 side.straighten = 0;
                 side.error = '';
                 if (scale < 1) this.notice = `${file.name} was limited to ${width} × ${height} px for browser memory safety; print quality is shown below.`;
-                await this.$nextTick();
-                this.drawEditor(side);
                 await this.updatePreview(side);
+                this.activeSideKey = key;
                 if (this.preset === 'general') this.applyGeneralAspect();
             } catch (error) {
                 side.error = error.message || `Could not read ${file.name}.`;
@@ -235,6 +369,7 @@ document.addEventListener('alpine:init', () => {
             revoke(side.previewUrl);
             revoke(side.printUrl);
             sourceCanvases.clear(side);
+            previewSources.clear(side);
             side.beforeUrl = '';
             side.previewUrl = '';
             side.printUrl = '';
@@ -242,6 +377,7 @@ document.addEventListener('alpine:init', () => {
             side.sourceWidth = 0;
             side.sourceHeight = 0;
             side.corners = [];
+            side.undoCorners = null;
             side.error = '';
             side.busy = false;
             side.version += 1;
@@ -257,95 +393,291 @@ document.addEventListener('alpine:init', () => {
             this.sides.forEach((side) => this.releaseSide(side));
             Object.assign(this, {
                 orientation: 'portrait', margin: 8, horizontalGap: 4, verticalGap: 4,
-                layoutMode: 'pair', preset: 'id1', width: 85.6, height: 54, copies: 1,
+                layoutMode: 'pair', arrangement: 'side-by-side', preset: 'id1', width: 85.6, height: 54, copies: 1,
                 lockAspect: false, manualPreviewZoom: null, notice: '',
             });
+            this.activeSideKey = 'front';
+            this.currentPage = 0;
+            this.closeCrop();
         },
 
-        editorCanvas(side) {
-            return this.$root.querySelector(`[data-crop-canvas="${side.key}"]`);
+        selectSide(key) {
+            this.activeSideKey = key;
+            this.comparisonMode = 'after';
         },
 
-        drawEditor(side) {
+        swapSides() {
+            const front = this.side('front');
+            const back = this.side('back');
+            if (!front.loaded || !back.loaded) return;
+            const frontCanvas = this.sourceCanvas(front);
+            const backCanvas = this.sourceCanvas(back);
+            const fields = ['fileName', 'sourceWidth', 'sourceHeight', 'corners', 'mode', 'brightness', 'contrast', 'straighten', 'beforeUrl', 'previewUrl', 'printUrl', 'error', 'busy', 'version', 'undoCorners'];
+            const snapshot = (side) => Object.fromEntries(fields.map((field) => [field, side[field]]));
+            const frontState = snapshot(front);
+            const backState = snapshot(back);
+            sourceCanvases.clear(front);
+            sourceCanvases.clear(back);
+            previewSources.clear(front);
+            previewSources.clear(back);
+            Object.assign(front, backState);
+            Object.assign(back, frontState);
+            sourceCanvases.set(front, backCanvas);
+            sourceCanvases.set(back, frontCanvas);
+            previewSources.set(front, backCanvas);
+            previewSources.set(back, frontCanvas);
+            this.notice = 'Front and back sides were swapped. Crop and appearance edits moved with each image.';
+        },
+
+        changeCopies(delta) {
+            this.copies = Math.max(1, Math.round(Number(this.copies) || 1) + delta);
+            this.currentPage = 0;
+        },
+
+        changePage(delta) {
+            this.currentPage = Math.max(0, Math.min(this.layout.pages.length - 1, this.currentPage + delta));
+        },
+
+        async openCrop(side) {
+            if (!side?.loaded) return;
+            this.activeSideKey = side.key;
+            this.cropSideKey = side.key;
+            this.cropOriginalCorners = side.corners.map((point) => ({ ...point }));
+            this.cropDraft = side.corners.map((point) => ({ ...point }));
+            this.cropRotation = 0;
+            this.cropWidth = side.sourceWidth;
+            this.cropHeight = side.sourceHeight;
+            this.cropZoom = 1;
+            this.cropPanX = 0;
+            this.cropPanY = 0;
+            this.cropTool = 'crop';
+            this.cropSelectedTarget = { type: 'frame' };
+            this.cropError = '';
+            this.cropOpen = true;
+            await this.$nextTick();
+            this.drawCropWorkspace();
+            await this.updateCropPreview();
+            this.$refs.cropDialog?.focus();
+        },
+
+        closeCrop() {
+            this.cropOpen = false;
+            this.cropSideKey = null;
+            this.cropDrag = null;
+            cropPointerSurface = null;
+            revoke(this.cropPreviewUrl);
+            this.cropPreviewUrl = '';
+            this.cropPreviewGeneration += 1;
+        },
+
+        cancelCrop() {
+            this.closeCrop();
+        },
+
+        cropSide() {
+            return this.side(this.cropSideKey);
+        },
+
+        drawCropWorkspace() {
+            const side = this.cropSide();
+            const source = side ? this.sourceCanvas(side) : null;
+            const display = this.$root.querySelector('[data-crop-image]');
+            if (!source || !display) return;
+            const reduced = makeReducedCanvas(source, 1600);
+            const rotated = rotateCanvas(reduced.canvas, this.cropRotation);
+            display.width = rotated.width;
+            display.height = rotated.height;
+            display.getContext('2d', { alpha: false }).drawImage(rotated, 0, 0);
+            const context = rotated.getContext('2d', { willReadFrequently: true });
+            cropWorking = {
+                canvas: rotated,
+                pixels: context.getImageData(0, 0, rotated.width, rotated.height).data,
+                scaleX: coordinateScale(this.cropWidth, rotated.width),
+                scaleY: coordinateScale(this.cropHeight, rotated.height),
+            };
+            this.performanceMetrics.canvasResizes += 1;
+        },
+
+        async updateCropPreview() {
+            if (!cropWorking || !this.cropOpen) return;
+            const generation = ++this.cropPreviewGeneration;
+            this.cropPreviewBusy = true;
+            this.cropError = '';
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+            try {
+                const corners = this.cropDraft.map((point) => ({ x: point.x * cropWorking.scaleX, y: point.y * cropWorking.scaleY }));
+                const validation = validateQuad(corners, cropWorking.canvas.width, cropWorking.canvas.height);
+                if (!validation.valid) throw new Error(validation.error);
+                const crop = cropDimensions(corners);
+                const width = crop.aspect >= 1 ? 360 : Math.max(2, Math.round(360 * crop.aspect));
+                const height = crop.aspect >= 1 ? Math.max(2, Math.round(360 / crop.aspect)) : 360;
+                let pixels = warpRgba(cropWorking.pixels, cropWorking.canvas.width, cropWorking.canvas.height, corners, width, height);
+                pixels = enhanceRgba(pixels, this.cropSide());
+                const url = await canvasBlobUrl(makeCanvas(width, height, pixels));
+                if (generation !== this.cropPreviewGeneration) return revoke(url);
+                revoke(this.cropPreviewUrl);
+                this.cropPreviewUrl = url;
+            } catch (error) {
+                this.cropError = error.message || 'Keep the crop frame inside the image without crossing its edges.';
+            } finally {
+                if (generation === this.cropPreviewGeneration) this.cropPreviewBusy = false;
+            }
+        },
+
+        cropPointerDown(event) {
+            if (!this.cropOpen) return;
+            const bounds = event.currentTarget.getBoundingClientRect();
+            const viewportPoint = clientToViewport({ x: event.clientX, y: event.clientY }, bounds, this.cropViewportWidth, this.cropViewportHeight);
+            const target = this.cropTool === 'pan' ? { type: 'pan' } : hitTestCrop(this.cropDraft, this.cropTransform, viewportPoint);
+            if (target.type === 'none') return;
+            event.preventDefault();
+            event.currentTarget.setPointerCapture(event.pointerId);
+            cropPointerSurface = event.currentTarget;
+            this.cropSelectedTarget = target.type === 'pan' ? this.cropSelectedTarget : target;
+            this.cropDrag = {
+                pointerId: event.pointerId,
+                target,
+                lastViewport: viewportPoint,
+                lastImage: viewportToImage(viewportPoint, this.cropTransform),
+            };
+        },
+
+        cropPointerMove(event) {
+            if (!this.cropDrag || this.cropDrag.pointerId !== event.pointerId) return;
+            event.preventDefault();
+            this.cropPendingPoint = { x: event.clientX, y: event.clientY };
+            if (this.cropRaf) return;
+            this.cropRaf = requestAnimationFrame(() => {
+                this.cropRaf = null;
+                this.applyCropPointer(this.cropPendingPoint);
+            });
+        },
+
+        applyCropPointer(clientPoint) {
+            if (!this.cropDrag || !cropPointerSurface || !clientPoint) return;
+            const startedAt = performance.now();
+            const bounds = cropPointerSurface.getBoundingClientRect();
+            const viewportPoint = clientToViewport(clientPoint, bounds, this.cropViewportWidth, this.cropViewportHeight);
+            if (this.cropDrag.target.type === 'pan') {
+                this.cropPanX += viewportPoint.x - this.cropDrag.lastViewport.x;
+                this.cropPanY += viewportPoint.y - this.cropDrag.lastViewport.y;
+            } else {
+                const imagePoint = viewportToImage(viewportPoint, this.cropTransform);
+                const candidate = moveCrop(
+                    this.cropDraft,
+                    this.cropDrag.target,
+                    imagePoint.x - this.cropDrag.lastImage.x,
+                    imagePoint.y - this.cropDrag.lastImage.y,
+                    this.cropWidth,
+                    this.cropHeight,
+                );
+                const validation = validateQuad(candidate, this.cropWidth, this.cropHeight);
+                if (validation.valid) {
+                    this.cropDraft = candidate;
+                    this.cropError = '';
+                } else this.cropError = validation.error;
+                this.cropDrag.lastImage = imagePoint;
+            }
+            this.cropDrag.lastViewport = viewportPoint;
+            const duration = performance.now() - startedAt;
+            this.performanceMetrics.dragFrames += 1;
+            this.performanceMetrics.totalDragFrameMs += duration;
+            this.performanceMetrics.maximumDragFrameMs = Math.max(this.performanceMetrics.maximumDragFrameMs, duration);
+        },
+
+        cropPointerUp(event) {
+            if (!this.cropDrag || this.cropDrag.pointerId !== event.pointerId) return;
+            if (this.cropRaf) {
+                cancelAnimationFrame(this.cropRaf);
+                this.cropRaf = null;
+                this.applyCropPointer(this.cropPendingPoint);
+            }
+            this.cropDrag = null;
+            cropPointerSurface = null;
+            this.updateCropPreview();
+        },
+
+        cropKeydown(event) {
+            if (!this.cropOpen) return;
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                return this.cancelCrop();
+            }
+            if (event.key === 'Enter' && !['INPUT', 'SELECT', 'BUTTON'].includes(event.target.tagName)) {
+                event.preventDefault();
+                return this.applyCrop();
+            }
+            const directions = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+            if (!directions[event.key] || ['INPUT', 'SELECT'].includes(event.target.tagName)) return;
+            event.preventDefault();
+            const amount = event.shiftKey ? 10 : 1;
+            const [x, y] = directions[event.key];
+            const target = this.cropSelectedTarget?.type === 'none' ? { type: 'frame' } : this.cropSelectedTarget;
+            const candidate = moveCrop(this.cropDraft, target, x * amount, y * amount, this.cropWidth, this.cropHeight);
+            const validation = validateQuad(candidate, this.cropWidth, this.cropHeight);
+            if (validation.valid) {
+                this.cropDraft = candidate;
+                this.cropError = '';
+                this.updateCropPreview();
+            } else this.cropError = validation.error;
+        },
+
+        setCropZoom(value) {
+            this.cropZoom = Math.min(4, Math.max(0.5, Number(value)));
+        },
+
+        fitCrop() {
+            this.cropZoom = 1;
+            this.cropPanX = 0;
+            this.cropPanY = 0;
+        },
+
+        useWholeImage() {
+            this.cropDraft = defaultCorners(this.cropWidth, this.cropHeight);
+            this.cropError = '';
+            this.updateCropPreview();
+        },
+
+        async rotateCrop(direction) {
+            const rotated = rotateCorners(this.cropDraft, this.cropWidth, this.cropHeight, direction);
+            this.cropDraft = rotated.corners;
+            this.cropWidth = rotated.width;
+            this.cropHeight = rotated.height;
+            this.cropRotation = ((this.cropRotation + direction) % 4 + 4) % 4;
+            this.fitCrop();
+            await this.$nextTick();
+            this.drawCropWorkspace();
+            await this.updateCropPreview();
+        },
+
+        async applyCrop() {
+            const validation = this.cropValidation;
+            if (!validation.valid || this.cropPreviewBusy) {
+                this.cropError = validation.error || 'Wait for the crop preview to finish.';
+                return;
+            }
+            const side = this.cropSide();
             const source = this.sourceCanvas(side);
-            const canvas = this.editorCanvas(side);
-            if (!source || !canvas) return;
-            const maxWidth = 760;
-            const maxHeight = 430;
-            const scale = Math.min(maxWidth / source.width, maxHeight / source.height, 1);
-            canvas.width = Math.max(2, Math.round(source.width * scale));
-            canvas.height = Math.max(2, Math.round(source.height * scale));
-            const context = canvas.getContext('2d');
-            context.drawImage(source, 0, 0, canvas.width, canvas.height);
-            const scaleX = canvas.width / source.width;
-            const scaleY = canvas.height / source.height;
-            this.rawSide(side).editorScale = { scaleX, scaleY };
-            context.lineWidth = 3;
-            context.strokeStyle = '#10b981';
-            context.fillStyle = '#fff';
-            context.beginPath();
-            side.corners.forEach((point, index) => {
-                const x = point.x * scaleX;
-                const y = point.y * scaleY;
-                if (index === 0) context.moveTo(x, y);
-                else context.lineTo(x, y);
-            });
-            context.closePath();
-            context.stroke();
-            side.corners.forEach((point, index) => {
-                const x = point.x * scaleX;
-                const y = point.y * scaleY;
-                context.beginPath();
-                context.arc(x, y, 9, 0, Math.PI * 2);
-                context.fill();
-                context.stroke();
-                context.fillStyle = '#111827';
-                context.font = 'bold 11px sans-serif';
-                context.textAlign = 'center';
-                context.textBaseline = 'middle';
-                context.fillText(String(index + 1), x, y);
-                context.fillStyle = '#fff';
-            });
+            side.undoCorners = this.cropRotation === 0 ? side.corners.map((point) => ({ ...point })) : null;
+            if (this.cropRotation) {
+                const rotated = rotateCanvas(source, this.cropRotation);
+                sourceCanvases.set(side, rotated);
+                previewSources.set(side, rotated);
+                side.sourceWidth = rotated.width;
+                side.sourceHeight = rotated.height;
+            }
+            side.corners = this.cropDraft.map((point) => ({ ...point }));
+            this.closeCrop();
+            await this.updatePreview(side);
+            if (this.preset === 'general') this.applyGeneralAspect();
         },
 
-        pointerPosition(event, canvas) {
-            const bounds = canvas.getBoundingClientRect();
-            return { x: (event.clientX - bounds.left) * (canvas.width / bounds.width), y: (event.clientY - bounds.top) * (canvas.height / bounds.height) };
-        },
-
-        startCornerDrag(event, side) {
-            if (!side.loaded) return;
-            const canvas = event.currentTarget;
-            const position = this.pointerPosition(event, canvas);
-            const scale = this.rawSide(side).editorScale;
-            let nearest = -1;
-            let nearestDistance = 28;
-            side.corners.forEach((point, index) => {
-                const handleDistance = Math.hypot(position.x - point.x * scale.scaleX, position.y - point.y * scale.scaleY);
-                if (handleDistance < nearestDistance) {
-                    nearestDistance = handleDistance;
-                    nearest = index;
-                }
-            });
-            if (nearest < 0) return;
-            canvas.setPointerCapture(event.pointerId);
-            this.drag = { key: side.key, corner: nearest, pointerId: event.pointerId };
-        },
-
-        moveCorner(event, side) {
-            if (!this.drag || this.drag.key !== side.key || this.drag.pointerId !== event.pointerId) return;
-            const canvas = event.currentTarget;
-            const position = this.pointerPosition(event, canvas);
-            const scale = this.rawSide(side).editorScale;
-            const x = Math.max(0, Math.min(side.sourceWidth - 1, position.x / scale.scaleX));
-            const y = Math.max(0, Math.min(side.sourceHeight - 1, position.y / scale.scaleY));
-            side.corners[this.drag.corner] = { x, y };
-            this.drawEditor(side);
-            this.queuePreview(side);
-        },
-
-        endCornerDrag(event) {
-            if (this.drag?.pointerId === event.pointerId) this.drag = null;
+        undoCrop(side) {
+            if (!side?.undoCorners) return;
+            const current = side.corners;
+            side.corners = side.undoCorners;
+            side.undoCorners = current;
+            this.updatePreview(side);
         },
 
         queuePreview(side) {
@@ -354,7 +686,15 @@ document.addEventListener('alpine:init', () => {
             raw.previewTimer = setTimeout(() => this.updatePreview(side), 160);
         },
 
-        warpSide(side, outputWidth, outputHeight) {
+        warpSide(side, outputWidth, outputHeight, interactive = false) {
+            if (interactive) {
+                const cached = previewSources.get(side);
+                if (!cached) throw new Error('The interactive source image is no longer available. Select it again.');
+                const corners = side.corners.map((point) => ({ x: point.x * cached.scaleX, y: point.y * cached.scaleY }));
+                const validation = validateQuad(corners, cached.canvas.width, cached.canvas.height);
+                if (!validation.valid) throw new Error(validation.error);
+                return warpRgba(cached.pixels, cached.canvas.width, cached.canvas.height, corners, outputWidth, outputHeight);
+            }
             const source = this.sourceCanvas(side);
             if (!source) throw new Error('The source image is no longer available. Select it again.');
             const validation = validateQuad(side.corners, source.width, source.height);
@@ -364,8 +704,8 @@ document.addEventListener('alpine:init', () => {
             return warpRgba(sourceData, source.width, source.height, side.corners, outputWidth, outputHeight);
         },
 
-        renderCorrected(side, outputWidth, outputHeight, enhanced = true) {
-            let pixels = this.warpSide(side, outputWidth, outputHeight);
+        renderCorrected(side, outputWidth, outputHeight, enhanced = true, interactive = false) {
+            let pixels = this.warpSide(side, outputWidth, outputHeight, interactive);
             if (enhanced) pixels = enhanceRgba(pixels, side);
             return straightenCanvas(makeCanvas(outputWidth, outputHeight, pixels), enhanced ? side.straighten : 0);
         },
@@ -376,6 +716,7 @@ document.addEventListener('alpine:init', () => {
             const version = ++side.version;
             side.busy = true;
             side.error = '';
+            const startedAt = performance.now();
             await new Promise((resolve) => requestAnimationFrame(resolve));
             try {
                 const validation = validateQuad(side.corners, source.width, source.height);
@@ -383,7 +724,7 @@ document.addEventListener('alpine:init', () => {
                 const crop = cropDimensions(side.corners);
                 const width = crop.aspect >= 1 ? 720 : Math.max(2, Math.round(720 * crop.aspect));
                 const height = crop.aspect >= 1 ? Math.max(2, Math.round(720 / crop.aspect)) : 720;
-                const corrected = this.warpSide(side, width, height);
+                const corrected = this.warpSide(side, width, height, true);
                 const beforeCanvas = makeCanvas(width, height, corrected);
                 const afterCanvas = straightenCanvas(makeCanvas(width, height, enhanceRgba(corrected, side)), side.straighten);
                 const [beforeUrl, previewUrl] = await Promise.all([canvasBlobUrl(beforeCanvas), canvasBlobUrl(afterCanvas)]);
@@ -403,7 +744,13 @@ document.addEventListener('alpine:init', () => {
                 side.beforeUrl = '';
                 side.previewUrl = '';
             } finally {
-                if (version === side.version) side.busy = false;
+                if (version === side.version) {
+                    const duration = performance.now() - startedAt;
+                    side.busy = false;
+                    this.performanceMetrics.previewRuns += 1;
+                    this.performanceMetrics.previewTotalMs += duration;
+                    this.performanceMetrics.previewDurationsMs.push(duration);
+                }
             }
         },
 
@@ -417,20 +764,20 @@ document.addEventListener('alpine:init', () => {
             context.drawImage(source, 0, 0);
             side.corners = rotateQuadClockwise(side.corners, source.width, source.height);
             sourceCanvases.set(side, rotated);
+            previewSources.set(side, rotated);
             side.sourceWidth = rotated.width;
             side.sourceHeight = rotated.height;
             await this.$nextTick();
-            this.drawEditor(side);
             await this.updatePreview(side);
             if (this.preset === 'general') this.applyGeneralAspect();
         },
 
         resetCrop(side) {
             if (!side.loaded) return;
+            side.undoCorners = side.corners.map((point) => ({ ...point }));
             side.corners = defaultCorners(side.sourceWidth, side.sourceHeight);
             side.straighten = 0;
-            this.drawEditor(side);
-            this.queuePreview(side);
+            this.updatePreview(side);
         },
 
         resetEnhancements(side) {
@@ -493,7 +840,7 @@ document.addEventListener('alpine:init', () => {
             return JSON.stringify({
                 orientation: this.orientation, margin: this.margin, horizontalGap: this.horizontalGap,
                 verticalGap: this.verticalGap, layoutMode: this.layoutMode, width: this.width,
-                height: this.height, copies: this.copies,
+                height: this.height, copies: this.copies, arrangement: this.arrangement,
                 sides: this.sides.map((side) => ({ key: side.key, version: side.version, corners: side.corners, mode: side.mode, brightness: side.brightness, contrast: side.contrast, straighten: side.straighten })),
             });
         },
@@ -554,7 +901,7 @@ document.addEventListener('alpine:init', () => {
 
         async printSheet() {
             const layout = this.layout;
-            if (this.printing || layout.errors.length) return;
+            if (!this.canPrint || layout.errors.length) return;
             const low = this.sides.filter((side) => this.availableSides.includes(side.key) && this.quality(side)?.dpi < 200);
             if (low.length && !window.confirm('One or more corrected sides are below 200 DPI at this physical size. Print without inventing extra detail?')) return;
             this.printing = true;

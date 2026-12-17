@@ -1,12 +1,10 @@
 const EPSILON = 1e-7;
 
-export function defaultCorners(width, height, inset = 0.04) {
-    const x = Math.max(0, (width - 1) * inset);
-    const y = Math.max(0, (height - 1) * inset);
-    const right = Math.max(x, (width - 1) * (1 - inset));
-    const bottom = Math.max(y, (height - 1) * (1 - inset));
+export function defaultCorners(width, height) {
+    const right = Math.max(0, width - 1);
+    const bottom = Math.max(0, height - 1);
 
-    return [{ x, y }, { x: right, y }, { x: right, y: bottom }, { x, y: bottom }];
+    return [{ x: 0, y: 0 }, { x: right, y: 0 }, { x: right, y: bottom }, { x: 0, y: bottom }];
 }
 
 export function distance(first, second) {

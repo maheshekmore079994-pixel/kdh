@@ -32,6 +32,7 @@ export function packDocumentCards(options) {
     const copies = numeric(options.copies);
     const availableSides = [...new Set((options.availableSides || []).filter((side) => ['front', 'back'].includes(side)))];
     const mode = ['pair', 'front', 'back'].includes(options.mode) ? options.mode : 'pair';
+    const arrangement = options.arrangement === 'stacked' ? 'stacked' : 'side-by-side';
     const errors = [];
     const warnings = [];
 
@@ -57,12 +58,14 @@ export function packDocumentCards(options) {
     else sequence = ['front', 'back'].filter((side) => availableSides.includes(side));
 
     const pair = mode === 'pair' && sequence.length === 2;
-    const groupWidth = pair ? (width * 2) + horizontalGap : width;
+    const groupWidth = pair && arrangement === 'side-by-side' ? (width * 2) + horizontalGap : width;
+    const groupHeight = pair && arrangement === 'stacked' ? (height * 2) + verticalGap : height;
     if (groupWidth > usableWidth + EPSILON) errors.push('A front/back pair does not fit on one line. Reduce its width, spacing or margin.');
+    if (groupHeight > usableHeight + EPSILON) errors.push('A stacked front/back pair does not fit on one page. Reduce its height, spacing or margin.');
     if (errors.length) return { pages: [], errors, warnings, totalItems: Number.isFinite(copies) ? copies * sequence.length : 0, paper: { ...paper, orientation } };
 
     const groupsPerLine = Math.max(1, Math.floor((usableWidth + horizontalGap + EPSILON) / (groupWidth + horizontalGap)));
-    const rowsPerPage = Math.max(1, Math.floor((usableHeight + verticalGap + EPSILON) / (height + verticalGap)));
+    const rowsPerPage = Math.max(1, Math.floor((usableHeight + verticalGap + EPSILON) / (groupHeight + verticalGap)));
     const groupsPerPage = groupsPerLine * rowsPerPage;
     const pages = [];
     let produced = 0;
@@ -76,14 +79,14 @@ export function packDocumentCards(options) {
             const lineWidth = (lineGroups * groupWidth) + ((lineGroups - 1) * horizontalGap);
             const startX = margin + ((usableWidth - lineWidth) / 2);
             const row = Math.floor(pageIndex / groupsPerLine);
-            const y = margin + (row * (height + verticalGap));
+            const y = margin + (row * (groupHeight + verticalGap));
             for (let group = 0; group < lineGroups; group += 1) {
                 const groupX = startX + (group * (groupWidth + horizontalGap));
                 sequence.forEach((side, sideIndex) => page.placements.push({
                     side,
                     copy: produced + pageIndex + group + 1,
-                    x: groupX + (sideIndex * (width + horizontalGap)),
-                    y,
+                    x: groupX + (arrangement === 'side-by-side' ? sideIndex * (width + horizontalGap) : 0),
+                    y: y + (arrangement === 'stacked' ? sideIndex * (height + verticalGap) : 0),
                     width,
                     height,
                 }));

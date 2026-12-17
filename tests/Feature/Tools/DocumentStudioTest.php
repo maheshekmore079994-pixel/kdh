@@ -21,10 +21,11 @@ class DocumentStudioTest extends TestCase
             ->assertSee('Document / ID Card Studio');
         $this->actingAs($operator)->get(route('tools.document-studio'))
             ->assertOk()
-            ->assertSee('Perspective-correct')
-            ->assertSee('Front + back paired')
-            ->assertSee('Nominal ID-1 card')
-            ->assertSee('General document')
+            ->assertSee('Select one side to edit')
+            ->assertSee('Adjust crop')
+            ->assertSee('ID-1')
+            ->assertSee('Fit document')
+            ->assertSee('Side by side')
             ->assertSee('High-contrast Xerox');
     }
 
@@ -47,10 +48,14 @@ class DocumentStudioTest extends TestCase
             ->assertSee('data-document-input', false)
             ->assertSee('data-document-editor', false)
             ->assertSee('x-show="sideItem.loaded"', false)
-            ->assertSee('x-bind:disabled="!sideItem.loaded"', false)
+            ->assertSee('data-document-open-crop', false)
+            ->assertSee('data-crop-overlay', false)
+            ->assertSee('data-crop-apply', false)
+            ->assertSee('data-document-preview-page', false)
+            ->assertSee('data-arrangement-stacked', false)
             ->assertSee('data-document-error', false)
             ->assertSee('type="file"', false)
-            ->assertSee('processed only in browser memory')
+            ->assertSee('Customer images never leave this tab')
             ->assertDontSee('wire:model="image', false)
             ->assertDontSee('wire:model="document', false);
         $module = file_get_contents(resource_path('js/document-studio/studio.js'));
@@ -74,7 +79,7 @@ class DocumentStudioTest extends TestCase
             ->assertSee('body.document-studio-printing > :not(.document-studio-print)', false)
             ->assertSee('.document-print-page { position: relative', false)
             ->assertSee('100% / Actual size')
-            ->assertSee('Preview zoom does not change physical output')
-            ->assertSee('300 DPI');
+            ->assertSee('Preview zoom never changes physical output')
+            ->assertSee('data-document-preview-placement', false);
     }
 }
