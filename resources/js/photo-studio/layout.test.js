@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { A4, estimatePrintDpi, isPlacementInsidePage, packAuto, packMixed, placementsOverlap, printQuality } from './layout.js';
+import { A4, applyPhotoPreset, PHOTO_PRESETS, swapPhotoDimensions, estimatePrintDpi, isPlacementInsidePage, packAuto, packMixed, placementsOverlap, printQuality } from './layout.js';
 
 function assertSafe(result) {
     assert.deepEqual(result.errors, []);
@@ -144,4 +144,39 @@ test('quality estimate accounts for zoom crop and quarter-turn rotation', () => 
 
     assert.equal(zoomed, Math.floor(normal / 2));
     assert.ok(rotated > 0);
+});
+
+test('photo preset catalogue uses exact physical sizes and unique keys', () => {
+    assert.equal(new Set(PHOTO_PRESETS.map((p) => p.key)).size, PHOTO_PRESETS.length);
+    for (const [key, width, height] of [
+        ['passport', 35, 45], ['pan', 25, 35], ['stamp', 20, 25],
+        ['2x2', 50.8, 50.8], ['4r', 101.6, 152.4], ['id-card', 85.6, 53.98],
+    ]) {
+        const target = { copies: 4, photoId: 'original' };
+        applyPhotoPreset(target, key);
+        assert.deepEqual(target, { copies: 4, photoId: 'original', preset: key, width, height });
+    }
+});
+
+test('custom size preserves current dimensions and swap does not affect other rows', () => {
+    const first = { preset: '4r', width: 101.6, height: 152.4, copies: 2 };
+    const second = { preset: 'passport', width: 35, height: 45, copies: 8 };
+    swapPhotoDimensions(first);
+    assert.deepEqual([first.width, first.height], [152.4, 101.6]);
+    applyPhotoPreset(first, 'custom');
+    assert.deepEqual(first, { preset: 'custom', width: 152.4, height: 101.6, copies: 2 });
+    assert.deepEqual(second, { preset: 'passport', width: 35, height: 45, copies: 8 });
+    applyPhotoPreset(first, 'unknown');
+    assert.equal(first.preset, 'custom');
+});
+
+test('mixed photo presets fit a single A4 sheet with independent row sizes', () => {
+    const rows = [{ id: 'a', copies: 2 }, { id: 'b', copies: 4 }, { id: 'c', copies: 8 }];
+    applyPhotoPreset(rows[0], '2r');
+    applyPhotoPreset(rows[1], 'passport');
+    applyPhotoPreset(rows[2], 'stamp');
+    const result = packMixed({ orientation: 'portrait', margin: 8, horizontalGap: 3, verticalGap: 3, rows });
+    assertSafe(result);
+    assert.equal(result.pages.length, 1);
+    assert.equal(result.totalCopies, 14);
 });
