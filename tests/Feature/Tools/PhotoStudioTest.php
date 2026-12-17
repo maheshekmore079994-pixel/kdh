@@ -30,8 +30,11 @@ class PhotoStudioTest extends TestCase
             ->assertOk()
             ->assertSee('Auto Pack')
             ->assertSee('Mixed Rows / Custom Sheet')
-            ->assertSee('35 × 45 mm')
-            ->assertSee('2 × 2 inch');
+            ->assertSee('Photo size')
+            ->assertSee('Custom size')
+            ->assertSee('data-photo-size="auto"', false)
+            ->assertSee('data-photo-size="row"', false)
+            ->assertSee('Swap width / height');
     }
 
     public function test_inactive_operator_cannot_open_photo_studio(): void
