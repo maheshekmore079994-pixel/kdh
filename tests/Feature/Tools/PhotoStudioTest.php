@@ -34,7 +34,9 @@ class PhotoStudioTest extends TestCase
             ->assertSee('Custom size')
             ->assertSee('data-photo-size="auto"', false)
             ->assertSee('data-photo-size="row"', false)
-            ->assertSee('Swap width / height');
+            ->assertSee('Swap width / height')
+            ->assertSee('Daily Photo Sheet')
+            ->assertSee('25 photos in 5 sizes');
     }
 
     public function test_inactive_operator_cannot_open_photo_studio(): void
@@ -69,11 +71,11 @@ class PhotoStudioTest extends TestCase
 
         $this->actingAs($operator)->get(route('tools.photo-studio'))
             ->assertOk()
-            ->assertSee('data-photo-studio-print', false)
             ->assertSee('x-text="pageRule"', false)
             ->assertSee('@media print', false)
-            ->assertSee('width:${page.width}mm;height:${page.height}mm;', false)
-            ->assertSee('body * { visibility: hidden', false)
+            ->assertSee('body.photo-studio-printing > :not(.photo-studio-print)', false)
+            ->assertSee('.photo-print-page { position: relative', false)
+            ->assertDontSee('class="photo-studio-print hidden"', false)
             ->assertSee('.photo-studio-screen { display: none !important; }', false)
             ->assertSee('100% / Actual size')
             ->assertSee('do not use Fit to page')
