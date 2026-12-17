@@ -37,5 +37,14 @@ jobs:
       - name: Run CI Checks
         run: composer ci:check
 
-      - name: Run Photo Studio Layout Tests
-        run: npm run test:photo-studio
+      - name: Run Operator Tools Tests
+        run: npm run test:operator-tools
+
+      - name: Run Document Studio Browser Smoke
+        env:
+          DOCUMENT_STUDIO_EMAIL: browser@example.test
+          DOCUMENT_STUDIO_PASSWORD: BrowserSmoke123!
+        run: |
+          php tests/browser/seed-document-studio-user.php
+          php artisan serve --host=127.0.0.1 --port=8123 > storage/logs/document-studio-browser.log 2>&1 &
+          npm run test:document-studio-browser

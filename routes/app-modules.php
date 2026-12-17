@@ -14,6 +14,7 @@ use App\Livewire\Inventory\ProductShow;
 use App\Livewire\Inventory\Stock;
 use App\Livewire\Jobs\Form;
 use App\Livewire\Purchases\Suppliers;
+use App\Livewire\Tools\DocumentStudio;
 use App\Livewire\Tools\Index as ToolsIndex;
 use App\Livewire\Tools\PhotoStudio;
 use App\Livewire\Tools\PrintCalculator;
@@ -67,6 +68,7 @@ Route::get('export/{report}/{format}', [ReportExportController::class, 'export']
 Route::get('tools/print-calculator', PrintCalculator::class)->name('tools.calculator');
 Route::get('tools', ToolsIndex::class)->name('tools.index');
 Route::get('tools/photo-studio', PhotoStudio::class)->name('tools.photo-studio');
+Route::get('tools/document-studio', DocumentStudio::class)->name('tools.document-studio');
 
 // Website management
 Route::get('enquiries', Enquiries::class)->name('enquiries.index');

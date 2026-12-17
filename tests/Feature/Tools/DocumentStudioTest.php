@@ -1,0 +1,80 @@
+<?php
+
+namespace Tests\Feature\Tools;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class DocumentStudioTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_guest_is_redirected_and_active_operator_needs_no_module_permission(): void
+    {
+        $this->get(route('tools.document-studio'))->assertRedirect(route('login'));
+        $operator = User::factory()->operator()->create();
+
+        $this->actingAs($operator)->get(route('tools.index'))
+            ->assertOk()
+            ->assertSee('Document / ID Card Studio');
+        $this->actingAs($operator)->get(route('tools.document-studio'))
+            ->assertOk()
+            ->assertSee('Perspective-correct')
+            ->assertSee('Front + back paired')
+            ->assertSee('Nominal ID-1 card')
+            ->assertSee('General document')
+            ->assertSee('High-contrast Xerox');
+    }
+
+    public function test_inactive_operator_is_denied(): void
+    {
+        $operator = User::factory()->operator()->inactive()->create();
+        $this->actingAs($operator)->get(route('tools.document-studio'))->assertRedirect(route('login'));
+        $this->assertGuest();
+    }
+
+    public function test_images_are_browser_local_with_no_upload_or_persistence_binding(): void
+    {
+        Storage::fake('local');
+        $operator = User::factory()->operator()->create();
+        $before = Storage::disk('local')->allFiles();
+
+        $response = $this->actingAs($operator)->get(route('tools.document-studio'));
+
+        $response->assertOk()
+            ->assertSee('data-document-input', false)
+            ->assertSee('data-document-editor', false)
+            ->assertSee('x-show="sideItem.loaded"', false)
+            ->assertSee('x-bind:disabled="!sideItem.loaded"', false)
+            ->assertSee('data-document-error', false)
+            ->assertSee('type="file"', false)
+            ->assertSee('processed only in browser memory')
+            ->assertDontSee('wire:model="image', false)
+            ->assertDontSee('wire:model="document', false);
+        $module = file_get_contents(resource_path('js/document-studio/studio.js'));
+        $this->assertIsString($module);
+        $this->assertStringNotContainsString('localStorage', $module);
+        $this->assertStringNotContainsString('fetch(', $module);
+        $this->assertStringNotContainsString('side.sourceCanvas', $module);
+        $this->assertStringContainsString('sourceCanvases.set(side, canvas)', $module);
+        $this->assertSame($before, Storage::disk('local')->allFiles());
+        $this->assertDatabaseCount('users', 1);
+    }
+
+    public function test_print_markup_uses_physical_a4_and_excludes_application_chrome(): void
+    {
+        $operator = User::factory()->operator()->create();
+
+        $this->actingAs($operator)->get(route('tools.document-studio'))
+            ->assertOk()
+            ->assertSee('x-text="pageRule"', false)
+            ->assertSee('@media print', false)
+            ->assertSee('body.document-studio-printing > :not(.document-studio-print)', false)
+            ->assertSee('.document-print-page { position: relative', false)
+            ->assertSee('100% / Actual size')
+            ->assertSee('Preview zoom does not change physical output')
+            ->assertSee('300 DPI');
+    }
+}
