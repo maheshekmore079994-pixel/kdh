@@ -29,7 +29,7 @@
             <span>{{ __('Original photo files stay in this browser tab; no upload or recompression.') }}</span>
         </div>
 
-        <p class="mb-3 text-xs text-zinc-500 dark:text-zinc-400">{{ __('Daily Photo Sheet: 10 passport, 14 PAN and 32 stamp-size photos on one A4 portrait sheet. Add a photo to fill the sheet or edit the sizes and copies.') }}</p>
+        <p class="mb-3 text-xs text-zinc-500 dark:text-zinc-400">{{ __('Daily Photo Sheet: 15 passport, 21 PAN and 8 stamp-size photos on one A4 portrait sheet. Add a photo to fill the sheet or edit the sizes and copies.') }}</p>
 
         <div class="grid gap-4 xl:grid-cols-[420px_minmax(0,1fr)]">
             <section class="space-y-3">

@@ -181,15 +181,15 @@ test('mixed photo presets fit a single A4 sheet with independent row sizes', () 
     assert.equal(result.totalCopies, 14);
 });
 
-test('daily sheet starts with two passport lines and fills one A4 portrait page with smaller photos', () => {
+test('daily sheet packs three passport lines, three PAN lines and one stamp line on one A4 portrait page', () => {
     const rows = dailyPhotoRows('person').map((row, index) => ({ ...row, id: String(index) }));
     const result = packMixed({ ...DAILY_SHEET_SETTINGS, rows });
     assertSafe(result);
     assert.equal(result.pages.length, 1);
-    assert.equal(result.totalCopies, 56);
-    assert.equal(result.pages[0].placements.length, 56);
+    assert.equal(result.totalCopies, 44);
+    assert.equal(result.pages[0].placements.length, 44);
     assert.deepEqual(rows.map((row) => [row.preset, row.copies]), [
-        ['passport', 10], ['pan', 14], ['stamp', 32],
+        ['passport', 15], ['pan', 21], ['stamp', 8],
     ]);
     assert.ok(rows.every((row) => row.photoId === 'person'));
     assert.ok(rows.every((row, index) => index === 0 || row.height <= rows[index - 1].height));
@@ -205,11 +205,11 @@ test('daily sheet starts with two passport lines and fills one A4 portrait page 
         assert.equal(item.photoId, 'person');
     }
     assert.deepEqual([...lines.entries()].map(([y, line]) => [y, line.length, line[0].width, line[0].height]), [
-        [8, 5, 35, 45], [56, 5, 35, 45],
-        [104, 7, 25, 35], [142, 7, 25, 35],
-        [180, 8, 20, 25], [208, 8, 20, 25], [236, 8, 20, 25], [264, 8, 20, 25],
+        [8, 5, 35, 45], [55.5, 5, 35, 45], [103, 5, 35, 45],
+        [150.5, 7, 25, 35], [188, 7, 25, 35], [225.5, 7, 25, 35],
+        [263, 8, 20, 25],
     ]);
     rows[0].copies = 1;
-    assert.equal(dailyPhotoRows('another')[0].copies, 10);
+    assert.equal(dailyPhotoRows('another')[0].copies, 15);
     assert.equal(dailyPhotoRows('another')[0].photoId, 'another');
 });
