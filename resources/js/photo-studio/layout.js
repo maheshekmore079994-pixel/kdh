@@ -3,6 +3,42 @@ export const A4 = Object.freeze({
     landscape: Object.freeze({ width: 297, height: 210 }),
 });
 
+// Physical print sizes, not digital-upload specifications. Studio sizes are conventions.
+// Width and height are millimetres; inch sizes use the exact 25.4 mm conversion.
+export const PHOTO_PRESETS = Object.freeze([
+    Object.freeze({ key: 'stamp', label: 'Stamp Size (20 × 25 mm)', width: 20, height: 25 }),
+    Object.freeze({ key: 'pan', label: 'PAN Application Photo (25 × 35 mm)', width: 25, height: 35 }),
+    Object.freeze({ key: 'passport', label: 'Passport – India (35 × 45 mm)', width: 35, height: 45 }),
+    Object.freeze({ key: 'large-passport', label: 'Large Passport / Studio (40 × 50 mm)', width: 40, height: 50 }),
+    Object.freeze({ key: '2x2', label: 'US Visa / 2 × 2 inch', width: 50.8, height: 50.8 }),
+    Object.freeze({ key: 'wallet', label: 'Wallet Photo (2 × 3 inch)', width: 50.8, height: 76.2 }),
+    Object.freeze({ key: '2r', label: '2R – Small (2.5 × 3.5 inch)', width: 63.5, height: 88.9 }),
+    Object.freeze({ key: '3r', label: '3R – Medium (3.5 × 5 inch)', width: 88.9, height: 127 }),
+    Object.freeze({ key: '4r', label: '4R – Postcard (4 × 6 inch)', width: 101.6, height: 152.4 }),
+    Object.freeze({ key: '5r', label: '5R – Large (5 × 7 inch)', width: 127, height: 177.8 }),
+    Object.freeze({ key: '6r', label: '6R – Large (6 × 8 inch)', width: 152.4, height: 203.2 }),
+    Object.freeze({ key: 'id-card', label: 'PVC / ID Card (CR80)', width: 85.6, height: 53.98 }),
+    Object.freeze({ key: 'a6', label: 'A6 Photo (105 × 148 mm)', width: 105, height: 148 }),
+    Object.freeze({ key: 'a5', label: 'A5 Photo (148 × 210 mm)', width: 148, height: 210 }),
+]);
+
+export function applyPhotoPreset(target, key) {
+    if (key === 'custom') {
+        target.preset = 'custom';
+        return;
+    }
+
+    const preset = PHOTO_PRESETS.find((item) => item.key === key);
+    if (!preset) return;
+    target.preset = preset.key;
+    target.width = preset.width;
+    target.height = preset.height;
+}
+
+export function swapPhotoDimensions(target) {
+    [target.width, target.height] = [target.height, target.width];
+}
+
 const EPSILON = 0.0001;
 
 function number(value) {
