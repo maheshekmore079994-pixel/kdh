@@ -36,7 +36,7 @@ class PhotoStudioTest extends TestCase
             ->assertSee('data-photo-size="row"', false)
             ->assertSee('Swap width / height')
             ->assertSee('Daily Photo Sheet')
-            ->assertSee('25 photos in 5 sizes');
+            ->assertSee('10 passport, 21 PAN and 24 stamp-size photos');
     }
 
     public function test_inactive_operator_cannot_open_photo_studio(): void
