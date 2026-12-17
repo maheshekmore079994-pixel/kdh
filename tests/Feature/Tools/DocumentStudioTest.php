@@ -45,6 +45,10 @@ class DocumentStudioTest extends TestCase
 
         $response->assertOk()
             ->assertSee('data-document-input', false)
+            ->assertSee('data-document-editor', false)
+            ->assertSee('x-show="sideItem.loaded"', false)
+            ->assertSee('x-bind:disabled="!sideItem.loaded"', false)
+            ->assertSee('data-document-error', false)
             ->assertSee('type="file"', false)
             ->assertSee('processed only in browser memory')
             ->assertDontSee('wire:model="image', false)
@@ -53,6 +57,8 @@ class DocumentStudioTest extends TestCase
         $this->assertIsString($module);
         $this->assertStringNotContainsString('localStorage', $module);
         $this->assertStringNotContainsString('fetch(', $module);
+        $this->assertStringNotContainsString('side.sourceCanvas', $module);
+        $this->assertStringContainsString('sourceCanvases.set(side, canvas)', $module);
         $this->assertSame($before, Storage::disk('local')->allFiles());
         $this->assertDatabaseCount('users', 1);
     }

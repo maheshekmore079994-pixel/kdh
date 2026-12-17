@@ -1,6 +1,7 @@
 import { cropDimensions, defaultCorners, effectiveDpi, enhanceRgba, printPixelSize, rotateQuadClockwise, validateQuad, warpRgba } from './geometry.js';
 import { fitAspectToPage, packDocumentCards } from './layout.js';
 import { fitPreviewScale } from '../photo-studio/layout.js';
+import { createSourceCanvasStore } from './source-store.js';
 
 const SUPPORTED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_SOURCE_PIXELS = 20_000_000;
@@ -35,12 +36,14 @@ function straightenCanvas(canvas, degrees) {
 
 function sideState(key, label) {
     return {
-        key, label, fileName: '', sourceWidth: 0, sourceHeight: 0, sourceCanvas: null,
+        key, label, fileName: '', sourceWidth: 0, sourceHeight: 0, loaded: false,
         corners: [], mode: 'color', brightness: 0, contrast: 0, straighten: 0,
         beforeUrl: '', previewUrl: '', printUrl: '', error: '', busy: false, version: 0,
         editorScale: null, previewTimer: null,
     };
 }
+
+const sourceCanvases = createSourceCanvasStore((side) => Alpine.raw(side));
 
 function revoke(url) {
     if (url) URL.revokeObjectURL(url);
@@ -127,11 +130,11 @@ document.addEventListener('alpine:init', () => {
         },
 
         get hasImages() {
-            return this.sides.some((side) => side.sourceCanvas);
+            return this.sides.some((side) => side.loaded);
         },
 
         get availableSides() {
-            return this.sides.filter((side) => side.sourceCanvas && side.previewUrl && !side.error).map((side) => side.key);
+            return this.sides.filter((side) => side.loaded && side.previewUrl).map((side) => side.key);
         },
 
         get layout() {
@@ -174,13 +177,17 @@ document.addEventListener('alpine:init', () => {
             return Alpine.raw(side);
         },
 
+        sourceCanvas(side) {
+            return sourceCanvases.get(side);
+        },
+
         async loadSide(event, key) {
             const file = event.target.files[0];
             event.target.value = '';
             if (!file) return;
             const side = this.side(key);
             this.notice = '';
-            if (side.sourceCanvas && !window.confirm(`Replace the ${side.label.toLowerCase()} image? Its crop and appearance edits will be lost.`)) return;
+            if (side.loaded && !window.confirm(`Replace the ${side.label.toLowerCase()} image? Its crop and appearance edits will be lost.`)) return;
             if (!SUPPORTED_TYPES.includes(file.type)) {
                 side.error = `${file.name} is not a supported JPG, PNG or WebP image.`;
                 return;
@@ -199,8 +206,7 @@ document.addEventListener('alpine:init', () => {
                 context.drawImage(bitmap, 0, 0, width, height);
                 bitmap.close?.();
                 this.releaseSide(side);
-                const raw = this.rawSide(side);
-                raw.sourceCanvas = canvas;
+                sourceCanvases.set(side, canvas);
                 side.fileName = file.name;
                 side.sourceWidth = width;
                 side.sourceHeight = height;
@@ -228,7 +234,7 @@ document.addEventListener('alpine:init', () => {
             revoke(side.beforeUrl);
             revoke(side.previewUrl);
             revoke(side.printUrl);
-            raw.sourceCanvas = null;
+            sourceCanvases.clear(side);
             side.beforeUrl = '';
             side.previewUrl = '';
             side.printUrl = '';
@@ -242,7 +248,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         clearSide(side) {
-            if (side.sourceCanvas && !window.confirm(`Clear the ${side.label.toLowerCase()} image and its edits?`)) return;
+            if (side.loaded && !window.confirm(`Clear the ${side.label.toLowerCase()} image and its edits?`)) return;
             this.releaseSide(side);
         },
 
@@ -261,7 +267,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         drawEditor(side) {
-            const source = this.rawSide(side).sourceCanvas;
+            const source = this.sourceCanvas(side);
             const canvas = this.editorCanvas(side);
             if (!source || !canvas) return;
             const maxWidth = 760;
@@ -308,7 +314,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         startCornerDrag(event, side) {
-            if (!side.sourceCanvas) return;
+            if (!side.loaded) return;
             const canvas = event.currentTarget;
             const position = this.pointerPosition(event, canvas);
             const scale = this.rawSide(side).editorScale;
@@ -349,7 +355,8 @@ document.addEventListener('alpine:init', () => {
         },
 
         warpSide(side, outputWidth, outputHeight) {
-            const source = this.rawSide(side).sourceCanvas;
+            const source = this.sourceCanvas(side);
+            if (!source) throw new Error('The source image is no longer available. Select it again.');
             const validation = validateQuad(side.corners, source.width, source.height);
             if (!validation.valid) throw new Error(validation.error);
             const sourceData = source.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, source.width, source.height).data;
@@ -364,7 +371,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         async updatePreview(side) {
-            const source = this.rawSide(side).sourceCanvas;
+            const source = this.sourceCanvas(side);
             if (!source) return;
             const version = ++side.version;
             side.busy = true;
@@ -401,7 +408,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         async rotateSide(side) {
-            const source = this.rawSide(side).sourceCanvas;
+            const source = this.sourceCanvas(side);
             if (!source) return;
             const rotated = makeCanvas(source.height, source.width);
             const context = rotated.getContext('2d', { alpha: false });
@@ -409,7 +416,7 @@ document.addEventListener('alpine:init', () => {
             context.rotate(Math.PI / 2);
             context.drawImage(source, 0, 0);
             side.corners = rotateQuadClockwise(side.corners, source.width, source.height);
-            this.rawSide(side).sourceCanvas = rotated;
+            sourceCanvases.set(side, rotated);
             side.sourceWidth = rotated.width;
             side.sourceHeight = rotated.height;
             await this.$nextTick();
@@ -419,7 +426,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         resetCrop(side) {
-            if (!side.sourceCanvas) return;
+            if (!side.loaded) return;
             side.corners = defaultCorners(side.sourceWidth, side.sourceHeight);
             side.straighten = 0;
             this.drawEditor(side);
@@ -448,7 +455,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         applyGeneralAspect() {
-            const source = this.sides.find((side) => side.sourceCanvas && validateQuad(side.corners, side.sourceWidth, side.sourceHeight).valid);
+            const source = this.sides.find((side) => side.loaded && validateQuad(side.corners, side.sourceWidth, side.sourceHeight).valid);
             const aspect = source ? cropDimensions(source.corners).aspect : 1.414;
             const fitted = fitAspectToPage(aspect, this.orientation, Number(this.margin));
             this.width = Number(fitted.width.toFixed(2));
@@ -457,18 +464,18 @@ document.addEventListener('alpine:init', () => {
 
         widthChanged() {
             if (!this.lockAspect) return;
-            const source = this.sides.find((side) => side.sourceCanvas);
+            const source = this.sides.find((side) => side.loaded);
             if (source) this.height = Number((Number(this.width) / cropDimensions(source.corners).aspect).toFixed(2));
         },
 
         heightChanged() {
             if (!this.lockAspect) return;
-            const source = this.sides.find((side) => side.sourceCanvas);
+            const source = this.sides.find((side) => side.loaded);
             if (source) this.width = Number((Number(this.height) * cropDimensions(source.corners).aspect).toFixed(2));
         },
 
         quality(side) {
-            if (!side.sourceCanvas || !side.corners.length || !(this.width > 0 && this.height > 0)) return null;
+            if (!side.loaded || !side.corners.length || !(this.width > 0 && this.height > 0)) return null;
             const dpi = effectiveDpi(side.corners, Number(this.width), Number(this.height));
             return { dpi, label: dpi >= 300 ? '300+ DPI' : dpi >= 200 ? `${dpi} DPI · usable` : `${dpi} DPI · low source quality`, low: dpi < 200 };
         },

@@ -65,11 +65,13 @@ test('invalid dimensions, counts, margins and missing sides are rejected', () =>
     const result = packDocumentCards({ orientation: 'portrait', margin: -1, horizontalGap: -1, verticalGap: -1, width: 0, height: 0, copies: 1.5, mode: 'pair', availableSides: [] });
     assert.ok(result.errors.length >= 7);
     assert.equal(result.pages.length, 0);
+    assert.equal(result.totalItems, 0);
 });
 
 test('a requested unavailable side and an oversized pair return actionable errors', () => {
     const unavailable = packDocumentCards({ orientation: 'portrait', margin: 8, horizontalGap: 4, verticalGap: 4, width: 85.6, height: 54, copies: 1, mode: 'back', availableSides: ['front'] });
     assert.match(unavailable.errors.join(' '), /back image/);
+    assert.equal(unavailable.totalItems, 0);
     const oversized = packDocumentCards({ orientation: 'portrait', margin: 8, horizontalGap: 4, verticalGap: 4, width: 100, height: 54, copies: 1, mode: 'pair', availableSides: ['front', 'back'] });
     assert.match(oversized.errors.join(' '), /pair does not fit/);
 });

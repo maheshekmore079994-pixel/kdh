@@ -7,6 +7,7 @@
         "dev": "vite",
         "test:photo-studio": "node resources/js/photo-studio/layout.test.js",
         "test:document-studio": "node resources/js/document-studio/tests.js",
+        "test:document-studio-browser": "node tests/browser/document-studio-smoke.mjs",
         "test:operator-tools": "npm run test:photo-studio && npm run test:document-studio"
     },
     "dependencies": {

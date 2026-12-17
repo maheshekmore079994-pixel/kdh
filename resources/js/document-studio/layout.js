@@ -52,14 +52,14 @@ export function packDocumentCards(options) {
     if (width > usableWidth + EPSILON || height > usableHeight + EPSILON) errors.push('The selected document size does not fit inside the printable A4 area.');
 
     let sequence;
-    if (mode === 'front') sequence = ['front'];
-    else if (mode === 'back') sequence = ['back'];
+    if (mode === 'front') sequence = availableSides.includes('front') ? ['front'] : [];
+    else if (mode === 'back') sequence = availableSides.includes('back') ? ['back'] : [];
     else sequence = ['front', 'back'].filter((side) => availableSides.includes(side));
 
     const pair = mode === 'pair' && sequence.length === 2;
     const groupWidth = pair ? (width * 2) + horizontalGap : width;
     if (groupWidth > usableWidth + EPSILON) errors.push('A front/back pair does not fit on one line. Reduce its width, spacing or margin.');
-    if (errors.length) return { pages: [], errors, warnings, totalItems: Number.isFinite(copies) ? copies * Math.max(1, sequence.length) : 0, paper: { ...paper, orientation } };
+    if (errors.length) return { pages: [], errors, warnings, totalItems: Number.isFinite(copies) ? copies * sequence.length : 0, paper: { ...paper, orientation } };
 
     const groupsPerLine = Math.max(1, Math.floor((usableWidth + horizontalGap + EPSILON) / (groupWidth + horizontalGap)));
     const rowsPerPage = Math.max(1, Math.floor((usableHeight + verticalGap + EPSILON) / (height + verticalGap)));
