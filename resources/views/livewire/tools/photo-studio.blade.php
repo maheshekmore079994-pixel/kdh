@@ -5,12 +5,13 @@
         .photo-sheet, .photo-sheet * { box-sizing: border-box; }
         .photo-placement { position: absolute; overflow: hidden; background: #f4f4f5; }
         .photo-placement img { display: block; width: 100%; height: 100%; max-width: none; transform-origin: center; }
+        .photo-studio-print { display: none; }
         @media print {
-            body * { visibility: hidden !important; }
+            body.photo-studio-printing { display: block !important; margin: 0 !important; padding: 0 !important; min-height: 0 !important; }
+            body.photo-studio-printing > :not(.photo-studio-print) { display: none !important; }
             .photo-studio-screen { display: none !important; }
-            .photo-studio-print, .photo-studio-print * { visibility: visible !important; }
-            .photo-studio-print { display: block !important; position: absolute; inset: 0; width: 100%; }
-            .photo-print-page { position: relative; overflow: hidden; background: white; break-after: page; page-break-after: always; }
+            .photo-studio-print { display: block !important; margin: 0; padding: 0; }
+            .photo-print-page { position: relative; overflow: hidden; background: white; break-after: page; page-break-after: always; break-inside: avoid; }
             .photo-print-page:last-child { break-after: auto; page-break-after: auto; }
         }
     </style>
@@ -19,13 +20,16 @@
         <x-page-header :title="__('Photo Print Studio')" :subtitle="__('Build exact A4 photo sheets with Auto Pack or independent mixed rows. Photos stay only in this browser tab.')">
             <flux:button :href="route('tools.index')" wire:navigate variant="ghost" icon="arrow-left">{{ __('Back') }}</flux:button>
             <flux:button type="button" x-on:click="resetSheet" variant="ghost" icon="arrow-path">{{ __('Reset') }}</flux:button>
-            <flux:button type="button" x-on:click="printSheet" variant="primary" icon="printer">{{ __('Print') }}</flux:button>
+            <flux:button type="button" x-on:click="loadDailySheet()" variant="outline">{{ __('Daily Photo Sheet') }}</flux:button>
+            <flux:button type="button" x-on:click="printSheet" x-bind:disabled="printing || layout.errors.length > 0" variant="primary" icon="printer">{{ __('Print') }}</flux:button>
         </x-page-header>
 
         <div class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-900 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-100">
             <strong>{{ __('Private by design') }}</strong>
             <span>{{ __('Original photo files stay in this browser tab; no upload or recompression.') }}</span>
         </div>
+
+        <p class="mb-3 text-xs text-zinc-500 dark:text-zinc-400">{{ __('Daily Photo Sheet: 25 photos in 5 sizes, large to small, on one A4 portrait sheet. Add a photo to fill the default sheet or edit rows as needed.') }}</p>
 
         <div class="grid gap-4 xl:grid-cols-[420px_minmax(0,1fr)]">
             <section class="space-y-3">
@@ -208,15 +212,4 @@
         </div>
     </div>
 
-    <div data-photo-studio-print class="photo-studio-print hidden" aria-hidden="true">
-        <template x-for="(page, pageIndex) in layout.pages" :key="`print-${pageIndex}`">
-            <div class="photo-sheet photo-print-page" x-bind:style="`width:${page.width}mm;height:${page.height}mm;`">
-                <template x-for="(item, itemIndex) in page.placements" :key="`print-${item.rowId}-${item.copy}-${itemIndex}`">
-                    <div class="photo-placement" x-bind:style="placementStyle(item)">
-                        <img x-bind:src="photo(item.photoId)?.url" x-bind:style="imageStyle(item)" alt="">
-                    </div>
-                </template>
-            </div>
-        </template>
-    </div>
 </div>
