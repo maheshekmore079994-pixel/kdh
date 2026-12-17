@@ -1,10 +1,10 @@
-import { applyPhotoPreset, estimatePrintDpi, packAuto, packMixed, PHOTO_PRESETS, printQuality, swapPhotoDimensions } from './photo-studio/layout.js';
+import { applyPhotoPreset, DAILY_SHEET_SETTINGS, dailyPhotoRows, estimatePrintDpi, packAuto, packMixed, PHOTO_PRESETS, printQuality, swapPhotoDimensions } from './photo-studio/layout.js';
 
 document.addEventListener('alpine:init', () => {
     Alpine.data('photoPrintStudio', () => ({
         photos: [],
         photoPresets: PHOTO_PRESETS,
-        mode: 'auto',
+        mode: 'mixed',
         orientation: 'portrait',
         margin: 8,
         horizontalGap: 3,
@@ -14,6 +14,10 @@ document.addEventListener('alpine:init', () => {
         notice: '',
         beforeUnloadHandler: null,
         navigateHandler: null,
+        printRoot: null,
+        printing: false,
+        beforePrintHandler: null,
+        afterPrintHandler: null,
         auto: {
             photoId: '', preset: 'passport', width: 35, height: 45, copies: 8, fit: 'cover',
             zoom: 1, positionX: 50, positionY: 50, rotation: 0,
@@ -21,7 +25,13 @@ document.addEventListener('alpine:init', () => {
         rows: [],
 
         init() {
-            this.addRow();
+            this.loadDailySheet(false);
+            this.beforePrintHandler = () => {
+                if (!this.printRoot) this.preparePrintDocument(this.layout);
+            };
+            this.afterPrintHandler = () => this.clearPrintDocument();
+            window.addEventListener('beforeprint', this.beforePrintHandler);
+            window.addEventListener('afterprint', this.afterPrintHandler);
             this.beforeUnloadHandler = (event) => {
                 if (!this.photos.length) return;
                 event.preventDefault();
@@ -37,6 +47,9 @@ document.addEventListener('alpine:init', () => {
         },
 
         destroy() {
+            window.removeEventListener('beforeprint', this.beforePrintHandler);
+            window.removeEventListener('afterprint', this.afterPrintHandler);
+            this.clearPrintDocument();
             window.removeEventListener('beforeunload', this.beforeUnloadHandler);
             document.removeEventListener('livewire:navigate', this.navigateHandler);
             this.photos.forEach((photo) => URL.revokeObjectURL(photo.url));
@@ -88,10 +101,15 @@ document.addEventListener('alpine:init', () => {
                 }
                 try {
                     const photo = await this.photoFromFile(file);
+                    const firstPhoto = !this.photos.length;
                     this.photos.push(photo);
                     if (!this.auto.photoId) this.auto.photoId = photo.id;
-                    const unassigned = this.rows.find((row) => !row.photoId);
-                    if (unassigned) unassigned.photoId = photo.id;
+                    if (firstPhoto) {
+                        this.rows.forEach((row) => { if (!row.photoId) row.photoId = photo.id; });
+                    } else {
+                        const unassigned = this.rows.find((row) => !row.photoId);
+                        if (unassigned) unassigned.photoId = photo.id;
+                    }
                 } catch (error) {
                     this.notice = error.message;
                 }
@@ -232,6 +250,14 @@ document.addEventListener('alpine:init', () => {
             target.rotation = 0;
         },
 
+        loadDailySheet(confirmReplace = true) {
+            if (confirmReplace && this.photos.length && !window.confirm('Replace the current sheet with the Daily Photo Sheet? Your original photos will remain available.')) return;
+            const photoId = (this.mode === 'auto' ? this.auto.photoId : this.rows[0]?.photoId) || this.photos[0]?.id || '';
+            Object.assign(this, DAILY_SHEET_SETTINGS);
+            this.mode = 'mixed';
+            this.rows = dailyPhotoRows(photoId).map((row) => this.makeRow(row));
+        },
+
         resetSheet() {
             if (this.photos.length && !window.confirm('Reset the sheet settings? Your local photos will remain available.')) return;
             this.orientation = 'portrait';
@@ -242,7 +268,7 @@ document.addEventListener('alpine:init', () => {
                 photoId: this.photos[0]?.id || '', preset: 'passport', width: 35, height: 45, copies: 8,
                 fit: 'cover', zoom: 1, positionX: 50, positionY: 50, rotation: 0,
             };
-            this.rows = [this.makeRow()];
+            this.loadDailySheet(false);
         },
 
         placementStyle(item) {
@@ -259,15 +285,71 @@ document.addEventListener('alpine:init', () => {
             return `object-fit:${item.fit};object-position:${item.positionX}% ${item.positionY}%;transform:rotate(${item.rotation}deg) scale(${scale});`;
         },
 
-        printSheet() {
-            if (this.layout.errors.length) {
+        // Render a fresh, isolated print tree from the current layout instead of
+        // relying on a second reactive copy of the preview. Keep original object URLs.
+        preparePrintDocument(layout) {
+            this.clearPrintDocument();
+            const root = document.createElement('div');
+            root.className = 'photo-studio-print';
+            root.setAttribute('data-photo-studio-print', '');
+            root.setAttribute('aria-hidden', 'true');
+            if (!layout.errors.length) {
+                for (const page of layout.pages) {
+                    const sheet = document.createElement('div');
+                    sheet.className = 'photo-sheet photo-print-page';
+                    sheet.style.cssText = `width:${page.width}mm;height:${page.height}mm;`;
+                    for (const item of page.placements) {
+                        const placement = document.createElement('div');
+                        placement.className = 'photo-placement';
+                        placement.style.cssText = this.placementStyle(item);
+                        const image = document.createElement('img');
+                        image.alt = '';
+                        image.src = this.photo(item.photoId)?.url || '';
+                        image.style.cssText = this.imageStyle(item);
+                        placement.append(image);
+                        sheet.append(placement);
+                    }
+                    root.append(sheet);
+                }
+            }
+            document.body.append(root);
+            document.body.classList.add('photo-studio-printing');
+            this.printRoot = root;
+            return root;
+        },
+
+        clearPrintDocument() {
+            this.printRoot?.remove();
+            this.printRoot = null;
+            this.printing = false;
+            document.body.classList.remove('photo-studio-printing');
+        },
+
+        async printSheet() {
+            if (this.printing) return;
+            const layout = this.layout;
+            if (layout.errors.length) {
                 window.alert('Fix the sheet errors before printing.');
                 return;
             }
-            if (this.lowQualityCount > 0 && !window.confirm('One or more photos are below the recommended print resolution and may look soft. Print anyway?')) {
-                return;
+            if (this.lowQualityCount > 0 && !window.confirm('One or more photos are below the recommended print resolution and may look soft. Print anyway?')) return;
+
+            const snapshot = JSON.stringify(layout);
+            const root = this.preparePrintDocument(layout);
+            this.printing = true;
+            try {
+                const images = [...root.querySelectorAll('img')];
+                const expected = layout.pages.reduce((sum, page) => sum + page.placements.length, 0);
+                if (images.length !== expected || expected !== layout.totalCopies) throw new Error('Photo count mismatch. Please retry.');
+                await Promise.all(images.map((image) => image.decode()));
+                if (snapshot !== JSON.stringify(this.layout) || this.printRoot !== root) throw new Error('The sheet changed. Please print again.');
+                const currentUrls = layout.pages.flatMap((page) => page.placements.map((item) => this.photo(item.photoId)?.url));
+                if (images.some((image, index) => image.src !== currentUrls[index])) throw new Error('A photo changed. Please print again.');
+                window.print();
+            } catch (error) {
+                this.clearPrintDocument();
+                window.alert(error.message || 'Could not prepare the photo sheet.');
             }
-            window.print();
         },
     }));
 });
