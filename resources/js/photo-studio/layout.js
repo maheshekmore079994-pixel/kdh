@@ -35,14 +35,14 @@ export function applyPhotoPreset(target, key) {
     target.height = preset.height;
 }
 
-// KDH daily counter template: large to small, one A4 portrait page.
+// KDH daily counter template: two passport lines, two PAN lines and four stamp lines.
 export const DAILY_SHEET_SETTINGS = Object.freeze({
     orientation: 'portrait', margin: 8, horizontalGap: 3, verticalGap: 3,
 });
 
 export function dailyPhotoRows(photoId = '') {
     return [
-        ['2r', 2], ['2x2', 3], ['passport', 5], ['pan', 7], ['stamp', 8],
+        ['passport', 10], ['pan', 14], ['stamp', 32],
     ].map(([preset, copies]) => {
         const row = { photoId, copies };
         applyPhotoPreset(row, preset);
