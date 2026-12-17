@@ -1,4 +1,4 @@
-import { applyPhotoPreset, DAILY_SHEET_SETTINGS, dailyPhotoRows, estimatePrintDpi, packAuto, packMixed, PHOTO_PRESETS, printQuality, swapPhotoDimensions } from './photo-studio/layout.js';
+import { applyPhotoPreset, DAILY_SHEET_SETTINGS, dailyPhotoRows, estimatePrintDpi, fitPreviewScale, packAuto, packMixed, PHOTO_PRESETS, printQuality, swapPhotoDimensions } from './photo-studio/layout.js';
 
 document.addEventListener('alpine:init', () => {
     Alpine.data('photoPrintStudio', () => ({
@@ -9,7 +9,10 @@ document.addEventListener('alpine:init', () => {
         margin: 8,
         horizontalGap: 3,
         verticalGap: 3,
-        previewZoom: 0.75,
+        manualPreviewZoom: null,
+        previewWidth: 0,
+        previewHeight: 0,
+        previewObserver: null,
         nextId: 1,
         notice: '',
         beforeUnloadHandler: null,
@@ -26,6 +29,18 @@ document.addEventListener('alpine:init', () => {
 
         init() {
             this.loadDailySheet(false);
+            this.$nextTick(() => {
+                const viewport = this.$refs.previewViewport;
+                if (!viewport || !viewport.isConnected) return;
+                const measure = () => {
+                    // Leave space for the viewport padding and the page-number label.
+                    this.previewWidth = viewport.clientWidth - 16;
+                    this.previewHeight = viewport.clientHeight - 40;
+                };
+                this.previewObserver = new ResizeObserver(measure);
+                this.previewObserver.observe(viewport);
+                measure();
+            });
             this.beforePrintHandler = () => {
                 if (!this.printRoot) this.preparePrintDocument(this.layout);
             };
@@ -47,6 +62,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         destroy() {
+            this.previewObserver?.disconnect();
             window.removeEventListener('beforeprint', this.beforePrintHandler);
             window.removeEventListener('afterprint', this.afterPrintHandler);
             this.clearPrintDocument();
@@ -71,6 +87,18 @@ document.addEventListener('alpine:init', () => {
                 : this.rows.flatMap((row, index) => row.photoId ? [] : [`Row ${index + 1}: choose a photo.`]);
 
             return { ...packed, errors: [...missing, ...packed.errors] };
+        },
+
+        get previewZoom() {
+            return this.manualPreviewZoom ?? fitPreviewScale(this.orientation, this.previewWidth, this.previewHeight);
+        },
+
+        fitPreview() {
+            this.manualPreviewZoom = null;
+            this.$nextTick(() => {
+                const viewport = this.$refs.previewViewport;
+                if (viewport) viewport.scrollTo({ top: 0, left: 0 });
+            });
         },
 
         get paperStyle() {
@@ -256,6 +284,7 @@ document.addEventListener('alpine:init', () => {
             Object.assign(this, DAILY_SHEET_SETTINGS);
             this.mode = 'mixed';
             this.rows = dailyPhotoRows(photoId).map((row) => this.makeRow(row));
+            if (confirmReplace) this.fitPreview();
         },
 
         resetSheet() {
@@ -269,6 +298,7 @@ document.addEventListener('alpine:init', () => {
                 fit: 'cover', zoom: 1, positionX: 50, positionY: 50, rotation: 0,
             };
             this.loadDailySheet(false);
+            this.fitPreview();
         },
 
         placementStyle(item) {

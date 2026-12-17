@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { A4, applyPhotoPreset, DAILY_SHEET_SETTINGS, dailyPhotoRows, PHOTO_PRESETS, swapPhotoDimensions, estimatePrintDpi, isPlacementInsidePage, packAuto, packMixed, placementsOverlap, printQuality } from './layout.js';
+import { A4, applyPhotoPreset, DAILY_SHEET_SETTINGS, dailyPhotoRows, fitPreviewScale, PHOTO_PRESETS, swapPhotoDimensions, estimatePrintDpi, isPlacementInsidePage, packAuto, packMixed, placementsOverlap, printQuality } from './layout.js';
 
 function assertSafe(result) {
     assert.deepEqual(result.errors, []);
@@ -22,6 +22,21 @@ test('uses exact A4 physical dimensions in both orientations', () => {
     const landscape = packAuto({ orientation: 'landscape', margin: 8, horizontalGap: 3, verticalGap: 3, width: 35, height: 45, copies: 1 });
     assert.deepEqual(portrait.paper, { width: 210, height: 297, orientation: 'portrait' });
     assert.deepEqual(landscape.paper, { width: 297, height: 210, orientation: 'landscape' });
+});
+
+test('fit preview keeps the entire sheet inside its viewport in either orientation', () => {
+    const pixelsPerMm = 96 / 25.4;
+    for (const [orientation, width, height] of [
+        ['portrait', 500, 480], ['landscape', 500, 480],
+        ['portrait', 280, 650], ['landscape', 280, 650],
+    ]) {
+        const zoom = fitPreviewScale(orientation, width, height);
+        assert.ok(A4[orientation].width * pixelsPerMm * zoom <= width);
+        assert.ok(A4[orientation].height * pixelsPerMm * zoom <= height);
+        assert.ok(zoom > 0 && zoom <= 1);
+    }
+    assert.equal(fitPreviewScale('portrait', 2000, 2000), 1);
+    assert.equal(fitPreviewScale('portrait', 0, 0), 0.5);
 });
 
 test('auto packs passport copies deterministically and centers each line', () => {

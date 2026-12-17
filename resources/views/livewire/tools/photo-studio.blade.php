@@ -26,7 +26,7 @@
 
         <div class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-900 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-100">
             <strong>{{ __('Private by design') }}</strong>
-            <span>{{ __('Original photo files stay in this browser tab; no upload or recompression.') }}</span>
+            <span>{{ __('Original photo files stay in this browser tab; no upload or recompression by KDH.') }}</span>
         </div>
 
         <p class="mb-3 text-xs text-zinc-500 dark:text-zinc-400">{{ __('Daily Photo Sheet: 10 passport, 21 PAN and 24 stamp-size photos on one A4 portrait sheet. Add a photo to fill the sheet or edit the sizes and copies.') }}</p>
@@ -181,19 +181,22 @@
             <section class="min-w-0">
                 <div class="sticky top-3 rounded-xl border border-zinc-200 bg-zinc-100 p-3 dark:border-zinc-700 dark:bg-zinc-950">
                     <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-                        <div><flux:heading size="lg">{{ __('Live A4 preview') }}</flux:heading><p class="text-sm text-zinc-500"><span x-text="layout.totalCopies"></span> {{ __('copies') }} · <span x-text="layout.pages.length"></span> {{ __('pages') }}</p></div>
-                        <label class="text-sm">{{ __('Preview size') }} <input x-model.number="previewZoom" type="range" min="0.3" max="1" step="0.05" class="align-middle"></label>
+                        <div><flux:heading size="lg">{{ __('Live A4 preview') }}</flux:heading><p class="text-sm text-zinc-500"><span x-text="layout.totalCopies"></span> {{ __('copies') }} · <span x-text="layout.pages.length === 1 ? '1 page' : layout.pages.length + ' pages'"></span></p></div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" x-on:click="fitPreview()" x-bind:aria-pressed="manualPreviewZoom === null" class="rounded border border-zinc-300 px-2 py-1 text-xs dark:border-zinc-600">{{ __('Fit page') }}</button>
+                            <label class="flex items-center gap-2 text-xs">{{ __('Preview size') }} <input x-bind:value="previewZoom" x-on:input="manualPreviewZoom = Number($event.target.value)" type="range" min="0.01" max="1" step="0.01" class="w-24 align-middle"><span x-text="Math.round(previewZoom * 100) + '%'"></span></label>
+                        </div>
                     </div>
                     <div x-show="layout.errors.length" class="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200">
                         <div class="font-semibold">{{ __('Fix before printing') }}</div>
                         <ul class="mt-1 list-disc pl-5"><template x-for="error in layout.errors" :key="error"><li x-text="error"></li></template></ul>
                     </div>
-                    <div class="max-h-[78vh] space-y-4 overflow-auto p-1">
+                    <div x-ref="previewViewport" class="h-[65vh] max-h-[900px] space-y-4 overflow-auto p-2">
                         <template x-for="(page, pageIndex) in layout.pages" :key="pageIndex">
                             <div>
                                 <div class="mb-1 text-xs font-medium text-zinc-500" x-text="`A4 page ${pageIndex + 1}`"></div>
-                                <div x-bind:style="previewFrameStyle">
-                                    <div class="photo-sheet relative overflow-hidden bg-white shadow-lg ring-1 ring-zinc-300" x-bind:style="paperStyle">
+                                <div class="mx-auto overflow-hidden bg-white shadow-lg ring-1 ring-zinc-300" x-bind:style="previewFrameStyle">
+                                    <div class="photo-sheet relative overflow-hidden bg-white" x-bind:style="paperStyle">
                                         <template x-for="(item, itemIndex) in page.placements" :key="`${item.rowId}-${item.copy}-${itemIndex}`">
                                             <div class="photo-placement ring-1 ring-inset ring-zinc-300" x-bind:style="placementStyle(item)">
                                                 <img x-show="photo(item.photoId)" x-bind:src="photo(item.photoId)?.url" x-bind:style="imageStyle(item)" alt="">
@@ -205,7 +208,7 @@
                         </template>
                     </div>
                     <div class="mt-3 rounded-lg bg-white p-2.5 text-xs text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
-                        <strong>{{ __('Quality-safe printing:') }}</strong> {{ __('Original source files are used without recompression. Print A4 at 100% / Actual size; do not use Fit to page. 300 DPI or higher is recommended.') }}
+                        <strong>{{ __('Quality-safe printing:') }}</strong> {{ __('KDH uses the original source; final output resolution depends on the browser and printer driver. Print A4 at 100% / Actual size; do not use Fit to page. 300 DPI or higher is recommended.') }}
                     </div>
                 </div>
             </section>

@@ -3,6 +3,17 @@ export const A4 = Object.freeze({
     landscape: Object.freeze({ width: 297, height: 210 }),
 });
 
+// Preview-only scale: CSS physical units use 96 CSS pixels per inch.
+export function fitPreviewScale(orientation, availableWidth, availableHeight) {
+    const paper = orientation === 'landscape' ? A4.landscape : A4.portrait;
+    if (!(availableWidth > 0 && availableHeight > 0)) return 0.5;
+    const pixelsPerMm = 96 / 25.4;
+    const scale = Math.min(1, availableWidth / (paper.width * pixelsPerMm), availableHeight / (paper.height * pixelsPerMm));
+
+    // Round down to prevent a fractional-pixel overflow in the scroll container.
+    return Math.max(0.01, Math.floor(scale * 100) / 100);
+}
+
 // Physical print sizes, not digital-upload specifications. Studio sizes are conventions.
 // Width and height are millimetres; inch sizes use the exact 25.4 mm conversion.
 export const PHOTO_PRESETS = Object.freeze([
