@@ -93,14 +93,22 @@
                     <div x-show="mode === 'auto'" class="mt-3 space-y-3">
                         <div class="grid grid-cols-2 gap-2">
                             <label class="col-span-2 text-sm font-medium">{{ __('Photo') }}<select x-model="auto.photoId" class="mt-1 w-full rounded-lg border-zinc-300 dark:border-zinc-600 dark:bg-zinc-900"><option value="">{{ __('Choose photo') }}</option><template x-for="photoItem in photos" :key="photoItem.id"><option x-bind:value="photoItem.id" x-text="photoItem.name"></option></template></select></label>
-                            <label class="text-sm font-medium">{{ __('Width (mm)') }}<input x-model.number="auto.width" type="number" min="1" step="0.1" class="mt-1 w-full rounded-lg border-zinc-300 dark:border-zinc-600 dark:bg-zinc-900"></label>
-                            <label class="text-sm font-medium">{{ __('Height (mm)') }}<input x-model.number="auto.height" type="number" min="1" step="0.1" class="mt-1 w-full rounded-lg border-zinc-300 dark:border-zinc-600 dark:bg-zinc-900"></label>
+                            <label class="col-span-2 min-w-0 text-sm font-medium">{{ __('Photo size') }}
+                                <select data-photo-size="auto" x-model="auto.preset" x-on:change="applyPreset(auto, $event.target.value)" class="mt-1 w-full min-w-0 rounded-lg border-zinc-300 px-2 py-1.5 text-sm dark:border-zinc-600 dark:bg-zinc-900">
+                                    <template x-for="preset in photoPresets" :key="preset.key"><option x-bind:value="preset.key" x-text="preset.label"></option></template>
+                                    <option value="custom">{{ __('Custom size') }}</option>
+                                </select>
+                            </label>
+                            <div class="col-span-2 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+                                <span x-text="`${Number(auto.width)} × ${Number(auto.height)} mm`"></span>
+                                <button type="button" class="rounded border border-zinc-300 px-2 py-1 dark:border-zinc-600" x-on:click="swapDimensions(auto)">{{ __('Swap width / height') }}</button>
+                            </div>
+                            <label x-show="auto.preset === 'custom'" class="text-sm font-medium">{{ __('Width (mm)') }}<input x-model.number="auto.width" type="number" min="1" step="0.01" class="mt-1 w-full rounded-lg border-zinc-300 dark:border-zinc-600 dark:bg-zinc-900"></label>
+                            <label x-show="auto.preset === 'custom'" class="text-sm font-medium">{{ __('Height (mm)') }}<input x-model.number="auto.height" type="number" min="1" step="0.01" class="mt-1 w-full rounded-lg border-zinc-300 dark:border-zinc-600 dark:bg-zinc-900"></label>
                             <label class="text-sm font-medium">{{ __('Copies') }}<input x-model.number="auto.copies" type="number" min="1" step="1" class="mt-1 w-full rounded-lg border-zinc-300 dark:border-zinc-600 dark:bg-zinc-900"></label>
                             <label class="text-sm font-medium">{{ __('Fit') }}<select x-model="auto.fit" class="mt-1 w-full rounded-lg border-zinc-300 dark:border-zinc-600 dark:bg-zinc-900"><option value="cover">{{ __('Crop to fill') }}</option><option value="contain">{{ __('Contain full photo') }}</option></select></label>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
-                            <button type="button" class="rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs dark:border-zinc-600" x-on:click="applyPreset(auto, 'passport')">{{ __('35 × 45 mm') }}</button>
-                            <button type="button" class="rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs dark:border-zinc-600" x-on:click="applyPreset(auto, '2x2')">{{ __('2 × 2 inch') }}</button>
                             <template x-if="qualityFor(auto)">
                                 <span class="ml-auto rounded-full px-2 py-1 text-xs font-medium"
                                       x-bind:class="qualityFor(auto).tone === 'bad' ? 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300' : (qualityFor(auto).tone === 'warn' ? 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300')"
@@ -133,10 +141,19 @@
                                 </div>
                                 <div class="grid grid-cols-2 gap-2">
                                     <label class="col-span-2 text-sm font-medium">{{ __('Photo') }}<select x-model="row.photoId" class="mt-1 w-full rounded-lg border-zinc-300 dark:border-zinc-600 dark:bg-zinc-900"><option value="">{{ __('Choose photo') }}</option><template x-for="photoItem in photos" :key="photoItem.id"><option x-bind:value="photoItem.id" x-text="photoItem.name"></option></template></select></label>
-                                    <label class="text-sm font-medium">{{ __('Width (mm)') }}<input x-model.number="row.width" type="number" min="1" step="0.1" class="mt-1 w-full rounded-lg border-zinc-300 dark:border-zinc-600 dark:bg-zinc-900"></label>
-                                    <label class="text-sm font-medium">{{ __('Height (mm)') }}<input x-model.number="row.height" type="number" min="1" step="0.1" class="mt-1 w-full rounded-lg border-zinc-300 dark:border-zinc-600 dark:bg-zinc-900"></label>
+                                    <label class="col-span-2 min-w-0 text-sm font-medium">{{ __('Photo size') }}
+                                        <select data-photo-size="row" x-model="row.preset" x-on:change="applyPreset(row, $event.target.value)" class="mt-1 w-full min-w-0 rounded-lg border-zinc-300 px-2 py-1.5 text-sm dark:border-zinc-600 dark:bg-zinc-900">
+                                            <template x-for="preset in photoPresets" :key="preset.key"><option x-bind:value="preset.key" x-text="preset.label"></option></template>
+                                            <option value="custom">{{ __('Custom size') }}</option>
+                                        </select>
+                                    </label>
+                                    <div class="col-span-2 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+                                        <span x-text="`${Number(row.width)} × ${Number(row.height)} mm`"></span>
+                                        <button type="button" class="rounded border border-zinc-300 px-2 py-1 dark:border-zinc-600" x-on:click="swapDimensions(row)">{{ __('Swap width / height') }}</button>
+                                    </div>
+                                    <label x-show="row.preset === 'custom'" class="text-sm font-medium">{{ __('Width (mm)') }}<input x-model.number="row.width" type="number" min="1" step="0.01" class="mt-1 w-full rounded-lg border-zinc-300 dark:border-zinc-600 dark:bg-zinc-900"></label>
+                                    <label x-show="row.preset === 'custom'" class="text-sm font-medium">{{ __('Height (mm)') }}<input x-model.number="row.height" type="number" min="1" step="0.01" class="mt-1 w-full rounded-lg border-zinc-300 dark:border-zinc-600 dark:bg-zinc-900"></label>
                                     <label class="text-sm font-medium">{{ __('Copies') }}<input x-model.number="row.copies" type="number" min="1" step="1" class="mt-1 w-full rounded-lg border-zinc-300 dark:border-zinc-600 dark:bg-zinc-900"></label>
-                                    <div class="flex items-end gap-1"><button type="button" class="rounded-lg border border-zinc-300 px-2 py-1.5 text-xs dark:border-zinc-600" x-on:click="applyPreset(row, 'passport')">{{ __('35×45') }}</button><button type="button" class="rounded-lg border border-zinc-300 px-2 py-1.5 text-xs dark:border-zinc-600" x-on:click="applyPreset(row, '2x2')">{{ __('2×2') }}</button></div>
                                 </div>
                                 <details class="mt-2 rounded-lg border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-700">
                                     <summary class="cursor-pointer text-xs font-medium">{{ __('Advanced: gaps, fit & crop') }}</summary>
