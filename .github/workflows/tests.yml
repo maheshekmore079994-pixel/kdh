@@ -36,3 +36,6 @@ jobs:
 
       - name: Run CI Checks
         run: composer ci:check
+
+      - name: Run Photo Studio Layout Tests
+        run: npm run test:photo-studio
