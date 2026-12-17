@@ -1,8 +1,9 @@
-import { estimatePrintDpi, packAuto, packMixed, printQuality } from './photo-studio/layout.js';
+import { applyPhotoPreset, estimatePrintDpi, packAuto, packMixed, PHOTO_PRESETS, printQuality, swapPhotoDimensions } from './photo-studio/layout.js';
 
 document.addEventListener('alpine:init', () => {
     Alpine.data('photoPrintStudio', () => ({
         photos: [],
+        photoPresets: PHOTO_PRESETS,
         mode: 'auto',
         orientation: 'portrait',
         margin: 8,
@@ -14,7 +15,7 @@ document.addEventListener('alpine:init', () => {
         beforeUnloadHandler: null,
         navigateHandler: null,
         auto: {
-            photoId: '', width: 35, height: 45, copies: 8, fit: 'cover',
+            photoId: '', preset: 'passport', width: 35, height: 45, copies: 8, fit: 'cover',
             zoom: 1, positionX: 50, positionY: 50, rotation: 0,
         },
         rows: [],
@@ -178,6 +179,7 @@ document.addEventListener('alpine:init', () => {
             return {
                 id: `row-${this.nextId++}`,
                 photoId: source.photoId || this.photos[0]?.id || '',
+                preset: source.preset ?? 'passport',
                 width: Number(source.width ?? 35),
                 height: Number(source.height ?? 45),
                 copies: Number(source.copies ?? 4),
@@ -211,13 +213,11 @@ document.addEventListener('alpine:init', () => {
         },
 
         applyPreset(target, preset) {
-            if (preset === 'passport') {
-                target.width = 35;
-                target.height = 45;
-            } else if (preset === '2x2') {
-                target.width = 50.8;
-                target.height = 50.8;
-            }
+            applyPhotoPreset(target, preset);
+        },
+
+        swapDimensions(target) {
+            swapPhotoDimensions(target);
         },
 
         rotate(target) {
@@ -239,7 +239,7 @@ document.addEventListener('alpine:init', () => {
             this.horizontalGap = 3;
             this.verticalGap = 3;
             this.auto = {
-                photoId: this.photos[0]?.id || '', width: 35, height: 45, copies: 8,
+                photoId: this.photos[0]?.id || '', preset: 'passport', width: 35, height: 45, copies: 8,
                 fit: 'cover', zoom: 1, positionX: 50, positionY: 50, rotation: 0,
             };
             this.rows = [this.makeRow()];
