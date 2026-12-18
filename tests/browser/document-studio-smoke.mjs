@@ -165,6 +165,56 @@ async function syntheticJpeg(file, width, height, color, label) {
     await writeFile(file, Buffer.from(base64, 'base64'));
 }
 
+async function syntheticPhotographedDocumentJpeg(file, width, height, color, label) {
+    const base64 = await evaluate(`(() => {
+        const canvas = document.createElement('canvas');
+        canvas.width = ${width}; canvas.height = ${height};
+        const context = canvas.getContext('2d');
+        const width = canvas.width; const height = canvas.height;
+        const corners = width >= height
+            ? [{x: width * .11, y: height * .14}, {x: width * .91, y: height * .08}, {x: width * .94, y: height * .88}, {x: width * .07, y: height * .93}]
+            : [{x: width * .13, y: height * .07}, {x: width * .91, y: height * .12}, {x: width * .86, y: height * .93}, {x: width * .08, y: height * .88}];
+        const polygon = (points) => { context.beginPath(); context.moveTo(points[0].x, points[0].y); points.slice(1).forEach(point => context.lineTo(point.x, point.y)); context.closePath(); };
+        const desk = context.createLinearGradient(0, 0, width, height);
+        desk.addColorStop(0, '#273444'); desk.addColorStop(.55, '#475569'); desk.addColorStop(1, '#1f2937');
+        context.fillStyle = desk; context.fillRect(0, 0, width, height);
+        context.globalAlpha = .12; context.strokeStyle = '#cbd5e1'; context.lineWidth = Math.max(2, width / 900);
+        for (let line = -height; line < width; line += Math.max(22, width / 48)) { context.beginPath(); context.moveTo(line, 0); context.lineTo(line + height, height); context.stroke(); }
+        context.globalAlpha = 1;
+        const shadow = corners.map(point => ({ x: point.x + width * .018, y: point.y + height * .025 }));
+        context.save(); context.shadowColor = 'rgba(0,0,0,.65)'; context.shadowBlur = Math.max(18, width / 45); context.fillStyle = 'rgba(0,0,0,.55)'; polygon(shadow); context.fill(); context.restore();
+        context.fillStyle = '#f8fafc'; polygon(corners); context.fill();
+        context.save(); polygon(corners); context.clip();
+        const left = Math.min(...corners.map(point => point.x)); const right = Math.max(...corners.map(point => point.x));
+        const top = Math.min(...corners.map(point => point.y)); const bottom = Math.max(...corners.map(point => point.y));
+        const docWidth = right - left; const docHeight = bottom - top; const unit = Math.min(docWidth, docHeight) / 700;
+        context.fillStyle = ${JSON.stringify(color)}; context.fillRect(left, top, docWidth, docHeight * .22);
+        context.fillStyle = '#fff'; context.font = 'bold ' + Math.round(42 * unit) + 'px sans-serif'; context.fillText('IDENTITY DOCUMENT', left + 34 * unit, top + 60 * unit);
+        context.font = Math.round(22 * unit) + 'px sans-serif'; context.fillText(${JSON.stringify(label)}, left + 34 * unit, top + 100 * unit);
+        const photoX = left + docWidth * .08; const photoY = top + docHeight * .34; const photoW = docWidth * .2; const photoH = docHeight * .39;
+        context.fillStyle = '#dbeafe'; context.fillRect(photoX, photoY, photoW, photoH);
+        context.fillStyle = '#64748b'; context.beginPath(); context.arc(photoX + photoW / 2, photoY + photoH * .3, photoW * .17, 0, Math.PI * 2); context.fill();
+        context.beginPath(); context.ellipse(photoX + photoW / 2, photoY + photoH * .73, photoW * .29, photoH * .21, 0, 0, Math.PI * 2); context.fill();
+        const fieldX = left + docWidth * .36; const fieldWidth = docWidth * .52;
+        context.fillStyle = '#0f172a'; context.font = 'bold ' + Math.round(30 * unit) + 'px sans-serif'; context.fillText('MAHESH SAMPLE', fieldX, photoY + 28 * unit);
+        context.font = Math.round(18 * unit) + 'px sans-serif'; context.fillStyle = '#475569';
+        ['ID: KDH-2026-001', 'DOB: 01 JAN 1990', 'VALID: 31 DEC 2030', 'KHADAVLI, MAHARASHTRA'].forEach((text, index) => {
+            const y = photoY + ((68 + index * 45) * unit); context.fillText(text, fieldX, y);
+            context.strokeStyle = '#cbd5e1'; context.lineWidth = Math.max(1, unit); context.beginPath(); context.moveTo(fieldX, y + 9 * unit); context.lineTo(fieldX + fieldWidth, y + 9 * unit); context.stroke();
+        });
+        const glare = context.createLinearGradient(left, top, right, bottom); glare.addColorStop(.1, 'rgba(255,255,255,0)'); glare.addColorStop(.48, 'rgba(255,255,255,.18)'); glare.addColorStop(.65, 'rgba(255,255,255,0)');
+        context.fillStyle = glare; context.fillRect(left, top, docWidth, docHeight);
+        context.restore();
+        return canvas.toDataURL('image/jpeg', 0.9).split(',')[1];
+    })()`);
+    await writeFile(file, Buffer.from(base64, 'base64'));
+}
+
+async function syntheticUncertainJpeg(file, width, height) {
+    const base64 = await evaluate(`(() => { const canvas = document.createElement('canvas'); canvas.width = ${width}; canvas.height = ${height}; const context = canvas.getContext('2d'); const gradient = context.createLinearGradient(0, 0, canvas.width, canvas.height); gradient.addColorStop(0, '#747b84'); gradient.addColorStop(1, '#858b92'); context.fillStyle = gradient; context.fillRect(0, 0, canvas.width, canvas.height); return canvas.toDataURL('image/jpeg', .9).split(',')[1]; })()`);
+    await writeFile(file, Buffer.from(base64, 'base64'));
+}
+
 function inspectPdf(buffer) {
     const text = buffer.toString('latin1');
     const pages = [...text.matchAll(/\/Type\s*\/Page(?!s)\b/g)].length;
@@ -235,12 +285,14 @@ try {
     const replacementFile = path.join(workDirectory, 'replacement.jpg');
     const pdfFrontFile = path.join(workDirectory, 'pdf-front.jpg');
     const pdfBackFile = path.join(workDirectory, 'pdf-back.jpg');
+    const uncertainFile = path.join(workDirectory, 'uncertain.jpg');
     const unsupportedFile = path.join(workDirectory, 'unsupported.txt');
-    await syntheticJpeg(frontFile, 2400, 1500, '#1d4ed8', 'FRONT - CITIZEN CARD');
-    await syntheticJpeg(backFile, 1800, 1200, '#047857', 'BACK');
-    await syntheticJpeg(replacementFile, 1200, 1800, '#7c3aed', 'REPLACEMENT');
+    await syntheticPhotographedDocumentJpeg(frontFile, 2400, 1500, '#1d4ed8', 'FRONT - PHONE PHOTO');
+    await syntheticPhotographedDocumentJpeg(backFile, 1800, 1200, '#047857', 'BACK - PHONE PHOTO');
+    await syntheticPhotographedDocumentJpeg(replacementFile, 1200, 1800, '#7c3aed', 'PORTRAIT PHONE PHOTO');
     await syntheticJpeg(pdfFrontFile, 1712, 1080, '#1d4ed8', 'FRONT - PRINT PROOF');
     await syntheticJpeg(pdfBackFile, 1712, 1080, '#047857', 'BACK - PRINT PROOF');
+    await syntheticUncertainJpeg(uncertainFile, 1400, 900);
     await writeFile(unsupportedFile, 'not an image');
 
     await setInputFile('front', unsupportedFile);
@@ -336,9 +388,26 @@ try {
     assert.notEqual(themeColors.dark, themeColors.light, 'Document Studio must remain legible in both light and dark themes');
 
     await evaluate("document.querySelector('[data-document-side=front]').click(); document.querySelector('[data-document-open-crop]').click()");
-    await waitFor("(() => { const overlay = document.querySelector('[data-crop-overlay]'); const data = Alpine.$data(document.querySelector('[x-data=documentStudio]')); return getComputedStyle(overlay).display !== 'none' && document.querySelector('[data-crop-apply]') && document.querySelector('[data-crop-image]').width > 0 && Boolean(data.cropPreviewUrl) && !data.cropPreviewBusy && !data.cropError; })()", 'crop workspace and result preview', 20_000);
+    await waitFor("(() => { const overlay = document.querySelector('[data-crop-overlay]'); const data = Alpine.$data(document.querySelector('[x-data=documentStudio]')); return getComputedStyle(overlay).display !== 'none' && data.cropDetectionStatus === 'suggested' && !data.cropDetectBusy && document.querySelector('[data-crop-image]').width > 0 && !data.cropError; })()", 'automatic document boundary suggestion', 20_000);
+    const detectedCrop = await evaluate(`(() => { const data = Alpine.$data(document.querySelector('[x-data=documentStudio]')); const footer = document.querySelector('[data-crop-footer]').getBoundingClientRect(); const timings = data.performanceMetrics.boundaryDetectionMs; return { corners: data.cropDraft.map(point => ({...point})), message: data.cropDetectionMessage, detectionMs: timings[timings.length - 1], autoButton: Boolean(document.querySelector('[data-crop-auto-detect]')), permanentPanels: document.body.textContent.includes('Precision tips') || document.body.textContent.includes('Crop result'), footerVisible: footer.top >= 0 && footer.bottom <= window.innerHeight + 1 }; })()`);
+    const expectedPhotoCorners = [{x:264,y:210},{x:2184,y:120},{x:2256,y:1320},{x:168,y:1395}];
+    detectedCrop.corners.forEach((corner, index) => {
+        assert.ok(Math.abs(corner.x - expectedPhotoCorners[index].x) < 145, `automatic corner ${index} X must follow the photographed document boundary`);
+        assert.ok(Math.abs(corner.y - expectedPhotoCorners[index].y) < 95, `automatic corner ${index} Y must follow the photographed document boundary`);
+    });
+    assert.match(detectedCrop.message, /Boundary suggested/);
+    assert.ok(detectedCrop.detectionMs < 1000, `automatic boundary suggestion took too long: ${detectedCrop.detectionMs}ms`);
+    assert.equal(detectedCrop.autoButton, true, 'manual Auto detect retry must remain available');
+    assert.equal(detectedCrop.permanentPanels, false, 'crop result and tips must not occupy permanent panels');
+    assert.equal(detectedCrop.footerVisible, true, 'Cancel and Apply must remain visible at the real desktop viewport');
+    await captureScreenshot(cropEvidencePath);
+
+    await evaluate("document.querySelector('[data-crop-whole-image]').click()");
+    await waitFor("(() => { const data = Alpine.$data(document.querySelector('[x-data=documentStudio]')); return data.cropDetectionStatus === 'manual' && data.cropDraft[0].x === 0 && data.cropDraft[0].y === 0; })()", 'explicit whole-image manual fallback');
     const wideClearance = await evaluate(`(() => { const data = Alpine.$data(document.querySelector('[x-data=documentStudio]')); return Math.min(...data.cropScreenCorners.flatMap(point => [point.x, point.y, data.cropViewportWidth - point.x, data.cropViewportHeight - point.y])); })()`);
     assert.ok(wideClearance >= 19.5, `whole-image wide crop handles need safe Fit clearance, received ${wideClearance}px`);
+    await evaluate("document.querySelector('[data-crop-auto-detect]').click()");
+    await waitFor("(() => { const data = Alpine.$data(document.querySelector('[x-data=documentStudio]')); return data.cropDetectionStatus === 'suggested' && !data.cropDetectBusy; })()", 'manual automatic-boundary retry', 20_000);
     const cropBefore = await evaluate(`(() => { const data = Alpine.$data(document.querySelector('[x-data=documentStudio]')); return { committed: data.side('front').corners.map(point => ({...point})), draft: data.cropDraft.map(point => ({...point})), scale: data.cropTransform.scale, transformX: data.cropTransform.x, transformY: data.cropTransform.y, canvasResizes: data.performanceMetrics.canvasResizes }; })()`);
     assert.ok(cropBefore.transformX > 0 || cropBefore.transformY > 0, 'contained source must expose an exact letterbox offset');
     const handle = await evaluate(`(() => { const data = Alpine.$data(document.querySelector('[x-data=documentStudio]')); const rect = document.querySelector('[data-crop-overlay]').getBoundingClientRect(); const point = data.cropScreenCorners[0]; return { x: rect.left + (point.x * rect.width / data.cropViewportWidth), y: rect.top + (point.y * rect.height / data.cropViewportHeight) }; })()`);
@@ -354,9 +423,7 @@ try {
     assert.ok(cropAfter.metrics.maximumDragFrameMs < 50, `overlay drag frame exceeded 50ms: ${cropAfter.metrics.maximumDragFrameMs}`);
     assert.equal(cropAfter.metrics.canvasResizes, cropBefore.canvasResizes, 'pointer movement must not resize a canvas');
     assert.equal(cropAfter.longTasks.some(duration => duration > 50), false, `active drag produced a >50ms long task: ${cropAfter.longTasks}`);
-    await waitFor("(() => { const data = Alpine.$data(document.querySelector('[x-data=documentStudio]')); return Boolean(data.cropPreviewUrl) && !data.cropPreviewBusy && !data.cropError; })()", 'live crop result refresh', 20_000);
-    await captureScreenshot(cropEvidencePath);
-
+    await waitFor("(() => { const data = Alpine.$data(document.querySelector('[x-data=documentStudio]')); return data.cropDetectionStatus === 'manual' && !data.cropDrag && !data.cropError; })()", 'live manual crop state');
     await evaluate("document.querySelector('[data-crop-cancel]').click()");
     await waitFor("Alpine.$data(document.querySelector('[x-data=documentStudio]')).cropOpen === false", 'crop cancel');
     assert.deepEqual(await evaluate("Alpine.$data(document.querySelector('[x-data=documentStudio]')).side('front').corners.map(point => ({...point}))"), cropBefore.committed, 'Cancel must preserve committed crop');
@@ -371,7 +438,7 @@ try {
     await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: panStart.x + 35, y: panStart.y + 20, button: 'left', clickCount: 1 });
     await waitFor("Alpine.$data(document.querySelector('[x-data=documentStudio]')).cropPanX > 20", 'crop pan at zoom');
     await evaluate("document.querySelector('[data-crop-rotate-right]').click()");
-    await waitFor("(() => { const data = Alpine.$data(document.querySelector('[x-data=documentStudio]')); return data.cropWidth === 1500 && !data.cropPreviewBusy && !document.querySelector('[data-crop-apply]').disabled; })()", 'temporary crop rotation', 20_000);
+    await waitFor("(() => { const data = Alpine.$data(document.querySelector('[x-data=documentStudio]')); return data.cropWidth === 1500 && !document.querySelector('[data-crop-apply]').disabled; })()", 'temporary crop rotation', 20_000);
     await evaluate("document.querySelector('[data-crop-apply]').click()");
     await waitFor("Alpine.$data(document.querySelector('[x-data=documentStudio]')).cropOpen === false && Alpine.$data(document.querySelector('[x-data=documentStudio]')).side('front').sourceWidth === 1500", 'crop apply and rotation', 20_000);
 
@@ -381,12 +448,23 @@ try {
     await evaluate("document.querySelector('[data-document-reset-appearance]').click()");
     await waitFor("document.querySelector('[data-document-brightness]').value === '0'", 'enhancement reset');
 
+    await setInputFile('front', uncertainFile);
+    await waitFor("document.querySelector('[data-document-side=front]').textContent.includes('uncertain.jpg')", 'uncertain photo replacement', 20_000);
+    await evaluate("document.querySelector('[data-document-side=front]').click(); document.querySelector('[data-document-open-crop]').click()");
+    await waitFor("(() => { const data = Alpine.$data(document.querySelector('[x-data=documentStudio]')); return data.cropOpen && data.cropDetectionStatus === 'manual' && !data.cropDetectBusy; })()", 'automatic detection manual fallback', 20_000);
+    const fallbackState = await evaluate(`(() => { const data = Alpine.$data(document.querySelector('[x-data=documentStudio]')); return { message: data.cropDetectionMessage, corners: data.cropDraft.map(point => ({...point})), applyDisabled: document.querySelector('[data-crop-apply]').disabled }; })()`);
+    assert.match(fallbackState.message, /manually|Manual/);
+    assert.deepEqual(fallbackState.corners, [{x:0,y:0},{x:1399,y:0},{x:1399,y:899},{x:0,y:899}], 'uncertain detection must retain the whole image without silent clipping');
+    assert.equal(fallbackState.applyDisabled, false, 'manual fallback must remain immediately usable');
+    await evaluate("document.querySelector('[data-crop-cancel]').click()");
+    await waitFor("Alpine.$data(document.querySelector('[x-data=documentStudio]')).cropOpen === false", 'manual fallback cancel');
+
     await setInputFile('front', replacementFile);
     await waitFor("(() => { const side = document.querySelector('[data-document-side=front]'); return side.textContent.includes('replacement.jpg') && side.querySelector('[data-document-dimensions]').textContent === '1200 × 1800 px' && document.querySelectorAll('[data-document-preview-placement]').length === 2; })()", 'front image replacement', 20_000);
     await evaluate("document.querySelector('[data-document-side=front]').click(); document.querySelector('[data-document-open-crop]').click()");
-    await waitFor("(() => { const data = Alpine.$data(document.querySelector('[x-data=documentStudio]')); return data.cropOpen && Boolean(data.cropPreviewUrl) && !data.cropPreviewBusy; })()", 'tall crop workspace', 20_000);
+    await waitFor("(() => { const data = Alpine.$data(document.querySelector('[x-data=documentStudio]')); return data.cropOpen && data.cropDetectionStatus === 'suggested' && !data.cropDetectBusy; })()", 'tall crop workspace', 20_000);
     const tallClearance = await evaluate(`(() => { const data = Alpine.$data(document.querySelector('[x-data=documentStudio]')); return Math.min(...data.cropScreenCorners.flatMap(point => [point.x, point.y, data.cropViewportWidth - point.x, data.cropViewportHeight - point.y])); })()`);
-    assert.ok(tallClearance >= 19.5, `whole-image tall crop handles need safe Fit clearance, received ${tallClearance}px`);
+    assert.ok(tallClearance >= 19.5, `suggested tall crop handles need safe Fit clearance, received ${tallClearance}px`);
     await evaluate("document.querySelector('[data-crop-cancel]').click()");
     await waitFor("Alpine.$data(document.querySelector('[x-data=documentStudio]')).cropOpen === false", 'tall crop cancel');
 

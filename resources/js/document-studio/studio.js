@@ -4,6 +4,7 @@ import { fitPreviewScale } from '../photo-studio/layout.js';
 import { createSourceCanvasStore } from './source-store.js';
 import { coordinateScale, createPreviewStore, makeReducedCanvas } from './preview-store.js';
 import { clientToViewport, createEditorTransform, hitTestCrop, imageToViewport, moveCrop, rotateCorners, viewportToImage } from './transform.js';
+import { detectDocumentBoundary } from './boundary-detection.js';
 
 const SUPPORTED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_SOURCE_PIXELS = 20_000_000;
@@ -68,6 +69,13 @@ function revoke(url) {
     if (url) URL.revokeObjectURL(url);
 }
 
+function isWholeImageCrop(corners, width, height, tolerance = 2) {
+    const whole = defaultCorners(width, height);
+    return corners.length === whole.length && corners.every((point, index) => (
+        Math.abs(point.x - whole[index].x) <= tolerance && Math.abs(point.y - whole[index].y) <= tolerance
+    ));
+}
+
 async function decodeImage(file) {
     if ('createImageBitmap' in window) {
         try {
@@ -127,12 +135,12 @@ document.addEventListener('alpine:init', () => {
         cropDrag: null,
         cropSelectedTarget: { type: 'frame' },
         cropError: '',
-        cropPreviewUrl: '',
-        cropPreviewBusy: false,
-        cropPreviewGeneration: 0,
+        cropDetectBusy: false,
+        cropDetectionStatus: 'idle',
+        cropDetectionMessage: '',
         cropRaf: null,
         cropPendingPoint: null,
-        performanceMetrics: { dragFrames: 0, maximumDragFrameMs: 0, totalDragFrameMs: 0, canvasResizes: 0, previewRuns: 0, previewTotalMs: 0, previewDurationsMs: [] },
+        performanceMetrics: { dragFrames: 0, maximumDragFrameMs: 0, totalDragFrameMs: 0, canvasResizes: 0, previewRuns: 0, previewTotalMs: 0, previewDurationsMs: [], boundaryDetectionMs: [] },
         printing: false,
         printRoot: null,
         beforeUnloadHandler: null,
@@ -180,7 +188,6 @@ document.addEventListener('alpine:init', () => {
             this.previewObserver?.disconnect();
             this.cropObserver?.disconnect();
             if (this.cropRaf) cancelAnimationFrame(this.cropRaf);
-            revoke(this.cropPreviewUrl);
             window.removeEventListener('beforeunload', this.beforeUnloadHandler);
             window.removeEventListener('afterprint', this.afterPrintHandler);
             document.removeEventListener('livewire:navigate', this.navigateHandler);
@@ -453,10 +460,17 @@ document.addEventListener('alpine:init', () => {
             this.cropTool = 'crop';
             this.cropSelectedTarget = { type: 'frame' };
             this.cropError = '';
+            this.cropDetectBusy = false;
+            this.cropDetectionStatus = 'idle';
+            this.cropDetectionMessage = '';
             this.cropOpen = true;
             await this.$nextTick();
             this.drawCropWorkspace();
-            await this.updateCropPreview();
+            if (isWholeImageCrop(this.cropDraft, this.cropWidth, this.cropHeight)) await this.autoDetectCrop(true);
+            else {
+                this.cropDetectionStatus = 'manual';
+                this.cropDetectionMessage = 'Saved crop loaded. Drag any corner or edge to refine it.';
+            }
             this.$refs.cropDialog?.focus();
         },
 
@@ -465,9 +479,7 @@ document.addEventListener('alpine:init', () => {
             this.cropSideKey = null;
             this.cropDrag = null;
             cropPointerSurface = null;
-            revoke(this.cropPreviewUrl);
-            this.cropPreviewUrl = '';
-            this.cropPreviewGeneration += 1;
+            this.cropDetectBusy = false;
         },
 
         cancelCrop() {
@@ -498,29 +510,39 @@ document.addEventListener('alpine:init', () => {
             this.performanceMetrics.canvasResizes += 1;
         },
 
-        async updateCropPreview() {
-            if (!cropWorking || !this.cropOpen) return;
-            const generation = ++this.cropPreviewGeneration;
-            this.cropPreviewBusy = true;
-            this.cropError = '';
+        async autoDetectCrop(automatic = false) {
+            if (!cropWorking || !this.cropOpen || this.cropDetectBusy) return;
+            this.cropDetectBusy = true;
+            this.cropDetectionStatus = 'checking';
+            this.cropDetectionMessage = automatic ? 'Finding the document boundary…' : 'Checking this photo again…';
             await new Promise((resolve) => requestAnimationFrame(resolve));
             try {
-                const corners = this.cropDraft.map((point) => ({ x: point.x * cropWorking.scaleX, y: point.y * cropWorking.scaleY }));
-                const validation = validateQuad(corners, cropWorking.canvas.width, cropWorking.canvas.height);
-                if (!validation.valid) throw new Error(validation.error);
-                const crop = cropDimensions(corners);
-                const width = crop.aspect >= 1 ? 360 : Math.max(2, Math.round(360 * crop.aspect));
-                const height = crop.aspect >= 1 ? Math.max(2, Math.round(360 / crop.aspect)) : 360;
-                let pixels = warpRgba(cropWorking.pixels, cropWorking.canvas.width, cropWorking.canvas.height, corners, width, height);
-                pixels = enhanceRgba(pixels, this.cropSide());
-                const url = await canvasBlobUrl(makeCanvas(width, height, pixels));
-                if (generation !== this.cropPreviewGeneration) return revoke(url);
-                revoke(this.cropPreviewUrl);
-                this.cropPreviewUrl = url;
-            } catch (error) {
-                this.cropError = error.message || 'Keep the crop frame inside the image without crossing its edges.';
+                const detectionStartedAt = performance.now();
+                const detection = detectDocumentBoundary(cropWorking.pixels, cropWorking.canvas.width, cropWorking.canvas.height);
+                this.performanceMetrics.boundaryDetectionMs.push(performance.now() - detectionStartedAt);
+                if (!this.cropOpen) return;
+                if (!detection.found) {
+                    this.cropDetectionStatus = 'manual';
+                    this.cropDetectionMessage = `${detection.reason} Manual corner adjustment is ready.`;
+                    return;
+                }
+                const candidate = detection.corners.map((point) => ({
+                    x: point.x / cropWorking.scaleX,
+                    y: point.y / cropWorking.scaleY,
+                }));
+                const validation = validateQuad(candidate, this.cropWidth, this.cropHeight);
+                if (!validation.valid) {
+                    this.cropDetectionStatus = 'manual';
+                    this.cropDetectionMessage = 'The automatic suggestion was uncertain. Adjust the four corners manually.';
+                    return;
+                }
+                this.cropDraft = candidate;
+                this.cropSelectedTarget = { type: 'frame' };
+                this.cropDetectionStatus = 'suggested';
+                this.cropDetectionMessage = `Boundary suggested (${Math.round(detection.confidence * 100)}%). Check all four corners before applying.`;
+                this.fitCrop();
             } finally {
-                if (generation === this.cropPreviewGeneration) this.cropPreviewBusy = false;
+                this.cropDetectBusy = false;
             }
         },
 
@@ -575,6 +597,8 @@ document.addEventListener('alpine:init', () => {
                 if (validation.valid) {
                     this.cropDraft = candidate;
                     this.cropError = '';
+                    this.cropDetectionStatus = 'manual';
+                    this.cropDetectionMessage = 'Manual adjustment active. Check all four corners before applying.';
                 } else this.cropError = validation.error;
                 this.cropDrag.lastImage = imagePoint;
             }
@@ -594,7 +618,6 @@ document.addEventListener('alpine:init', () => {
             }
             this.cropDrag = null;
             cropPointerSurface = null;
-            this.updateCropPreview();
         },
 
         cropKeydown(event) {
@@ -618,7 +641,8 @@ document.addEventListener('alpine:init', () => {
             if (validation.valid) {
                 this.cropDraft = candidate;
                 this.cropError = '';
-                this.updateCropPreview();
+                this.cropDetectionStatus = 'manual';
+                this.cropDetectionMessage = 'Manual adjustment active. Check all four corners before applying.';
             } else this.cropError = validation.error;
         },
 
@@ -635,7 +659,8 @@ document.addEventListener('alpine:init', () => {
         useWholeImage() {
             this.cropDraft = defaultCorners(this.cropWidth, this.cropHeight);
             this.cropError = '';
-            this.updateCropPreview();
+            this.cropDetectionStatus = 'manual';
+            this.cropDetectionMessage = 'Whole image selected. Drag the four corners if the document needs perspective correction.';
         },
 
         async rotateCrop(direction) {
@@ -644,16 +669,17 @@ document.addEventListener('alpine:init', () => {
             this.cropWidth = rotated.width;
             this.cropHeight = rotated.height;
             this.cropRotation = ((this.cropRotation + direction) % 4 + 4) % 4;
+            this.cropDetectionStatus = 'manual';
+            this.cropDetectionMessage = 'Image rotated. Use Auto detect or adjust the corners manually.';
             this.fitCrop();
             await this.$nextTick();
             this.drawCropWorkspace();
-            await this.updateCropPreview();
         },
 
         async applyCrop() {
             const validation = this.cropValidation;
-            if (!validation.valid || this.cropPreviewBusy) {
-                this.cropError = validation.error || 'Wait for the crop preview to finish.';
+            if (!validation.valid) {
+                this.cropError = validation.error;
                 return;
             }
             const side = this.cropSide();

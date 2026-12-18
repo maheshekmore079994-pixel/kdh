@@ -51,6 +51,11 @@ class DocumentStudioTest extends TestCase
             ->assertSee('data-document-open-crop', false)
             ->assertSee('data-crop-overlay', false)
             ->assertSee('data-crop-apply', false)
+            ->assertSee('data-crop-auto-detect', false)
+            ->assertSee('data-crop-help', false)
+            ->assertSee('Auto detect only suggests corners')
+            ->assertDontSee('Precision tips')
+            ->assertDontSee('Crop result')
             ->assertSee('data-document-editor-scroll', false)
             ->assertSee('data-document-notice', false)
             ->assertSee('data-document-quality', false)
@@ -65,8 +70,13 @@ class DocumentStudioTest extends TestCase
         $this->assertIsString($module);
         $this->assertStringNotContainsString('localStorage', $module);
         $this->assertStringNotContainsString('fetch(', $module);
+        $this->assertStringContainsString('detectDocumentBoundary', $module);
         $this->assertStringNotContainsString('side.sourceCanvas', $module);
         $this->assertStringContainsString('sourceCanvases.set(side, canvas)', $module);
+        $detector = file_get_contents(resource_path('js/document-studio/boundary-detection.js'));
+        $this->assertIsString($detector);
+        $this->assertStringNotContainsString('fetch(', $detector);
+        $this->assertStringNotContainsString('localStorage', $detector);
         $this->assertSame($before, Storage::disk('local')->allFiles());
         $this->assertDatabaseCount('users', 1);
     }

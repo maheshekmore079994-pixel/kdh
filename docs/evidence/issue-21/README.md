@@ -2,6 +2,15 @@
 
 Captured from the real KDH Laravel application in headless Chrome 159 on Windows. The browser regression uses realistic, locally generated front/back JPEG cards and drives the application through the same file inputs, crop pointer events, controls and print DOM that an operator uses. No customer file is uploaded or persisted.
 
+## Final image-first crop workflow
+
+| Viewport | Photographed-document workspace | Automatic boundary suggestion |
+| --- | --- | --- |
+| 1366×768 | [Workspace](final-workspace-1366x768.png) | [Auto crop](final-auto-crop-1366x768.png) |
+| 1920×1080 | [Workspace](final-workspace-1920x1080.png) | [Auto crop](final-auto-crop-1920x1080.png) |
+
+The final browser fixtures are perspective photographs on a textured desk with shadows, glare, document text and portrait content—not logos or already-cropped cards. The crop dialog automatically suggests the four document corners but does not commit them. The operator must still inspect the handles and choose **Apply crop**. An uncertain-image case is also exercised: detection leaves the whole-image crop unchanged, shows explicit manual guidance and keeps Apply available. The permanent result/tips panels were removed; help is on demand and the footer remains visible at the real 1366×768 viewport.
+
 ## Screenshots
 
 | Viewport | Refined workspace | Precision crop dialog | Lower controls |
@@ -15,15 +24,16 @@ The 1366×768 proof deliberately shows the compact panel scrolled to its bottom.
 
 | Measurement | 1366×768 | 1920×1080 |
 | --- | ---: | ---: |
-| Load both source images and initial previews | 560 ms | 558 ms |
+| Load both photographed source images and initial previews | 547 ms | 550 ms |
+| Browser-local boundary detection range | 28–109 ms | 31–230 ms |
 | Crop pointer frames sampled | 13 | 13 |
-| Maximum JavaScript work in one drag frame | 0.9 ms | 1.4 ms |
-| Total JavaScript work across the drag | 6.0 ms | 5.9 ms |
+| Maximum JavaScript work in one drag frame | 0.6 ms | 1.5 ms |
+| Total JavaScript work across the drag | 4.9 ms | 6.6 ms |
 | Full-resolution preview runs | 5 | 5 |
-| Total full-resolution preview work | 728.4 ms | 3739.3 ms |
+| Total full-resolution preview work | 962.8 ms | 7979.6 ms |
 | Canvas resizes during pointer movement | 0 | 0 |
 
-The crop interaction measurements are the relevant responsiveness signal: pointer work stays below 1.5 ms per sampled frame and does not resize the canvas during movement. Full-resolution preview generation is asynchronous and varies with machine load; these measurements are observations from these runs, not a frame-rate guarantee or a performance ceiling for every customer image/device.
+The crop interaction measurements are the relevant responsiveness signal: automatic detection finishes in well under one second, pointer work stays at or below 1.5 ms per sampled frame and does not resize the canvas during movement. Full-resolution editor preview generation is separate from crop interaction, asynchronous and highly sensitive to machine load; these measurements are observations from these runs, not a frame-rate guarantee or a performance ceiling for every customer image/device.
 
 ## Actual PDF verification
 
@@ -45,4 +55,4 @@ The regression calls Chrome's `Page.printToPDF` with CSS page sizing enabled; it
 
 `pdfinfo` verified the page format and `pdfplumber` independently measured the page, embedded image count, source sizes and bounds. The 300 DPI Poppler render confirms both cards are sharp, separated, fully contained and free of application chrome.
 
-The browser regression additionally covers unsupported-file errors; front/back loading; obvious replace/remove actions; complete non-truncated warnings; mismatched source aspect ratios; default aspect preservation for general/custom sizes; non-stretching fixed-card output; crop zoom/pan/reposition/rotation; replacement, clear and reset; side-by-side and stacked print arrangements; multi-page overflow; 1024 and 1280 desktop layouts; mobile stacking; light/dark themes; and print cleanup. Physical printer calibration remains an operator/printer-driver check at **100% / Actual size** with headers, footers and driver scaling disabled.
+The browser regression additionally covers unsupported-file errors; reliable automatic detection; explicit uncertain-image manual fallback without clipping; front/back loading; obvious replace/remove actions; complete non-truncated warnings; mismatched source aspect ratios; default aspect preservation for general/custom sizes; non-stretching fixed-card output; crop zoom/pan/reposition/rotation; replacement, clear and reset; side-by-side and stacked print arrangements; multi-page overflow; 1024 and 1280 desktop layouts; mobile stacking; light/dark themes; and print cleanup. Physical printer calibration remains an operator/printer-driver check at **100% / Actual size** with headers, footers and driver scaling disabled.
