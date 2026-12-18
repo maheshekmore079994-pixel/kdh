@@ -35,9 +35,11 @@ const generatedPdfPath = pdfEvidencePath || path.join(workDirectory, 'document-i
 const chrome = spawn(chromePath, [
     '--headless=new',
     '--disable-gpu',
+    '--disable-dev-shm-usage',
     '--no-first-run',
     '--no-default-browser-check',
     '--no-sandbox',
+    '--remote-debugging-address=127.0.0.1',
     `--remote-debugging-port=${port}`,
     `--user-data-dir=${profileDirectory}`,
     'about:blank',
@@ -49,7 +51,7 @@ const exceptions = [];
 let messageId = 0;
 
 async function debuggingTarget() {
-    const deadline = Date.now() + 15_000;
+    const deadline = Date.now() + 30_000;
     while (Date.now() < deadline) {
         try {
             const response = await fetch(`http://127.0.0.1:${port}/json/list`);
