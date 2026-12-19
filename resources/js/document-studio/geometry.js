@@ -1,12 +1,10 @@
 const EPSILON = 1e-7;
 
-export function defaultCorners(width, height, inset = 0.04) {
-    const x = Math.max(0, (width - 1) * inset);
-    const y = Math.max(0, (height - 1) * inset);
-    const right = Math.max(x, (width - 1) * (1 - inset));
-    const bottom = Math.max(y, (height - 1) * (1 - inset));
+export function defaultCorners(width, height) {
+    const right = Math.max(0, width - 1);
+    const bottom = Math.max(0, height - 1);
 
-    return [{ x, y }, { x: right, y }, { x: right, y: bottom }, { x, y: bottom }];
+    return [{ x: 0, y: 0 }, { x: right, y: 0 }, { x: right, y: bottom }, { x: 0, y: bottom }];
 }
 
 export function distance(first, second) {
@@ -182,20 +180,33 @@ export function enhanceRgba(source, options = {}) {
     return output;
 }
 
+export function containAspectSize(aspect, boxWidth, boxHeight) {
+    const ratio = Number(aspect);
+    const width = Number(boxWidth);
+    const height = Number(boxHeight);
+    if (!(ratio > 0 && width > 0 && height > 0)) return { width: 0, height: 0 };
+    if (ratio >= width / height) return { width, height: width / ratio };
+
+    return { width: height * ratio, height };
+}
+
 export function effectiveDpi(corners, widthMm, heightMm) {
     const crop = cropDimensions(corners);
-    if (!(widthMm > 0 && heightMm > 0)) return 0;
+    const contained = containAspectSize(crop.aspect, widthMm, heightMm);
+    if (!(contained.width > 0 && contained.height > 0)) return 0;
 
-    return Math.floor(Math.min(crop.width / (widthMm / 25.4), crop.height / (heightMm / 25.4)));
+    return Math.floor(Math.min(crop.width / (contained.width / 25.4), crop.height / (contained.height / 25.4)));
 }
 
 export function printPixelSize(corners, widthMm, heightMm, targetDpi = 300) {
+    const crop = cropDimensions(corners);
+    const contained = containAspectSize(crop.aspect, widthMm, heightMm);
     const available = effectiveDpi(corners, widthMm, heightMm);
     const dpi = Math.max(1, Math.min(targetDpi, available));
 
     return {
-        width: Math.max(2, Math.round((widthMm / 25.4) * dpi)),
-        height: Math.max(2, Math.round((heightMm / 25.4) * dpi)),
+        width: Math.max(2, Math.round((contained.width / 25.4) * dpi)),
+        height: Math.max(2, Math.round((contained.height / 25.4) * dpi)),
         dpi,
         targetDpi,
         limited: available < targetDpi,

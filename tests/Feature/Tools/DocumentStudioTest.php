@@ -18,13 +18,19 @@ class DocumentStudioTest extends TestCase
 
         $this->actingAs($operator)->get(route('tools.index'))
             ->assertOk()
-            ->assertSee('Document / ID Card Studio');
+            ->assertSee('Document &amp; ID Card Print', false);
         $this->actingAs($operator)->get(route('tools.document-studio'))
             ->assertOk()
-            ->assertSee('Perspective-correct')
-            ->assertSee('Front + back paired')
-            ->assertSee('Nominal ID-1 card')
-            ->assertSee('General document')
+            ->assertSee('data-tool-layout', false)
+            ->assertSee('Back to Operator Tools')
+            ->assertSee('data-document-mode="id1"', false)
+            ->assertSee('data-document-output-toolbar', false)
+            ->assertDontSee('New bill (POS)')
+            ->assertSee('Select one side to edit')
+            ->assertSee('Adjust crop')
+            ->assertSee('ID-1')
+            ->assertSee('Fit document')
+            ->assertSee('Side by side')
             ->assertSee('High-contrast Xerox');
     }
 
@@ -47,18 +53,35 @@ class DocumentStudioTest extends TestCase
             ->assertSee('data-document-input', false)
             ->assertSee('data-document-editor', false)
             ->assertSee('x-show="sideItem.loaded"', false)
-            ->assertSee('x-bind:disabled="!sideItem.loaded"', false)
+            ->assertSee('data-document-open-crop', false)
+            ->assertSee('data-crop-overlay', false)
+            ->assertSee('data-crop-apply', false)
+            ->assertSee('data-crop-auto-detect', false)
+            ->assertSee('data-crop-help', false)
+            ->assertSee('Auto detect only suggests corners')
+            ->assertDontSee('Precision tips')
+            ->assertDontSee('Crop result')
+            ->assertSee('data-document-editor-scroll', false)
+            ->assertSee('data-document-notice', false)
+            ->assertSee('data-document-quality', false)
+            ->assertSee('data-document-preview-page', false)
+            ->assertSee('data-arrangement-stacked', false)
             ->assertSee('data-document-error', false)
             ->assertSee('type="file"', false)
-            ->assertSee('processed only in browser memory')
+            ->assertSee('Customer images never leave this tab')
             ->assertDontSee('wire:model="image', false)
             ->assertDontSee('wire:model="document', false);
         $module = file_get_contents(resource_path('js/document-studio/studio.js'));
         $this->assertIsString($module);
         $this->assertStringNotContainsString('localStorage', $module);
         $this->assertStringNotContainsString('fetch(', $module);
+        $this->assertStringContainsString('detectDocumentBoundary', $module);
         $this->assertStringNotContainsString('side.sourceCanvas', $module);
         $this->assertStringContainsString('sourceCanvases.set(side, canvas)', $module);
+        $detector = file_get_contents(resource_path('js/document-studio/boundary-detection.js'));
+        $this->assertIsString($detector);
+        $this->assertStringNotContainsString('fetch(', $detector);
+        $this->assertStringNotContainsString('localStorage', $detector);
         $this->assertSame($before, Storage::disk('local')->allFiles());
         $this->assertDatabaseCount('users', 1);
     }
@@ -73,8 +96,9 @@ class DocumentStudioTest extends TestCase
             ->assertSee('@media print', false)
             ->assertSee('body.document-studio-printing > :not(.document-studio-print)', false)
             ->assertSee('.document-print-page { position: relative', false)
+            ->assertSee('object-fit: contain', false)
             ->assertSee('100% / Actual size')
-            ->assertSee('Preview zoom does not change physical output')
-            ->assertSee('300 DPI');
+            ->assertSee('contained without stretching')
+            ->assertSee('data-document-preview-placement', false);
     }
 }

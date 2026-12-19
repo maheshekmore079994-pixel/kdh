@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cropDimensions, defaultCorners, effectiveDpi, enhanceRgba, printPixelSize, project, quadArea, rotateQuadClockwise, unitSquareToQuad, validateQuad, warpRgba } from './geometry.js';
+import { containAspectSize, cropDimensions, defaultCorners, effectiveDpi, enhanceRgba, printPixelSize, project, quadArea, rotateQuadClockwise, unitSquareToQuad, validateQuad, warpRgba } from './geometry.js';
 
-test('default four corners are ordered and inside the source image', () => {
+test('default four corners preserve the complete source image', () => {
     const corners = defaultCorners(1000, 600);
+    assert.deepEqual(corners, [{ x: 0, y: 0 }, { x: 999, y: 0 }, { x: 999, y: 599 }, { x: 0, y: 599 }]);
     assert.equal(validateQuad(corners, 1000, 600).valid, true);
     assert.ok(quadArea(corners) > 500_000);
     assert.deepEqual(cropDimensions([{ x: 0, y: 0 }, { x: 99, y: 0 }, { x: 99, y: 49 }, { x: 0, y: 49 }]), { width: 99, height: 49, aspect: 99 / 49 });
@@ -77,10 +78,26 @@ test('grayscale and Xerox enhancement preserve alpha and reset color is unchange
 test('print resolution targets 300 DPI without fabricating unavailable detail', () => {
     const rich = [{ x: 0, y: 0 }, { x: 1199, y: 0 }, { x: 1199, y: 759 }, { x: 0, y: 759 }];
     assert.ok(effectiveDpi(rich, 85.6, 54) > 300);
-    assert.deepEqual(printPixelSize(rich, 85.6, 54), { width: 1011, height: 638, dpi: 300, targetDpi: 300, limited: false });
+    const richSize = printPixelSize(rich, 85.6, 54);
+    assert.deepEqual(richSize, { width: 1008, height: 638, dpi: 300, targetDpi: 300, limited: false });
+    assert.ok(Math.abs((richSize.width / richSize.height) - cropDimensions(rich).aspect) < 0.002);
     const poor = [{ x: 0, y: 0 }, { x: 399, y: 0 }, { x: 399, y: 249 }, { x: 0, y: 249 }];
     const limited = printPixelSize(poor, 85.6, 54);
     assert.equal(limited.limited, true);
     assert.ok(limited.dpi < 300);
     assert.ok(limited.width <= 400 && limited.height <= 250);
+});
+
+test('mismatched source ratios are contained inside fixed print sizes without stretching', () => {
+    assert.deepEqual(containAspectSize(2, 85.6, 54), { width: 85.6, height: 42.8 });
+    assert.deepEqual(containAspectSize(0.5, 85.6, 54), { width: 27, height: 54 });
+
+    const wide = [{ x: 0, y: 0 }, { x: 1999, y: 0 }, { x: 1999, y: 999 }, { x: 0, y: 999 }];
+    const tall = [{ x: 0, y: 0 }, { x: 499, y: 0 }, { x: 499, y: 999 }, { x: 0, y: 999 }];
+    const wideOutput = printPixelSize(wide, 85.6, 54);
+    const tallOutput = printPixelSize(tall, 85.6, 54);
+    assert.ok(Math.abs((wideOutput.width / wideOutput.height) - 2) < 0.002);
+    assert.ok(Math.abs((tallOutput.width / tallOutput.height) - 0.5) < 0.002);
+    assert.ok(wideOutput.height < Math.round((54 / 25.4) * 300));
+    assert.ok(tallOutput.width < Math.round((85.6 / 25.4) * 300));
 });

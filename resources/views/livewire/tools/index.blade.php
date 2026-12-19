@@ -20,7 +20,7 @@
                 <span class="rounded-lg bg-emerald-100 p-2 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"><flux:icon.identification class="size-6" /></span>
                 <span class="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">{{ __('Ready') }}</span>
             </div>
-            <flux:heading size="lg">{{ __('Document / ID Card Studio') }}</flux:heading>
+            <flux:heading size="lg">{{ __('Document & ID Card Print') }}</flux:heading>
             <flux:text class="mt-1">{{ __('Correct perspective, enhance and arrange document or ID card copies on A4.') }}</flux:text>
         </a>
 
