@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import { parsePages, imagePlacement } from './processing.js';
+assert.deepEqual(parsePages('3,1-2',3),[2,0,1]);
+assert.deepEqual(parsePages('',2),[0,1]);
+for (const invalid of ['0','4','2-1','1,','abc','1.5']) assert.throws(()=>parsePages(invalid,3));
+const p=imagePlacement(100,200);
+assert.ok(Math.abs(p.pageWidth*25.4/72-210)<1e-8);
+assert.equal(p.height/p.width,2);
+assert.throws(()=>imagePlacement(0,100));
+console.log('PDF Toolkit geometry and page range tests passed');
