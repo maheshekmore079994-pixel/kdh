@@ -24,9 +24,17 @@
             <flux:text class="mt-1">{{ __('Correct perspective, enhance and arrange document or ID card copies on A4.') }}</flux:text>
         </a>
 
+        <a x-show="'image toolkit resize compress signature government exam convert jpg png webp crop batch'.includes(query.toLowerCase())" href="{{ route('tools.image-toolkit') }}" wire:navigate class="group rounded-xl border border-emerald-200 bg-white p-5 transition hover:border-emerald-400 hover:shadow-sm dark:border-emerald-800 dark:bg-zinc-800">
+            <div class="mb-4 flex items-start justify-between gap-3">
+                <span class="rounded-lg bg-emerald-100 p-2 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"><flux:icon.photo class="size-6" /></span>
+                <span class="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">{{ __('Ready') }}</span>
+            </div>
+            <flux:heading size="lg">{{ __('Image Toolkit') }}</flux:heading>
+            <flux:text class="mt-1">{{ __('Resize, compress, convert and prepare photos or signatures for online forms.') }}</flux:text>
+        </a>
+
         @foreach([
             ['PDF Toolkit', 'Merge, split and prepare PDF files'],
-            ['Image Toolkit', 'Resize and convert common image formats'],
             ['QR & Barcode', 'Create counter-ready QR codes and barcodes'],
             ['Typing Tools', 'Helpers for daily typing work'],
             ['Calculators', 'Useful operator calculations'],
