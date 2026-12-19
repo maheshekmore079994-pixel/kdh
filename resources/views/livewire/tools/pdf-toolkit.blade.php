@@ -13,9 +13,9 @@
             <template x-for="(entry,i) in entries" :key="entry.id">
                 <article class="space-y-2 rounded-lg border border-zinc-300 p-2 dark:border-zinc-700">
                     <p class="break-all text-xs font-semibold" x-text="entry.name"></p>
-                    <label x-show="entry.pdf" class="block text-xs">Pages (blank = all)<input x-model="entry.range" placeholder="1,3-5" class="mt-1 w-full rounded border p-1 dark:bg-zinc-900" x-bind:disabled="busy"></label>
-                    <label x-show="entry.pdf" class="block text-xs">Rotation<select x-model.number="entry.rotation" class="ml-2 rounded border dark:bg-zinc-900" x-bind:disabled="busy"><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select></label>
-                    <div class="flex gap-2 text-xs"><button type="button" x-on:click="move(i,-1)" x-bind:disabled="busy || i===0">↑ Up</button><button type="button" x-on:click="move(i,1)" x-bind:disabled="busy || i===entries.length-1">↓ Down</button><button type="button" class="text-red-500" x-on:click="entries.splice(i,1)" x-bind:disabled="busy">Remove</button></div>
+                    <label x-show="entry.pdf" class="block text-xs">Pages (blank = all)<input x-model="entry.range" x-on:input="invalidate()" placeholder="1,3-5" class="mt-1 w-full rounded border p-1 dark:bg-zinc-900" x-bind:disabled="busy"></label>
+                    <label x-show="entry.pdf" class="block text-xs">Rotation<select x-model.number="entry.rotation" x-on:change="invalidate()" class="ml-2 rounded border dark:bg-zinc-900" x-bind:disabled="busy"><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select></label>
+                    <div class="flex gap-2 text-xs"><button type="button" x-on:click="move(i,-1)" x-bind:disabled="busy || i===0">↑ Up</button><button type="button" x-on:click="move(i,1)" x-bind:disabled="busy || i===entries.length-1">↓ Down</button><button type="button" class="text-red-500" x-on:click="remove(i)" x-bind:disabled="busy">Remove</button></div>
                 </article>
             </template>
         </section>
@@ -28,8 +28,8 @@
         <aside class="space-y-3 rounded-xl border border-zinc-300 p-3 dark:border-zinc-700">
             <flux:heading>Image page settings</flux:heading>
             <p class="text-xs">Existing PDF pages retain their size.</p>
-            <label class="block text-sm">A4 orientation<select x-model="landscape" class="mt-1 w-full rounded border dark:bg-zinc-900" x-bind:disabled="busy"><option x-bind:value="false">Portrait</option><option x-bind:value="true">Landscape</option></select></label>
-            <label class="block text-sm">Margin (mm)<input type="number" min="0" max="104" x-model.number="margin" x-bind:disabled="busy" class="mt-1 w-full rounded border dark:bg-zinc-900"></label>
+            <label class="block text-sm">A4 orientation<select x-model="landscape" x-on:change="invalidate()" class="mt-1 w-full rounded border dark:bg-zinc-900" x-bind:disabled="busy"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
+            <label class="block text-sm">Margin (mm)<input type="number" min="0" max="104" x-model.number="margin" x-on:input="invalidate()" x-bind:disabled="busy" class="mt-1 w-full rounded border dark:bg-zinc-900"></label>
         </aside>
     </main>
     <footer class="flex justify-end gap-3 rounded-xl border border-zinc-300 p-3 dark:border-zinc-700">
