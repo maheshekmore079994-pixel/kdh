@@ -21,6 +21,11 @@ class DocumentStudioTest extends TestCase
             ->assertSee('Document &amp; ID Card Print', false);
         $this->actingAs($operator)->get(route('tools.document-studio'))
             ->assertOk()
+            ->assertSee('data-tool-layout', false)
+            ->assertSee('Back to Operator Tools')
+            ->assertSee('data-document-mode="id1"', false)
+            ->assertSee('data-document-output-toolbar', false)
+            ->assertDontSee('New bill (POS)')
             ->assertSee('Select one side to edit')
             ->assertSee('Adjust crop')
             ->assertSee('ID-1')

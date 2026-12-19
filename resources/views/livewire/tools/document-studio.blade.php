@@ -10,8 +10,11 @@
         .document-crop-image { position: absolute; display: block; max-width: none; box-shadow: 0 12px 44px rgb(0 0 0 / .35); }
         .document-crop-overlay { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
         @media (min-width: 1024px) {
-            .document-studio-screen { height: calc(100dvh - 4rem); min-height: 640px; overflow: hidden; }
-            .document-studio-workspace { height: calc(100% - 7.25rem); min-height: 500px; }
+            .document-studio-screen { height: 100dvh; min-height: 640px; overflow: hidden; }
+            .document-studio-workspace { min-height: 0; grid-template-columns: 232px minmax(340px, 1fr) 258px; }
+        }
+        @media (min-width: 1280px) {
+            .document-studio-workspace { grid-template-columns: 260px minmax(420px, 1fr) 286px; }
         }
         @media print {
             body.document-studio-printing { display: block !important; margin: 0 !important; padding: 0 !important; min-height: 0 !important; }
@@ -23,40 +26,41 @@
         }
     </style>
 
-    <div class="document-studio-screen flex flex-col" x-cloak>
-        <header class="flex flex-wrap items-start justify-between gap-3 pb-2">
-            <div class="min-w-0">
-                <div class="flex items-center gap-2">
-                    <flux:heading size="xl">{{ __('Document & ID Card Print') }}</flux:heading>
-                    <span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">{{ __('Private · browser only') }}</span>
+    <div class="document-studio-screen flex flex-col gap-2 p-2 sm:p-3" x-cloak>
+        <header class="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white px-3 py-2 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+            <div class="flex min-w-0 items-center gap-3">
+                <flux:button :href="route('tools.index')" wire:navigate variant="ghost" icon="arrow-left">{{ __('Back to Operator Tools') }}</flux:button>
+                <span class="hidden h-7 w-px bg-zinc-200 dark:bg-zinc-700 sm:block"></span>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                        <flux:heading size="lg">{{ __('Document & ID Card Print') }}</flux:heading>
+                        <span class="hidden rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200 sm:inline">{{ __('Private · browser only') }}</span>
+                    </div>
+                    <p class="hidden text-[11px] text-zinc-500 md:block">{{ __('Prepare, correct and print at exact physical size.') }}</p>
                 </div>
-                <p class="mt-0.5 text-sm text-zinc-500">{{ __('Prepare front and back, correct perspective, then print at exact physical size.') }}</p>
             </div>
             <div class="flex items-center gap-2">
-                <span data-document-layout-summary class="hidden rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs text-zinc-600 dark:border-zinc-700 dark:text-zinc-300 sm:block"><strong x-text="layout.totalItems"></strong> {{ __('sides') }} · <span x-text="layout.pages.length === 1 ? '1 page' : layout.pages.length + ' pages'"></span></span>
-                <flux:button :href="route('tools.index')" wire:navigate variant="ghost" icon="arrow-left">{{ __('Back') }}</flux:button>
-                <flux:button data-document-reset-all type="button" x-on:click="resetAll" variant="ghost" icon="arrow-path">{{ __('Reset') }}</flux:button>
-                <flux:button data-document-print type="button" x-on:click="printSheet" x-bind:disabled="!canPrint" variant="primary" icon="printer">{{ __('Print / Save PDF') }}</flux:button>
+                <span data-document-layout-summary class="rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs text-zinc-600 dark:border-zinc-700 dark:text-zinc-300"><strong x-text="layout.totalItems"></strong> {{ __('sides') }} · <span x-text="layout.pages.length === 1 ? '1 page' : layout.pages.length + ' pages'"></span></span>
             </div>
         </header>
 
-        <div class="mb-2 flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs text-blue-900 dark:border-blue-900 dark:bg-blue-950/60 dark:text-blue-100">
+        <div class="flex min-h-7 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1 text-[11px] text-blue-900 dark:border-blue-900 dark:bg-blue-950/60 dark:text-blue-100">
             <svg class="h-4 w-4 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10 1.944A11.954 11.954 0 0 1 3 4.5V9c0 5.076 3.438 8.287 7 9.056C13.562 17.287 17 14.076 17 9V4.5a11.954 11.954 0 0 1-7-2.556ZM8.707 11.707l4-4-1.414-1.414L8 9.586 6.707 8.293 5.293 9.707l2 2a1 1 0 0 0 1.414 0Z" clip-rule="evenodd"/></svg>
             <span>{{ __('Customer images never leave this tab. Nothing is uploaded, stored, logged or sent to an external service.') }}</span>
             <span data-document-notice x-show="notice" x-text="notice" role="status" class="min-w-0 basis-full whitespace-normal break-words font-medium text-amber-700 dark:text-amber-300 sm:ml-auto sm:basis-auto"></span>
         </div>
 
-        <main class="document-studio-workspace grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(0,.94fr)_minmax(360px,1.06fr)]">
-            <section class="flex min-h-[520px] min-w-0 flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900 lg:min-h-0">
-                <div class="border-b border-zinc-200 p-3 dark:border-zinc-700">
+        <main class="document-studio-workspace grid min-h-0 flex-1 gap-2">
+            <section data-document-editor-panel class="flex min-h-[520px] min-w-0 flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900 lg:min-h-0">
+                <div class="border-b border-zinc-200 p-2.5 dark:border-zinc-700">
                     <div class="mb-2 flex items-center justify-between gap-2">
                         <div><div class="text-sm font-semibold">{{ __('Document sides') }}</div><div class="text-[11px] text-zinc-500">{{ __('Select one side to edit. The other side keeps its work.') }}</div></div>
                         <button type="button" x-on:click="swapSides" x-bind:disabled="!sides.every(side => side.loaded)" class="rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-600">{{ __('⇄ Swap sides') }}</button>
                     </div>
-                    <div class="grid grid-cols-2 gap-2">
+                    <div class="grid grid-cols-2 gap-2 lg:grid-cols-1">
                         <template x-for="sideItem in sides" :key="sideItem.key">
                             <article x-bind:data-document-side="sideItem.key" x-on:click="selectSide(sideItem.key)" x-on:dragover.prevent x-on:drop.prevent="loadDropped($event, sideItem.key)" class="group relative flex min-w-0 cursor-pointer items-center gap-2 rounded-xl border p-2 transition" x-bind:class="activeSideKey === sideItem.key ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-500 dark:bg-blue-950/40' : 'border-zinc-200 hover:border-zinc-400 dark:border-zinc-700'">
-                                <div class="flex h-14 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-zinc-100 dark:bg-zinc-800">
+                                <div class="flex h-12 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-zinc-100 dark:bg-zinc-800">
                                     <img x-show="sideItem.previewUrl" x-bind:src="sideItem.previewUrl" alt="" class="h-full w-full object-contain">
                                     <svg x-show="!sideItem.previewUrl" class="h-6 w-6 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>
                                 </div>
@@ -76,7 +80,7 @@
                     </div>
                 </div>
 
-                <div data-document-editor-scroll class="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-3">
+                <div data-document-editor-scroll class="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-2.5">
                     <div x-show="!activeSide.loaded" class="flex min-h-0 flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-zinc-300 bg-zinc-50 p-6 text-center dark:border-zinc-700 dark:bg-zinc-950/50">
                         <div class="mb-2 rounded-full bg-blue-100 p-3 text-blue-700 dark:bg-blue-950 dark:text-blue-300">▣</div>
                         <div class="font-semibold" x-text="`Add the ${activeSide.label.toLowerCase()} image`"></div>
@@ -84,7 +88,7 @@
                         <label class="mt-3 cursor-pointer rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500">{{ __('Select image') }}<input data-document-input type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" x-on:change="loadSide($event, activeSideKey)"></label>
                     </div>
 
-                    <div data-document-editor x-show="activeSide.loaded" class="flex min-h-[430px] flex-1 flex-col">
+                    <div data-document-editor x-show="activeSide.loaded" class="flex min-h-[360px] flex-1 flex-col lg:min-h-0">
                         <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
                             <div class="flex rounded-lg bg-zinc-100 p-0.5 text-xs dark:bg-zinc-800"><button type="button" x-on:click="comparisonMode = 'after'" class="rounded-md px-2.5 py-1.5 font-medium" x-bind:class="comparisonMode === 'after' ? 'bg-white shadow dark:bg-zinc-700' : 'text-zinc-500'">{{ __('Corrected') }}</button><button type="button" x-on:click="comparisonMode = 'before'" class="rounded-md px-2.5 py-1.5 font-medium" x-bind:class="comparisonMode === 'before' ? 'bg-white shadow dark:bg-zinc-700' : 'text-zinc-500'">{{ __('Original tone') }}</button></div>
                             <div class="flex min-w-0 flex-wrap items-center justify-end gap-2">
@@ -93,10 +97,10 @@
                                 <button data-document-open-crop type="button" x-on:click="openCrop(activeSide)" class="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-500">{{ __('Adjust crop') }}</button>
                             </div>
                         </div>
-                        <div class="relative min-h-[180px] flex-1 overflow-hidden rounded-xl bg-zinc-100 dark:bg-zinc-950"><img x-show="activeSide.previewUrl" x-bind:src="comparisonMode === 'before' ? activeSide.beforeUrl : activeSide.previewUrl" alt="" class="h-full w-full object-contain p-2"><div x-show="activeSide.busy" class="absolute inset-0 flex items-center justify-center bg-white/65 text-sm font-medium backdrop-blur-sm dark:bg-zinc-950/65"><span class="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-blue-600 border-r-transparent"></span>{{ __('Updating preview…') }}</div></div>
+                        <div class="relative h-28 shrink-0 overflow-hidden rounded-xl bg-zinc-100 dark:bg-zinc-950"><img x-show="activeSide.previewUrl" x-bind:src="comparisonMode === 'before' ? activeSide.beforeUrl : activeSide.previewUrl" alt="" class="h-full w-full object-contain p-2"><div x-show="activeSide.busy" class="absolute inset-0 flex items-center justify-center bg-white/65 text-sm font-medium backdrop-blur-sm dark:bg-zinc-950/65"><span class="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-blue-600 border-r-transparent"></span>{{ __('Updating preview…') }}</div></div>
 
                         <div data-document-adjustments class="mt-2 shrink-0 rounded-xl border border-zinc-200 bg-zinc-50 p-2.5 dark:border-zinc-700 dark:bg-zinc-800/50">
-                            <div class="grid grid-cols-[minmax(120px,1fr)_1fr_1fr] items-end gap-3">
+                            <div class="grid grid-cols-1 items-end gap-2">
                                 <label class="text-[11px] font-semibold text-zinc-600 dark:text-zinc-300">{{ __('Appearance') }}<select x-model="activeSide.mode" x-on:change="queuePreview(activeSide)" class="mt-1 w-full rounded-lg border-zinc-300 py-1.5 text-xs dark:border-zinc-600 dark:bg-zinc-900"><option value="color">{{ __('Original color') }}</option><option value="grayscale">{{ __('Grayscale') }}</option><option value="xerox">{{ __('High-contrast Xerox') }}</option></select></label>
                                 <label class="text-[11px] text-zinc-600 dark:text-zinc-300"><span class="flex justify-between"><b>{{ __('Brightness') }}</b><span x-text="activeSide.brightness"></span></span><input data-document-brightness x-model.number="activeSide.brightness" x-on:input="queuePreview(activeSide)" type="range" min="-100" max="100" step="1" class="mt-2 w-full"></label>
                                 <label class="text-[11px] text-zinc-600 dark:text-zinc-300"><span class="flex justify-between"><b>{{ __('Contrast') }}</b><span x-text="activeSide.contrast"></span></span><input x-model.number="activeSide.contrast" x-on:input="queuePreview(activeSide)" type="range" min="-100" max="100" step="1" class="mt-2 w-full"></label>
@@ -107,7 +111,7 @@
                 </div>
             </section>
 
-            <section class="flex min-h-[620px] min-w-0 flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100 shadow-sm dark:border-zinc-700 dark:bg-zinc-950 lg:min-h-0">
+            <section data-document-canvas-panel class="flex min-h-[620px] min-w-0 flex-col overflow-hidden rounded-xl border border-zinc-200 bg-zinc-100 shadow-sm dark:border-zinc-700 dark:bg-zinc-950 lg:min-h-0">
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900">
                     <div><div class="text-sm font-semibold">{{ __('A4 print preview') }}</div><div class="text-[11px] text-zinc-500"><span x-text="orientation === 'portrait' ? 'Portrait · 210 × 297 mm' : 'Landscape · 297 × 210 mm'"></span> · <span x-text="layout.totalItems + ' printed sides'"></span></div></div>
                     <div class="flex items-center gap-1.5"><button type="button" x-on:click="changePage(-1)" x-bind:disabled="currentPage === 0" class="rounded-md border border-zinc-300 px-2 py-1 text-xs disabled:opacity-30 dark:border-zinc-600">←</button><span class="min-w-16 text-center text-[11px]" x-text="layout.pages.length ? `Page ${Math.min(currentPage + 1, layout.pages.length)} / ${layout.pages.length}` : 'No page'"></span><button type="button" x-on:click="changePage(1)" x-bind:disabled="currentPage >= layout.pages.length - 1" class="rounded-md border border-zinc-300 px-2 py-1 text-xs disabled:opacity-30 dark:border-zinc-600">→</button><button type="button" x-on:click="fitPreview" class="rounded-md border border-zinc-300 px-2 py-1 text-xs dark:border-zinc-600">{{ __('Fit') }}</button><label class="flex items-center gap-1 text-[10px]"><input x-bind:value="previewZoom" x-on:input="manualPreviewZoom = Number($event.target.value)" type="range" min="0.05" max="1" step="0.01" class="w-16"><span x-text="Math.round(previewZoom * 100) + '%'"></span></label></div>
@@ -115,17 +119,27 @@
                 <div data-document-layout-errors x-show="layout.errors.length" class="mx-3 mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200"><template x-for="error in layout.errors" :key="error"><div x-text="error"></div></template></div>
                 <div data-document-layout-warnings x-show="layout.warnings.length" class="mx-3 mt-2 whitespace-normal break-words rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200"><template x-for="warning in layout.warnings" :key="warning"><div x-text="warning"></div></template></div>
                 <div x-ref="previewViewport" class="flex min-h-[300px] flex-1 items-start justify-center overflow-auto p-3"><template x-if="previewPage"><div data-document-preview-page><div class="mx-auto overflow-hidden bg-white shadow-xl ring-1 ring-zinc-300" x-bind:style="previewFrameStyle"><div class="document-sheet relative overflow-hidden bg-white" x-bind:style="paperStyle"><template x-for="(item, itemIndex) in previewPage.placements" :key="`${item.side}-${item.copy}-${itemIndex}`"><div data-document-preview-placement class="document-placement ring-1 ring-inset ring-zinc-300" x-bind:style="placementStyle(item)"><img x-bind:src="side(item.side)?.previewUrl" alt=""></div></template></div></div></div></template><div x-show="!previewPage" class="m-auto max-w-xs text-center text-sm text-zinc-500"><div class="mb-2 text-3xl">▧</div>{{ __('Add a front or back image to build the sheet.') }}</div></div>
+            </section>
 
-                <div class="border-t border-zinc-200 bg-white p-3 dark:border-zinc-700 dark:bg-zinc-900">
-                    <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                        <label class="text-[11px] font-semibold">{{ __('Size') }}<select data-document-preset x-model="preset" x-on:change="applyPreset($event.target.value); currentPage = 0" class="mt-1 w-full rounded-lg border-zinc-300 py-1.5 text-xs dark:border-zinc-600 dark:bg-zinc-900"><option value="id1">{{ __('ID-1 · 85.6×54') }}</option><option value="general">{{ __('Fit document') }}</option><option value="custom">{{ __('Custom') }}</option></select></label>
-                        <label class="text-[11px] font-semibold">{{ __('Paper') }}<select data-document-paper x-model="orientation" x-on:change="fitPreview(); currentPage = 0; syncPresetAspect(activeSide)" class="mt-1 w-full rounded-lg border-zinc-300 py-1.5 text-xs dark:border-zinc-600 dark:bg-zinc-900"><option value="portrait">{{ __('A4 portrait') }}</option><option value="landscape">{{ __('A4 landscape') }}</option></select></label>
-                        <div class="text-[11px] font-semibold">{{ __('Arrangement') }}<div class="mt-1 flex rounded-lg bg-zinc-100 p-0.5 dark:bg-zinc-800"><button data-arrangement-side-by-side type="button" x-on:click="arrangement = 'side-by-side'; currentPage = 0" class="flex-1 rounded-md px-1 py-1.5 text-[10px]" x-bind:class="arrangement === 'side-by-side' ? 'bg-white shadow dark:bg-zinc-700' : ''">{{ __('Side by side') }}</button><button data-arrangement-stacked type="button" x-on:click="arrangement = 'stacked'; currentPage = 0" class="flex-1 rounded-md px-1 py-1.5 text-[10px]" x-bind:class="arrangement === 'stacked' ? 'bg-white shadow dark:bg-zinc-700' : ''">{{ __('Stacked') }}</button></div></div>
-                        <div class="text-[11px] font-semibold">{{ __('Copies / pairs') }}<div class="mt-1 flex h-8 items-center rounded-lg border border-zinc-300 dark:border-zinc-600"><button type="button" x-on:click="changeCopies(-1)" class="h-full px-2 text-base">−</button><input data-document-copies x-model.number="copies" x-on:change="currentPage = 0" type="number" min="1" step="1" class="min-w-0 flex-1 border-0 bg-transparent p-0 text-center text-xs focus:ring-0"><button type="button" x-on:click="changeCopies(1)" class="h-full px-2 text-base">+</button></div></div>
+            <aside data-document-print-settings class="flex min-h-[520px] min-w-0 flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900 lg:min-h-0">
+                <div class="border-b border-zinc-200 px-3 py-2 dark:border-zinc-700"><div class="text-sm font-semibold">{{ __('Print settings') }}</div><div class="text-[11px] text-zinc-500">{{ __('Choose output size and sheet arrangement.') }}</div></div>
+                <div class="min-h-0 flex-1 overflow-y-auto p-3">
+                    <div class="text-[11px] font-semibold">{{ __('Output mode') }}</div>
+                    <div class="mt-1 grid grid-cols-3 rounded-lg bg-zinc-100 p-0.5 text-[10px] dark:bg-zinc-800">
+                        <button data-document-mode="id1" type="button" x-on:click="applyPreset('id1'); currentPage = 0" class="rounded-md px-1 py-2 font-semibold" x-bind:class="preset === 'id1' ? 'bg-white text-blue-700 shadow dark:bg-zinc-700 dark:text-blue-300' : 'text-zinc-500'">{{ __('ID Card') }}</button>
+                        <button data-document-mode="general" type="button" x-on:click="applyPreset('general'); currentPage = 0" class="rounded-md px-1 py-2 font-semibold" x-bind:class="preset === 'general' ? 'bg-white text-blue-700 shadow dark:bg-zinc-700 dark:text-blue-300' : 'text-zinc-500'">{{ __('Full Page') }}</button>
+                        <button data-document-mode="custom" type="button" x-on:click="applyPreset('custom'); currentPage = 0" class="rounded-md px-1 py-2 font-semibold" x-bind:class="preset === 'custom' ? 'bg-white text-blue-700 shadow dark:bg-zinc-700 dark:text-blue-300' : 'text-zinc-500'">{{ __('Custom') }}</button>
                     </div>
-                    <details class="mt-2 rounded-lg border border-zinc-200 px-2.5 py-1.5 dark:border-zinc-700">
+                    <select data-document-preset x-model="preset" x-on:change="applyPreset($event.target.value); currentPage = 0" class="sr-only" aria-label="{{ __('Output size') }}"><option value="id1">{{ __('ID-1 · 85.6×54') }}</option><option value="general">{{ __('Fit document') }}</option><option value="custom">{{ __('Custom') }}</option></select>
+
+                    <div class="mt-3 grid grid-cols-1 gap-3">
+                        <label class="text-[11px] font-semibold">{{ __('Paper') }}<select data-document-paper x-model="orientation" x-on:change="fitPreview(); currentPage = 0; syncPresetAspect(activeSide)" class="mt-1 w-full rounded-lg border-zinc-300 py-1.5 text-xs dark:border-zinc-600 dark:bg-zinc-900"><option value="portrait">{{ __('A4 portrait') }}</option><option value="landscape">{{ __('A4 landscape') }}</option></select></label>
+                        <div class="text-[11px] font-semibold">{{ __('Arrangement') }}<div class="mt-1 flex rounded-lg bg-zinc-100 p-0.5 dark:bg-zinc-800"><button data-arrangement-side-by-side type="button" x-on:click="arrangement = 'side-by-side'; currentPage = 0" class="flex-1 rounded-md px-1 py-2 text-[10px]" x-bind:class="arrangement === 'side-by-side' ? 'bg-white shadow dark:bg-zinc-700' : ''">{{ __('Side by side') }}</button><button data-arrangement-stacked type="button" x-on:click="arrangement = 'stacked'; currentPage = 0" class="flex-1 rounded-md px-1 py-2 text-[10px]" x-bind:class="arrangement === 'stacked' ? 'bg-white shadow dark:bg-zinc-700' : ''">{{ __('Stacked') }}</button></div></div>
+                        <div class="text-[11px] font-semibold">{{ __('Copies / pairs') }}<div class="mt-1 flex h-9 items-center rounded-lg border border-zinc-300 dark:border-zinc-600"><button type="button" x-on:click="changeCopies(-1)" class="h-full px-3 text-base">−</button><input data-document-copies x-model.number="copies" x-on:change="currentPage = 0" type="number" min="1" step="1" class="min-w-0 flex-1 border-0 bg-transparent p-0 text-center text-xs focus:ring-0"><button type="button" x-on:click="changeCopies(1)" class="h-full px-3 text-base">+</button></div></div>
+                    </div>
+                    <details class="mt-3 rounded-lg border border-zinc-200 px-2.5 py-2 dark:border-zinc-700">
                         <summary class="cursor-pointer text-[11px] font-semibold text-zinc-600 dark:text-zinc-300">{{ __('Advanced size, margins and spacing') }}</summary>
-                        <div class="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-6">
+                        <div class="mt-2 grid grid-cols-2 gap-2">
                             <label class="text-[10px]">{{ __('Layout') }}<select x-model="layoutMode" x-on:change="currentPage = 0" class="mt-1 w-full rounded border-zinc-300 py-1 text-xs dark:border-zinc-600 dark:bg-zinc-900"><option value="pair">{{ __('Pair') }}</option><option value="front">{{ __('Front only') }}</option><option value="back">{{ __('Back only') }}</option></select></label>
                             <label class="text-[10px]">{{ __('Width mm') }}<input x-model.number="width" x-on:change="widthChanged; currentPage = 0" type="number" min="1" step="0.01" class="mt-1 w-full rounded border-zinc-300 py-1 text-xs dark:border-zinc-600 dark:bg-zinc-900"></label>
                             <label class="text-[10px]">{{ __('Height mm') }}<input x-model.number="height" x-on:change="heightChanged; currentPage = 0" type="number" min="1" step="0.01" class="mt-1 w-full rounded border-zinc-300 py-1 text-xs dark:border-zinc-600 dark:bg-zinc-900"></label>
@@ -137,8 +151,16 @@
                     </details>
                     <p data-document-fit-note class="mt-1.5 whitespace-normal text-[10px] leading-4 text-zinc-500">{{ __('Images keep their crop ratio and are contained without stretching; white space can appear when the image and selected size differ. Print A4 at 100% / Actual size, margins None, headers and footers Off.') }}</p>
                 </div>
-            </section>
+            </aside>
         </main>
+
+        <footer data-document-output-toolbar class="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white px-3 py-2 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+            <div class="min-w-0"><div class="text-xs font-semibold">{{ __('Ready for output') }}</div><div class="truncate text-[10px] text-zinc-500"><span x-text="layout.totalItems"></span> {{ __('sides on') }} <span x-text="layout.pages.length"></span> {{ __('A4 page(s)') }} · {{ __('Use 100% / Actual size') }}</div></div>
+            <div class="flex items-center gap-2">
+                <flux:button data-document-reset-all type="button" x-on:click="resetAll" variant="ghost" icon="arrow-path">{{ __('Reset all') }}</flux:button>
+                <flux:button data-document-print type="button" x-on:click="printSheet" x-bind:disabled="!canPrint" variant="primary" icon="printer">{{ __('Print / Save PDF') }}</flux:button>
+            </div>
+        </footer>
 
         <div x-show="cropOpen" x-transition.opacity class="fixed inset-0 z-[100] bg-zinc-950/85 p-2 backdrop-blur-sm sm:p-4" role="dialog" aria-modal="true" aria-labelledby="document-crop-title" x-on:keydown.window="cropKeydown($event)">
             <div x-ref="cropDialog" tabindex="-1" class="mx-auto flex h-full max-w-[1600px] flex-col overflow-hidden rounded-2xl border border-white/10 bg-zinc-100 shadow-2xl outline-none dark:bg-zinc-900">

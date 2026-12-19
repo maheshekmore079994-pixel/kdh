@@ -322,18 +322,42 @@ try {
     assert.equal(await evaluate("document.querySelector('.document-studio-screen').textContent.includes('Document & ID Card Print')"), true, 'visible tool name must match the approved owner wording');
     assert.equal(await evaluate("document.querySelector('[data-document-print]').disabled"), false, 'Print / Save PDF must be enabled');
     assert.equal(await evaluate("document.documentElement.scrollHeight <= window.innerHeight + 1"), true, 'desktop workspace must not create page scroll');
+    const workspaceComposition = await evaluate(`(() => {
+        const editor = document.querySelector('[data-document-editor-panel]').getBoundingClientRect();
+        const canvas = document.querySelector('[data-document-canvas-panel]').getBoundingClientRect();
+        const settings = document.querySelector('[data-document-print-settings]').getBoundingClientRect();
+        const toolbar = document.querySelector('[data-document-output-toolbar]').getBoundingClientRect();
+        const back = [...document.querySelectorAll('a')].find(link => link.textContent.includes('Back to Operator Tools'))?.getBoundingClientRect();
+        const modes = [...document.querySelectorAll('[data-document-mode]')].map(button => ({ display: getComputedStyle(button).display, label: button.textContent.trim() }));
+        return {
+            sameRow: Math.max(editor.top, canvas.top, settings.top) - Math.min(editor.top, canvas.top, settings.top) < 2,
+            widths: { editor: editor.width, canvas: canvas.width, settings: settings.width },
+            toolbarVisible: toolbar.top >= 0 && toolbar.bottom <= window.innerHeight + 1,
+            backVisible: Boolean(back && back.width > 0 && back.height > 0),
+            modes,
+            hasAdminSidebar: Boolean(document.querySelector('[data-flux-sidebar]')) || document.body.textContent.includes('New bill (POS)'),
+        };
+    })()`);
+    assert.equal(workspaceComposition.sameRow, true, 'editor, A4 canvas and print settings must share one desktop row');
+    assert.ok(workspaceComposition.widths.canvas > workspaceComposition.widths.editor && workspaceComposition.widths.canvas > workspaceComposition.widths.settings, 'central A4 canvas must be the dominant workspace');
+    assert.equal(workspaceComposition.toolbarVisible, true, 'output toolbar must remain visible at 1366 × 768');
+    assert.equal(workspaceComposition.backVisible, true, 'Back to Operator Tools must remain visible');
+    assert.deepEqual(workspaceComposition.modes.map(mode => mode.label), ['ID Card', 'Full Page', 'Custom'], 'explicit output modes must remain visible');
+    assert.equal(workspaceComposition.modes.every(mode => mode.display !== 'none'), true, 'all output modes must be directly accessible');
+    assert.equal(workspaceComposition.hasAdminSidebar, false, 'the dedicated tool workspace must not render the admin sidebar');
     const visibleActions = await evaluate(`(() => [...document.querySelectorAll('[data-document-side]')].map(side => ({ replace: side.textContent.includes('Replace image'), remove: getComputedStyle(side.querySelector('[data-document-clear]')).display !== 'none', opacity: getComputedStyle(side.querySelector('[data-document-clear]')).opacity })))()`);
     assert.ok(visibleActions.every(action => action.replace && action.remove && action.opacity === '1'), 'Replace image and Remove actions must remain obvious without hover');
 
     const adjustmentAccess = await evaluate(`(() => {
         const scroller = document.querySelector('[data-document-editor-scroll]');
         const panel = document.querySelector('[data-document-adjustments]');
-        panel.scrollIntoView({ block: 'nearest' });
+        scroller.scrollTop = scroller.scrollHeight;
         const scrollRect = scroller.getBoundingClientRect();
         const panelRect = panel.getBoundingClientRect();
-        return { overflowY: getComputedStyle(scroller).overflowY, visibleBottom: panelRect.bottom <= scrollRect.bottom + 1 };
+        return { overflowY: getComputedStyle(scroller).overflowY, scrollTop: scroller.scrollTop, visibleBottom: panelRect.bottom <= scrollRect.bottom + 1 };
     })()`);
     assert.equal(adjustmentAccess.overflowY, 'auto', 'the editing panel must provide accessible internal scrolling');
+    assert.ok(adjustmentAccess.scrollTop > 0, 'the compact editor rail must scroll independently');
     assert.equal(adjustmentAccess.visibleBottom, true, 'all adjustment controls must be reachable at desktop height');
     await captureScreenshot(adjustmentsEvidencePath);
     await evaluate("document.querySelector('[data-document-editor-scroll]').scrollTo({ top: 0 })");
