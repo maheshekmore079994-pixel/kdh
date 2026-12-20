@@ -12,7 +12,7 @@
         "test:image-toolkit-browser": "node tests/browser/image-toolkit-smoke.mjs",
         "test:pdf-toolkit": "node resources/js/pdf-toolkit/processing.test.js",
         "test:scan-print-browser": "node tests/browser/scan-print-smoke.mjs",
-        "test:operator-tools": "npm run test:photo-studio && npm run test:document-studio && npm run test:image-toolkit && npm run test:pdf-toolkit"
+        "test:operator-tools": "npm run test:photo-studio && npm run test:document-studio && npm run test:image-toolkit && npm run test:pdf-toolkit && node resources/js/scan-print-layout.test.js"
     },
     "dependencies": {
         "@tailwindcss/vite": "^4.1.11",

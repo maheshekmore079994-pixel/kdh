@@ -32,3 +32,7 @@ Pricing is read directly from the existing active service catalogue (Xerox & Pri
 No merge/deploy is required to review this branch.
 
 The operator preview opens in a modal. Order actions update the affected card without navigating away when JavaScript is available. Automatic printing and customer multi-file preparation are not included in this UI increment; see `SCAN_PRINT_AUTOMATION.md`.
+
+## Self-service preparation
+
+Use the unchanged shop QR URL, then open the multi-document editor. The browser combines selected PDF/JPG/PNG pages into A4 sheets with crop, rotation and orientation; one print type and copy count apply to the whole order. The private draft is rendered by Poppler and priced from the master before approval. Unconfirmed drafts expire after 15 minutes, confirmed documents within 24 hours of upload. The stored draft digest is checked at approval. Confirming twice does not create duplicate orders. No gateway or automatic printer dispatch is enabled. Use separate orders for different print settings and inspect all pages before confirming (interactive PDF annotations may not render).

@@ -18,6 +18,10 @@
             <p class="text-sm">To send another document, start a new order below.</p>
         </div>
     @endif
+    @unless($existingOrder)
+        <a href="{{ route('scan-print.editor') }}" class="mt-5 block rounded-xl bg-blue-700 px-4 py-4 text-center font-semibold text-white">Multiple files · Edit &amp; preview</a>
+        <p class="mt-2 text-sm text-zinc-600">Or use the basic single-file form below.</p>
+    @endunless
     @if ($errors->any())
         <ul role="alert" class="mt-4 rounded-lg bg-red-50 p-4 text-red-800">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
     @endif

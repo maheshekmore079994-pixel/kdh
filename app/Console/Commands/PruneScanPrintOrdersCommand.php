@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\ScanPrintDraft;
 use App\Models\ScanPrintOrder;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -40,6 +41,45 @@ class PruneScanPrintOrdersCommand extends Command
                     }
                 }
             });
+
+        ScanPrintDraft::query()->where('expires_at', '<=', now())->chunkById(100, function ($drafts) use (&$failed): void {
+            foreach ($drafts as $draft) {
+                try {
+                    DB::transaction(function () use ($draft): void {
+                        $locked = ScanPrintDraft::query()->lockForUpdate()->find($draft->id);
+
+                        if ($locked === null || $locked->expires_at->isFuture()) {
+                            return;
+                        }
+
+                        if (Storage::disk('private')->exists($locked->path) && ! Storage::disk('private')->delete($locked->path)) {
+                            throw new \RuntimeException('Could not remove draft.');
+                        }
+
+                        $locked->delete();
+                    });
+                } catch (Throwable) {
+                    $failed = true;
+                    $this->error('Could not purge expired print draft.');
+                }
+            }
+        });
+
+        // Recover files left by an interrupted prepare request, without touching live orders.
+        try {
+            $disk = Storage::disk('private');
+            foreach ($disk->files('scan-print/drafts') as $path) {
+                if ($disk->lastModified($path) <= now()->subHours(24)->timestamp
+                    && ! ScanPrintDraft::query()->where('path', $path)->exists()
+                    && ! ScanPrintOrder::query()->where('path', $path)->exists()
+                    && ! $disk->delete($path)) {
+                    $failed = true;
+                }
+            }
+        } catch (Throwable) {
+            $failed = true;
+            $this->error('Could not sweep orphan print drafts.');
+        }
 
         return $failed ? self::FAILURE : self::SUCCESS;
     }

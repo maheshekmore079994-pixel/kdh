@@ -9,6 +9,36 @@ use Throwable;
 
 class ScanPrintDocument
 {
+    public function a4PageCount(UploadedFile $file): int
+    {
+        $pages = $this->pageCount($file, 'application/pdf');
+
+        try {
+            $process = new Process([(string) config('scan-print.pdfinfo'), '-f', '1', '-l', (string) $pages, '-box', $file->getPathname()], null, ['LC_ALL' => 'C']);
+            $process->setTimeout(8);
+            $process->run();
+            $output = $process->getOutput();
+            preg_match_all('/^Page\s+\d+\s+size:\s+([\d.]+)\s+x\s+([\d.]+)\s+pts/m', $output, $sizes, PREG_SET_ORDER);
+
+            if ($process->isSuccessful() && count($sizes) === $pages) {
+                foreach ($sizes as $size) {
+                    $short = min((float) $size[1], (float) $size[2]);
+                    $long = max((float) $size[1], (float) $size[2]);
+
+                    if (abs($short - 595.276) > 2 || abs($long - 841.89) > 2) {
+                        throw new \RuntimeException('Non-A4 page.');
+                    }
+                }
+
+                return $pages;
+            }
+        } catch (Throwable) {
+            // Reject non-A4 or unreadable artifacts.
+        }
+
+        throw ValidationException::withMessages(['document' => 'The prepared PDF must contain only A4 pages. Prepare it again.']);
+    }
+
     public function pageCount(UploadedFile $file, string $mime): int
     {
         if ($mime !== 'application/pdf') {

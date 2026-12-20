@@ -192,6 +192,81 @@ class ScanPrintTest extends TestCase
         $this->assertDatabaseHas('scan_print_orders', ['pages' => 2, 'amount_paise' => 2000]);
     }
 
+    public function test_prepared_draft_is_private_and_confirmed_once_at_master_price(): void
+    {
+        $token = (string) Str::uuid();
+        $this->withSession(['scan_print_token' => $token]);
+        $this->get(route('scan-print.editor'))->assertOk();
+        $response = $this->post(route('scan-print.prepare'), [
+            'token' => $token,
+            'document' => UploadedFile::fake()->createWithContent('prepared.pdf', $this->draftPdf()),
+            'colour' => 'bw',
+            'copies' => 2,
+            'consent' => '1',
+        ], ['Accept' => 'application/json'])->assertOk()->assertJsonPath('pages', 2)->assertJsonPath('amount_paise', 2000);
+        $id = $response->json('id');
+        $draft = \App\Models\ScanPrintDraft::query()->findOrFail($id);
+        $this->assertDatabaseCount('scan_print_orders', 0);
+        $this->assertTrue(Storage::disk('private')->exists($draft->path));
+        $this->get(route('scan-print.draft-preview', $id))->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->withSession(['scan_print_token' => (string) Str::uuid()])->get(route('scan-print.draft-preview', $id))->assertNotFound();
+        $this->withSession(['scan_print_token' => $token]);
+        $payload = ['token' => $token, 'draft_id' => $id, 'payment_method' => 'cash', 'approved' => '1', 'amount_paise' => 1];
+        $this->postJson(route('scan-print.confirm-draft'), $payload)->assertOk()->assertJsonPath('status_url', route('scan-print.status', $token));
+        $this->postJson(route('scan-print.confirm-draft'), $payload)->assertOk();
+        $this->assertDatabaseCount('scan_print_orders', 1);
+        $this->assertDatabaseCount('scan_print_drafts', 0);
+        $this->assertDatabaseHas('scan_print_orders', ['public_token' => $token, 'path' => $draft->path, 'amount_paise' => 2000, 'payment_status' => 'pending']);
+    }
+
+    public function test_draft_expiry_and_changed_price_prevent_confirmation(): void
+    {
+        $token = (string) Str::uuid();
+        $this->withSession(['scan_print_token' => $token]);
+        $response = $this->post(route('scan-print.prepare'), [
+            'token' => $token,
+            'document' => UploadedFile::fake()->createWithContent('prepared.pdf', $this->draftPdf()),
+            'colour' => 'bw',
+            'copies' => 1,
+            'consent' => '1',
+        ], ['Accept' => 'application/json'])->assertOk();
+        $id = $response->json('id');
+        $draft = \App\Models\ScanPrintDraft::query()->findOrFail($id);
+        Service::query()->where('code', 'KDH-RC-004')->update(['default_price' => '7.25']);
+        $payload = ['token' => $token, 'draft_id' => $id, 'payment_method' => 'cash', 'approved' => '1'];
+        $this->postJson(route('scan-print.confirm-draft'), $payload)->assertConflict();
+        $this->travel(16)->minutes();
+        $this->get(route('scan-print.draft-preview', $id))->assertNotFound();
+        $this->postJson(route('scan-print.confirm-draft'), $payload)->assertNotFound();
+        $this->artisan('scan-print:prune')->assertSuccessful();
+        $this->assertFalse(Storage::disk('private')->exists($draft->path));
+        $this->assertDatabaseCount('scan_print_drafts', 0);
+        $this->assertDatabaseCount('scan_print_orders', 0);
+    }
+
+    private function draftPdf(): string
+    {
+        $pdf = "%PDF-1.4\n";
+        $objects = [
+            '<< /Type /Catalog /Pages 2 0 R >>',
+            '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>',
+            '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>',
+            '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>',
+        ];
+        $offsets = [];
+        foreach ($objects as $index => $object) {
+            $offsets[] = strlen($pdf);
+            $pdf .= ($index + 1)." 0 obj\n".$object."\nendobj\n";
+        }
+        $xref = strlen($pdf);
+        $pdf .= "xref\n0 5\n0000000000 65535 f \n";
+        foreach ($offsets as $offset) {
+            $pdf .= sprintf("%010d 00000 n \n", $offset);
+        }
+        $pdf .= "trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n".$xref."\n%%EOF\n";
+        return $pdf;
+    }
+
     public function test_master_rate_updates_apply_to_new_orders_only(): void
     {
         $oldOrder = $this->createOrder();
