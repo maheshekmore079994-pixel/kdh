@@ -188,16 +188,23 @@ try {
     await waitFor("location.pathname.startsWith('/app/')", 'operator login');
     await navigate(appUrl + '/app/scan-print');
     await waitFor("document.querySelector('h1')?.textContent.includes('Scan & Print orders')", 'operator dashboard');
-    assert.ok(await evaluate("Boolean(document.querySelector('main svg, .bg-white svg')) && [...document.querySelectorAll('a')].some(a=>a.href.endsWith('/scan-print'))"), 'Shop QR and upload link');
+    assert.ok(await evaluate("[...document.querySelectorAll('a')].some(a=>a.href.endsWith('/app/scan-print/qr'))"), 'Separate shop QR link');
+    await navigate(appUrl + '/app/scan-print/qr');
+    assert.ok(await evaluate("Boolean(document.querySelector('main svg')) && document.querySelector('main').innerText.includes('/scan-print')"), 'Shop QR and upload URL');
+    await navigate(appUrl + '/app/scan-print');
     assert.match(await orderText(cash.id), /Pending \(CASH\) · Queued/);
     assert.match(await orderText(upi.id), /Pending \(UPI\) · Queued/);
-    const preview = await evaluate(`(async()=>{const a=[...document.querySelectorAll('article')].find(a=>a.querySelector('h2')?.textContent.startsWith('Order #${upi.id} ·'));const url=a.querySelector('details a').href;const r=await fetch(url);const b=new Uint8Array(await r.arrayBuffer());return {status:r.status,mime:r.headers.get('content-type'),signature:[...b.slice(0,4)],cache:r.headers.get('cache-control')};})()`);
+    const preview = await evaluate(`(async()=>{const a=[...document.querySelectorAll('article')].find(a=>a.querySelector('h2')?.textContent.startsWith('Order #${upi.id} ·'));const url=a.querySelector('[data-preview-url]').dataset.previewUrl;const r=await fetch(url);const b=new Uint8Array(await r.arrayBuffer());return {status:r.status,mime:r.headers.get('content-type'),signature:[...b.slice(0,4)],cache:r.headers.get('cache-control')};})()`);
     assert.equal(preview.status, 200);
     assert.match(preview.mime, /image\/png/);
     assert.deepEqual(preview.signature, [137,80,78,71]);
     assert.match(preview.cache, /no-store/);
 
+    await evaluate(`[...document.querySelectorAll('article')].find(a=>a.dataset.orderId==='${upi.id}').querySelector('[data-preview-url]').click()`);
+    await waitFor("document.querySelector('[data-order-preview]').open && !document.querySelector('[data-preview-image]').hidden", 'modal page preview');
+    await evaluate("document.querySelector('[data-order-preview]').close(); window.kdhPageIdentity = 'same-page';");
     await action(cash.id, 'pay', 'Paid (CASH) · Queued');
+    assert.equal(await evaluate('window.kdhPageIdentity'), 'same-page', 'Payment must not reload the order page');
     await action(cash.id, 'start', 'Paid (CASH) · Printing');
     await action(cash.id, 'fail', 'Paid (CASH) · Failed');
     await action(cash.id, 'start', 'Paid (CASH) · Printing');

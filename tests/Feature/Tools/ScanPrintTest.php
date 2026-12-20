@@ -48,6 +48,22 @@ class ScanPrintTest extends TestCase
         $this->get(route('scan-print.document', $order))->assertRedirect(route('login'));
     }
 
+    public function test_qr_is_separate_and_ajax_payment_updates_only_order(): void
+    {
+        $order = $this->createOrder();
+        $this->get(route('scan-print.qr'))->assertRedirect(route('login'));
+        $this->actingAs(User::factory()->operator([Permission::Customers])->create())
+            ->get(route('scan-print.qr'))->assertForbidden();
+        $this->actingAs(User::factory()->operator([Permission::Jobs, Permission::Billing])->create());
+        $this->get(route('scan-print.qr'))->assertOk()->assertSee('Print QR poster')->assertSee(route('scan-print.customer'))->assertDontSee('Order #'.$order->id);
+        $this->get(route('scan-print.index'))->assertOk()->assertSee('Shop QR &amp; rates', false)->assertDontSee('Print QR poster');
+        $this->postJson(route('scan-print.action', $order), ['action' => 'pay'])
+            ->assertOk()->assertJsonPath('message', 'Order updated.')->assertJsonStructure(['html', 'message']);
+        $this->assertSame('paid', $order->fresh()->payment_status);
+        $this->assertSame('queued', $order->fresh()->print_status);
+        $this->postJson(route('scan-print.action', $order), ['action' => 'pay'])->assertUnprocessable();
+    }
+
     public function test_invalid_files_ranges_and_untrusted_tokens_are_rejected(): void
     {
         $token = (string) Str::uuid();
