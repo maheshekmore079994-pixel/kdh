@@ -1,6 +1,7 @@
 import { applyPhotoPreset, DAILY_SHEET_SETTINGS, dailyPhotoRows, estimatePrintDpi, fitPreviewScale, packAuto, packMixed, PHOTO_PRESETS, printQuality, swapPhotoDimensions } from './photo-studio/layout.js';
 import './document-studio/studio.js';
 import './image-toolkit/studio.js';
+import './pdf-toolkit/studio.js';
 
 document.addEventListener('alpine:init', () => {
     Alpine.data('photoPrintStudio', () => ({

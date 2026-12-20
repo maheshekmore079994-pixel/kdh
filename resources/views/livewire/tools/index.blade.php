@@ -33,8 +33,12 @@
             <flux:text class="mt-1">{{ __('Resize, compress, convert and prepare photos or signatures for online forms.') }}</flux:text>
         </a>
 
+        <a x-show="'pdf toolkit merge split extract reorder images'.includes(query.toLowerCase())" href="{{ route('tools.pdf-toolkit') }}" wire:navigate class="rounded-xl border border-emerald-200 bg-white p-5 dark:border-emerald-800 dark:bg-zinc-800">
+            <flux:heading size="lg">PDF Toolkit</flux:heading>
+            <flux:text class="mt-1">Merge, split and prepare PDF files.</flux:text>
+        </a>
+
         @foreach([
-            ['PDF Toolkit', 'Merge, split and prepare PDF files'],
             ['QR & Barcode', 'Create counter-ready QR codes and barcodes'],
             ['Typing Tools', 'Helpers for daily typing work'],
             ['Calculators', 'Useful operator calculations'],
