@@ -27,7 +27,12 @@ export async function buildPdf(entries, {landscape=false, margin=8}={}) {
 }
 document.addEventListener('alpine:init', () => {
     Alpine.data('pdfToolkit', () => ({
-        entries: [], busy:false, error:'', landscape:'portrait', margin:8, url:'', disposed:false,
+        entries: [], filename:'kdh-document', busy:false, error:'', landscape:'portrait', margin:8, url:'', disposed:false,
+        get downloadName(){
+            let name = this.filename.trim().replace(/(?:\.pdf)+$/i,'').replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').replace(/[. ]+$/g,'').trim();
+            if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)) name = '_' + name;
+            return (name || 'kdh-document') + '.pdf';
+        },
         invalidate(){if(this.url) URL.revokeObjectURL(this.url);this.url='';},
         remove(i){this.invalidate();this.entries.splice(i,1);},
         add(event) {
