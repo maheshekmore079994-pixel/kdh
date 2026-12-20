@@ -11,7 +11,7 @@
         const trigger = event.target.closest('[data-preview-url]');
         if (!trigger) return;
         const article = trigger.closest('article');
-        const input = article.querySelector('[data-preview-page]');
+        const input = (trigger.closest('[data-part-preview]') || article).querySelector('[data-preview-page]');
         if (input && !input.reportValidity()) return;
         const page = input?.value || trigger.dataset.firstPage;
         const url = new URL(trigger.dataset.previewUrl, location.href);

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -33,6 +34,12 @@ class ScanPrintOrder extends Model
     protected $guarded = ['id'];
 
     protected $hidden = ['public_token', 'path', 'payment_reference', 'guest_reference', 'pickup_name'];
+
+    /** @return HasMany<ScanPrintPart, $this> */
+    public function parts(): HasMany
+    {
+        return $this->hasMany(ScanPrintPart::class)->orderBy('position');
+    }
 
     protected function casts(): array
     {

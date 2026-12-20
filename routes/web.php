@@ -41,6 +41,7 @@ Route::prefix('scan-print')->name('scan-print.')->group(function () {
     Route::post('/', [ScanPrintController::class, 'store'])->middleware('throttle:5,1,scan-print-upload:')->name('store');
     Route::get('/editor', [ScanPrintController::class, 'editor'])->name('editor');
     Route::post('/prepare', [ScanPrintController::class, 'prepare'])->middleware('throttle:5,1,scan-print-prepare:')->name('prepare');
+    Route::post('/prepare-batch', [ScanPrintController::class, 'prepareBatch'])->middleware('throttle:5,1,scan-print-prepare:')->name('prepare-batch');
     Route::get('/draft/{draft}/preview', [ScanPrintController::class, 'draftPreview'])->whereUuid('draft')->middleware('throttle:60,1,scan-print-preview:')->name('draft-preview');
     Route::post('/confirm', [ScanPrintController::class, 'confirmDraft'])->middleware('throttle:10,1,scan-print-confirm:')->name('confirm-draft');
     Route::post('/new', [ScanPrintController::class, 'newOrder'])->name('new');

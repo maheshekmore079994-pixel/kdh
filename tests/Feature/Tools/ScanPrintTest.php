@@ -245,6 +245,56 @@ class ScanPrintTest extends TestCase
         $this->assertDatabaseCount('scan_print_orders', 0);
     }
 
+    public function test_mixed_order_has_one_payment_and_serial_independent_print_parts(): void
+    {
+        $token = (string) Str::uuid();
+        $this->withSession(['scan_print_token' => $token]);
+        $response = $this->post(route('scan-print.prepare-batch'), [
+            'token' => $token,
+            'consent' => '1',
+            'parts' => [
+                ['document' => UploadedFile::fake()->createWithContent('bw.pdf', $this->draftPdf()), 'colour' => 'bw', 'copies' => 1],
+                ['document' => UploadedFile::fake()->createWithContent('colour.pdf', $this->draftPdf()), 'colour' => 'colour', 'copies' => 2],
+            ],
+        ], ['Accept' => 'application/json'])->assertOk()->assertJsonPath('pages', 4)->assertJsonPath('impressions', 6)->assertJsonPath('amount_paise', 5000);
+        $id = $response->json('id');
+        $this->get(route('scan-print.draft-preview', ['draft' => $id, 'page' => 3]))->assertOk();
+        $payload = ['token' => $token, 'draft_id' => $id, 'payment_method' => 'cash', 'approved' => '1'];
+        $this->postJson(route('scan-print.confirm-draft'), $payload)->assertOk();
+        $this->postJson(route('scan-print.confirm-draft'), $payload)->assertOk();
+        $order = ScanPrintOrder::query()->firstOrFail();
+        $parts = $order->parts()->get();
+        $first = $parts[0];
+        $second = $parts[1];
+        $this->assertDatabaseCount('scan_print_orders', 1);
+        $this->assertDatabaseCount('scan_print_parts', 2);
+        $this->assertSame(5000, $order->amount_paise);
+        $this->assertCount(2, Storage::disk('private')->allFiles('scan-print'));
+        $operator = User::factory()->operator([Permission::Jobs, Permission::Billing])->create();
+        $this->actingAs($operator);
+        $this->postJson(route('scan-print.action', $order), ['action' => 'start', 'part' => $first->id])->assertUnprocessable();
+        $this->postJson(route('scan-print.action', $order), ['action' => 'pay'])->assertOk();
+        $this->postJson(route('scan-print.action', $order), ['action' => 'start', 'part' => $second->id])->assertUnprocessable();
+        $this->postJson(route('scan-print.action', $order), ['action' => 'start', 'part' => $first->id])->assertOk();
+        $this->get(route('scan-print.document', ['order' => $order, 'part' => $first->id, 'print' => 1]))->assertOk();
+        $this->get(route('scan-print.document', ['order' => $order, 'part' => $second->id, 'print' => 1]))->assertForbidden();
+        $this->postJson(route('scan-print.action', $order), ['action' => 'complete', 'part' => $first->id])->assertOk();
+        $this->assertSame('queued', $order->fresh()->print_status);
+        $this->postJson(route('scan-print.action', $order), ['action' => 'start', 'part' => $second->id])->assertOk();
+        $this->postJson(route('scan-print.action', $order), ['action' => 'fail', 'part' => $second->id])->assertOk();
+        $this->postJson(route('scan-print.action', $order), ['action' => 'start', 'part' => $first->id])->assertUnprocessable();
+        $this->postJson(route('scan-print.action', $order), ['action' => 'start', 'part' => $second->id])->assertOk();
+        $this->postJson(route('scan-print.action', $order), ['action' => 'complete', 'part' => $second->id])->assertOk();
+        $this->assertSame('completed', $order->fresh()->print_status);
+        $this->assertSame('paid', $order->fresh()->payment_status);
+        $this->assertSame(1, $first->fresh()->print_attempts);
+        $this->assertSame(2, $second->fresh()->print_attempts);
+        $this->travel(24)->hours();
+        $this->artisan('scan-print:prune')->assertSuccessful();
+        $this->assertCount(0, Storage::disk('private')->allFiles('scan-print'));
+        $this->assertNull($second->fresh()->path);
+    }
+
     private function draftPdf(): string
     {
         $pdf = "%PDF-1.4\n";

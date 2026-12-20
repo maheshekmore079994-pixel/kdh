@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ScanPrintDraft;
 use App\Models\ScanPrintOrder;
 use App\Models\User;
+use App\Services\ScanPrintBatch;
 use App\Services\ScanPrintDocument;
 use App\Services\ScanPrintPricing;
 use App\Services\ScanPrintWorkflow;
@@ -122,6 +123,29 @@ class ScanPrintController extends Controller
         ])->header('Cache-Control', 'no-store');
     }
 
+    public function prepareBatch(Request $request, ScanPrintBatch $batch): JsonResponse
+    {
+        abort_unless(config('scan-print.enabled'), 404);
+        $data = $request->validate([
+            'token' => ['required', 'uuid'],
+            'consent' => ['accepted'],
+            'parts' => ['required', 'array', 'list', 'min:1', 'max:10'],
+            'parts.*' => ['required', 'array:document,colour,copies'],
+            'parts.*.document' => ['required', 'file', 'mimetypes:application/pdf', 'max:10240'],
+            'parts.*.colour' => ['required', Rule::in(['bw', 'colour'])],
+            'parts.*.copies' => ['required', 'integer', 'min:1', 'max:20'],
+        ]);
+        $token = (string) $data['token'];
+        abort_unless(hash_equals((string) $request->session()->get('scan_print_token', ''), $token), 419);
+        abort_if(ScanPrintOrder::query()->where('public_token', $token)->exists(), 409, 'Start another order first.');
+        $draft = $batch->prepare($token, $data['parts']);
+
+        return response()->json(array_merge($batch->quote($draft), [
+            'id' => $draft->id,
+            'preview_url' => route('scan-print.draft-preview', $draft),
+        ]))->header('Cache-Control', 'no-store');
+    }
+
     public function draftPreview(Request $request, ScanPrintDraft $draft): Response
     {
         abort_unless(config('scan-print.enabled'), 404);
@@ -130,11 +154,27 @@ class ScanPrintController extends Controller
         $page = $request->integer('page', 1);
         abort_unless($page >= 1 && $page <= $draft->pages, 422);
 
+        $path = $draft->path;
+        $colour = $draft->colour;
+        if ($colour === 'mixed') {
+            $found = false;
+            foreach ($draft->parts()->get() as $part) {
+                if ($page <= $part->pages) {
+                    $path = $part->path;
+                    $colour = $part->colour;
+                    $found = true;
+                    break;
+                }
+                $page -= $part->pages;
+            }
+            abort_unless($found && $path !== null && Storage::disk('private')->exists($path), 404);
+        }
+
         $args = [(string) config('scan-print.pdftoppm'), '-f', (string) $page, '-l', (string) $page, '-scale-to', '1200', '-png'];
-        if ($draft->colour === 'bw') {
+        if ($colour === 'bw') {
             $args[] = '-gray';
         }
-        $args[] = Storage::disk('private')->path($draft->path);
+        $args[] = Storage::disk('private')->path($path);
         $process = new Process($args);
         $process->setTimeout(10);
 
@@ -154,7 +194,7 @@ class ScanPrintController extends Controller
         ]);
     }
 
-    public function confirmDraft(Request $request, ScanPrintPricing $pricing): JsonResponse
+    public function confirmDraft(Request $request, ScanPrintPricing $pricing, ScanPrintBatch $batch): JsonResponse
     {
         abort_unless(config('scan-print.enabled'), 404);
         $data = $request->validate([
@@ -172,7 +212,7 @@ class ScanPrintController extends Controller
         }
 
         try {
-            DB::transaction(function () use ($data, $token, $request, $pricing): void {
+            DB::transaction(function () use ($data, $token, $request, $pricing, $batch): void {
                 if (ScanPrintOrder::query()->where('public_token', $token)->exists()) {
                     return;
                 }
@@ -185,6 +225,16 @@ class ScanPrintController extends Controller
 
                 abort_unless($draft !== null && hash_equals($draft->order_token, $token) && $draft->expires_at->isFuture(), 404);
                 abort_unless(Storage::disk('private')->exists($draft->path), 404);
+                if ($draft->colour === 'mixed') {
+                    $batch->confirm($draft, [
+                        'public_token' => $token,
+                        'guest_reference' => $this->guestReference($request),
+                        'pickup_name' => $data['pickup_name'] ?? null,
+                        'payment_method' => $data['payment_method'],
+                    ]);
+
+                    return;
+                }
                 $hash = hash_file('sha256', Storage::disk('private')->path($draft->path));
                 abort_unless(is_string($hash) && hash_equals($draft->sha256, $hash), 409, 'Prepare the document again.');
                 $rate = $pricing->rates()[$draft->colour === 'bw' ? 'bw' : 'colour'];
@@ -320,7 +370,7 @@ class ScanPrintController extends Controller
     public function index(): View
     {
         return view('scan-print.index', [
-            'orders' => ScanPrintOrder::query()->latest('id')->paginate(30),
+            'orders' => ScanPrintOrder::query()->with('parts')->latest('id')->paginate(30),
         ]);
     }
 
@@ -336,11 +386,27 @@ class ScanPrintController extends Controller
 
     public function document(ScanPrintOrder $order, Request $request): Response
     {
-        abort_unless($order->available() && Storage::disk('private')->exists((string) $order->path), 404);
+        abort_unless($order->available(), 404);
 
         $user = $request->user();
         abort_unless($user instanceof User, 403);
         $printing = $order->print_status === 'printing' && $order->printing_by === $user->id;
+
+        $path = $order->path;
+        $first = $order->first_page;
+        $last = $order->last_page;
+        $colour = $order->colour;
+        $partLabel = '';
+        if ($order->colour === 'mixed') {
+            $part = $order->parts()->whereKey($request->integer('part'))->firstOrFail();
+            $path = $part->path;
+            $first = 1;
+            $last = $part->pages;
+            $colour = $part->colour;
+            $printing = $part->print_status === 'printing' && $part->printing_by === $user->id;
+            $partLabel = '-'.$part->position;
+        }
+        abort_unless($path !== null && Storage::disk('private')->exists($path), 404);
 
         // Preview is a separate read-only action. Printing requires the paid claim.
         if ($request->boolean('print')) {
@@ -357,12 +423,17 @@ class ScanPrintController extends Controller
 
         if (! $request->boolean('print')) {
             if ($order->mime === 'application/pdf') {
-                $page = $request->integer('page', $order->first_page);
-                abort_unless($page >= $order->first_page && $page <= $order->last_page, 422);
-                $process = new Process([
+                $page = $request->integer('page', $first);
+                abort_unless($page >= $first && $page <= $last, 422);
+                $args = [
                     (string) config('scan-print.pdftoppm'), '-f', (string) $page, '-l', (string) $page,
-                    '-scale-to', '1200', '-png', Storage::disk('private')->path((string) $order->path),
-                ]);
+                    '-scale-to', '1200', '-png',
+                ];
+                if ($colour === 'bw') {
+                    $args[] = '-gray';
+                }
+                $args[] = Storage::disk('private')->path($path);
+                $process = new Process($args);
                 $process->setTimeout(10);
 
                 try {
@@ -376,10 +447,10 @@ class ScanPrintController extends Controller
                 return response($process->getOutput(), 200, array_replace($headers, ['Content-Type' => 'image/png']));
             }
 
-            return Storage::disk('private')->response((string) $order->path, 'preview', $headers);
+            return Storage::disk('private')->response($path, 'preview', $headers);
         }
 
-        return Storage::disk('private')->download((string) $order->path, 'KDH-print-'.$order->id.'.'.pathinfo((string) $order->path, PATHINFO_EXTENSION), $headers);
+        return Storage::disk('private')->download($path, 'KDH-print-'.$order->id.$partLabel.'.'.pathinfo($path, PATHINFO_EXTENSION), $headers);
     }
 
     public function action(Request $request, ScanPrintOrder $order, ScanPrintWorkflow $workflow): RedirectResponse|JsonResponse
@@ -387,6 +458,7 @@ class ScanPrintController extends Controller
         $data = $request->validate([
             'action' => ['required', Rule::in(['pay', 'start', 'complete', 'fail', 'cancel'])],
             'reference' => ['nullable', 'string', 'max:100'],
+            'part' => ['nullable', 'integer', 'min:1'],
         ]);
 
         if ($data['action'] === 'pay') {
@@ -397,7 +469,7 @@ class ScanPrintController extends Controller
         abort_unless($user instanceof User, 403);
 
         try {
-            $workflow->transition($order, $user, (string) $data['action'], isset($data['reference']) ? (string) $data['reference'] : null);
+            $workflow->transition($order, $user, (string) $data['action'], isset($data['reference']) ? (string) $data['reference'] : null, isset($data['part']) ? (int) $data['part'] : null);
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['reference' => 'That transaction reference is already recorded.']);
         }

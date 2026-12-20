@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -26,6 +27,12 @@ class ScanPrintDraft extends Model
     protected $guarded = [];
 
     protected $hidden = ['order_token', 'path', 'sha256'];
+
+    /** @return HasMany<ScanPrintPart, $this> */
+    public function parts(): HasMany
+    {
+        return $this->hasMany(ScanPrintPart::class)->orderBy('position');
+    }
 
     protected function casts(): array
     {

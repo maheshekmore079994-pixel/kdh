@@ -72,6 +72,17 @@ if (root) {
                 range.addEventListener('input', () => { item.range = range.value; invalidate(); });
                 field(grid, 'Pages to print', range);
             }
+            const mode = $('[data-colour]').cloneNode(true);
+            delete mode.dataset.colour;
+            mode.dataset.itemColour = '';
+            mode.value = item.colour;
+            mode.addEventListener('change', () => { item.colour = mode.value; invalidate(); });
+            field(grid, 'Print type', mode);
+            const copies = make('input', '', 'w-full rounded border p-2');
+            copies.type = 'number'; copies.min = '1'; copies.max = '20'; copies.value = String(item.copies);
+            copies.dataset.itemCopies = '';
+            copies.addEventListener('input', () => { item.copies = Number(copies.value); invalidate(); });
+            field(grid, 'Copies', copies);
             const orientation = make('select', '', 'w-full rounded border p-2');
             for (const [v,t] of [['portrait','Portrait'],['landscape','Landscape']]) {
                 const option = make('option',t); option.value=v; orientation.append(option);
@@ -90,9 +101,61 @@ if (root) {
                 field(cropGrid, side, input);
             });
             card.append(cropGrid);
+            if (item.kind === 'image') addCropPreview(card, item, cropGrid);
             list.append(card);
         });
         sync();
+    }
+    // A local preview of the original image; drag a new crop rectangle, or use numeric edges.
+    function addCropPreview(card, item, cropGrid) {
+        const canvas = make('canvas', '', 'block w-full max-w-md mx-auto rounded border bg-zinc-100 touch-none cursor-crosshair');
+        canvas.dataset.cropCanvas = '';
+        canvas.setAttribute('aria-label', 'Drag a crop rectangle. Numeric crop fields are also available.');
+        const caption = make('p', 'Drag across the image to select a crop rectangle, before rotation.', 'text-xs text-zinc-600');
+        card.append(caption, canvas);
+        let source, anchor = null;
+        function draw() {
+            if (!source) return;
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width, h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+            ctx.drawImage(source, 0, 0, w, h);
+            const [t,r,b,l] = item.crop.map(Number);
+            ctx.fillStyle = 'rgba(0,0,0,.5)';
+            ctx.fillRect(0, 0, w, h*t/100);
+            ctx.fillRect(0, h*(1-b/100), w, h*b/100);
+            ctx.fillRect(0, h*t/100, w*l/100, h*(1-(t+b)/100));
+            ctx.fillRect(w*(1-r/100), h*t/100, w*r/100, h*(1-(t+b)/100));
+            ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2;
+            ctx.strokeRect(w*l/100, h*t/100, w*(1-(l+r)/100), h*(1-(t+b)/100));
+        }
+        loadImage(item.file).then(img => {
+            if (!canvas.isConnected) return;
+            source = img;
+            const scale = Math.min(1, 640 / Math.max(img.naturalWidth,img.naturalHeight));
+            canvas.width = Math.max(1,Math.round(img.naturalWidth*scale));
+            canvas.height = Math.max(1,Math.round(img.naturalHeight*scale));
+            draw();
+        }).catch(() => { caption.textContent = 'Interactive image crop unavailable. Use the crop fields.'; });
+        function point(event) {
+            const rect = canvas.getBoundingClientRect();
+            return [Math.min(100,Math.max(0,(event.clientX-rect.left)/rect.width*100)),Math.min(100,Math.max(0,(event.clientY-rect.top)/rect.height*100))];
+        }
+        canvas.addEventListener('pointerdown', event => {
+            if (busy || !source || !event.isPrimary) return;
+            anchor = point(event); canvas.setPointerCapture(event.pointerId);
+        });
+        canvas.addEventListener('pointermove', event => {
+            if (!anchor || !event.isPrimary || busy) return;
+            const [x,y] = point(event);
+            const left=Math.min(x,anchor[0]),right=100-Math.max(x,anchor[0]),top=Math.min(y,anchor[1]),bottom=100-Math.max(y,anchor[1]);
+            if (left+right>=90 || top+bottom>=90 || Math.max(left,right,top,bottom)>80) return;
+            item.crop=[top,right,bottom,left].map(v=>Math.round(v));
+            cropGrid.querySelectorAll('input').forEach((input,i)=>{input.value=String(item.crop[i]);});
+            invalidate(); draw();
+        });
+        for (const name of ['pointerup','pointercancel','lostpointercapture']) canvas.addEventListener(name,()=>{anchor=null;});
+        cropGrid.addEventListener('input', draw);
     }
     async function loadImage(file) {
         const url = URL.createObjectURL(file);
@@ -127,14 +190,14 @@ if (root) {
                 } else if (['jpg', 'jpeg', 'png'].includes(ext)) {
                     kind = 'image'; count = 1; await loadImage(file);
                 } else throw new Error('Choose only PDF, JPG or PNG.');
-                added.push({file,kind,count,range:'',rotation:0,landscape:false,crop:[0,0,0,0]});
+                added.push({file,kind,count,range:'',rotation:0,landscape:false,crop:[0,0,0,0],colour:$('[data-colour]').value,copies:Number($('[data-copies]').value)});
             }
             items.push(...added); invalidate(); notice.textContent = items.length + ' document(s) added.';
         } catch(error) { notice.textContent = error.message || 'Unable to read documents.'; }
         finally { busy = false; render(); }
     });
-    $('[data-colour]').addEventListener('change', invalidate);
-    $('[data-copies]').addEventListener('input', invalidate);
+    $('[data-colour]').addEventListener('change', () => { items.forEach(item=>{item.colour=$('[data-colour]').value;});invalidate();render(); });
+    $('[data-copies]').addEventListener('change', () => { items.forEach(item=>{item.copies=Number($('[data-copies]').value);});invalidate();render(); });
     $('[data-consent]').addEventListener('change', invalidate);
     function addPage(out, content, w, h, rotation, landscape, image = false) {
         const pos = placement(w,h,rotation,landscape);
@@ -145,13 +208,15 @@ if (root) {
             else page.drawPage(content,options);
         }
     }
-    async function buildPdf(copies) {
+    async function buildParts() {
         const selected = items.map(item => item.kind === 'pdf' ? parsePages(item.range,item.count) : [0]);
         const pageCount = selected.reduce((sum,pages) => sum + pages.length,0);
-        if (pageCount > 200 || pageCount * copies > 500) throw new Error('Select at most 200 document pages and 500 printed pages.');
-        const out = await PDFDocument.create();
+        if (items.some(item=>!Number.isInteger(item.copies)||item.copies<1||item.copies>20)) throw new Error('Choose 1–20 copies per document.');
+        if (pageCount > 200 || selected.reduce((sum,pages,i)=>sum+pages.length*items[i].copies,0) > 500) throw new Error('Select at most 200 document pages and 500 printed pages.');
+        const parts = []; let totalBytes = 0;
         for (let i=0; i<items.length;i++) {
             const item=items[i];
+            const out = await PDFDocument.create();
             if (item.kind === 'pdf') {
                 const source = await PDFDocument.load(await item.file.arrayBuffer());
                 for (const index of selected[i]) {
@@ -178,10 +243,12 @@ if (root) {
                 const embedded=await out.embedJpg(await blob.arrayBuffer());
                 addPage(out,embedded,w,h,-item.rotation,item.landscape,true);
             }
+            const bytes = await out.save();
+            totalBytes += bytes.length;
+            if (totalBytes > maxFile) throw new Error('Prepared PDFs exceed 10 MB together. Reduce the number or size of documents.');
+            parts.push({bytes,colour:item.colour,copies:item.copies});
         }
-        const bytes = await out.save();
-        if (bytes.length > maxFile) throw new Error('Prepared PDF exceeds 10 MB. Reduce the number or size of documents.');
-        return bytes;
+        return parts;
     }
     async function post(url, body) {
         const response=await fetch(url,{method:'POST',body,credentials:'same-origin',headers:{Accept:'application/json','X-CSRF-TOKEN':root.dataset.csrf}});
@@ -196,6 +263,14 @@ if (root) {
         previewImage.hidden=true;
         previewMessage.textContent='Loading page…';
         $('[data-preview-position]').textContent=pageNumber+' / '+draft.pages;
+        let offset=pageNumber;
+        for (const [i,part] of draft.parts.entries()) {
+            if (offset<=part.pages) {
+                $('[data-preview-part]').textContent='Document '+(i+1)+' · '+(part.colour==='bw'?'Black & white':'Colour')+' · '+part.copies+' copies';
+                break;
+            }
+            offset-=part.pages;
+        }
         $('[data-preview-prev]').disabled=pageNumber<=1;
         $('[data-preview-next]').disabled=pageNumber>=draft.pages;
         const url=new URL(draft.preview_url,location.href);
@@ -206,18 +281,19 @@ if (root) {
     }
     prepareButton.addEventListener('click', async () => {
         if (busy || !items.length || !$('[data-consent]').checked) return;
-        const copies=Number($('[data-copies]').value);
-        if (!Number.isInteger(copies)||copies<1||copies>20) { notice.textContent='Choose 1–20 copies.';return; }
         busy=true; invalidate(); sync(); notice.textContent='Preparing A4 document…';
         try {
-            const bytes=await buildPdf(copies);
+            const parts=await buildParts();
             const body=new FormData();
             body.append('token',root.dataset.token);
-            body.append('document',new Blob([bytes],{type:'application/pdf'}),'prepared.pdf');
-            body.append('colour',$('[data-colour]').value);
-            body.append('copies',String(copies));body.append('consent','1');
+            parts.forEach((part,i)=>{
+                body.append('parts['+i+'][document]',new Blob([part.bytes],{type:'application/pdf'}),'prepared-'+(i+1)+'.pdf');
+                body.append('parts['+i+'][colour]',part.colour);
+                body.append('parts['+i+'][copies]',String(part.copies));
+            });
+            body.append('consent','1');
             draft=await post(root.dataset.prepare,body);
-            $('[data-quote]').textContent=draft.pages+' page(s) × '+draft.copies+' copies · ₹'+(draft.amount_paise/100).toFixed(2);
+            $('[data-quote]').textContent=draft.impressions+' sheet(s) · ₹'+(draft.amount_paise/100).toFixed(2);
             pageNumber=1;dialog.showModal();showPage();notice.textContent='';
         } catch(error) { notice.textContent=error.message||'Unable to prepare preview.'; }
         finally { busy=false;sync(); }

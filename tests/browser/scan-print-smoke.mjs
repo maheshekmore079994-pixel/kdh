@@ -174,13 +174,14 @@ try {
     await evaluate(`(() => {const data=new DataTransfer(); for(const f of ${JSON.stringify(editorFiles)}) data.items.add(new File([Uint8Array.from(atob(f.bytes),c=>c.charCodeAt(0))],f.name,{type:f.mime})); const input=document.querySelector('[data-files]'); input.files=data.files;input.dispatchEvent(new Event('change',{bubbles:true}));})()`);
     await waitFor("document.querySelectorAll('[data-document]').length===2", 'two selected documents');
     await setValue('[data-page-range]', '1', 'input');
+    await evaluate("const second=document.querySelectorAll('[data-document]')[1];second.querySelector('[data-item-colour]').value='colour';second.querySelector('[data-item-colour]').dispatchEvent(new Event('change'));second.querySelector('[data-item-copies]').value='2';second.querySelector('[data-item-copies]').dispatchEvent(new Event('input'));");
     await evaluate("document.querySelectorAll('[data-rotate]')[1].click(); document.querySelector('[data-consent]').click(); document.querySelector('[data-prepare-button]').click()");
     await waitFor("document.querySelector('[data-customer-preview]').open && !document.querySelector('[data-preview-image]').hidden", 'prepared preview');
-    assert.match(await evaluate("document.querySelector('[data-quote]').textContent"), /₹10\.00/);
+    assert.match(await evaluate("document.querySelector('[data-quote]').textContent"), /₹25\.00/);
     await evaluate("document.querySelector('[data-preview-next]').click()");
     await waitFor("document.querySelector('[data-preview-position]').textContent==='2 / 2' && !document.querySelector('[data-preview-image]').hidden", 'second edited page');
     await evaluate("document.querySelector('[data-approved]').click(); document.querySelector('[data-confirm-button]').click()");
-    await waitFor("location.pathname.includes('/scan-print/status/') && document.body.innerText.includes('₹10.00')", 'prepared order confirmation');
+    await waitFor("location.pathname.includes('/scan-print/status/') && document.body.innerText.includes('₹25.00')", 'prepared order confirmation');
     await evaluate("document.querySelector('form[action$=\"/scan-print/new\"]').requestSubmit()");
     await waitFor("location.pathname === '/scan-print' && Boolean(document.querySelector('input[name=document]'))", 'new order after editor');
     const cash = await submitOrder(png, 'bw', 2, 'cash');

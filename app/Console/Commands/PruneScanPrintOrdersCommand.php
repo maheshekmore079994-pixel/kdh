@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\ScanPrintDraft;
 use App\Models\ScanPrintOrder;
+use App\Models\ScanPrintPart;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -29,7 +30,14 @@ class PruneScanPrintOrdersCommand extends Command
                                 return;
                             }
 
-                            if ($locked->path !== null && ! Storage::disk('private')->delete($locked->path)) {
+                            foreach ($locked->parts()->get() as $part) {
+                                if ($part->path !== null && Storage::disk('private')->exists($part->path) && ! Storage::disk('private')->delete($part->path)) {
+                                    throw new \RuntimeException('Could not remove expired print part.');
+                                }
+                            }
+                            $locked->parts()->update(['path' => null, 'sha256' => null]);
+
+                            if ($locked->path !== null && Storage::disk('private')->exists($locked->path) && ! Storage::disk('private')->delete($locked->path)) {
                                 throw new \RuntimeException('Could not remove expired print document.');
                             }
 
@@ -52,6 +60,12 @@ class PruneScanPrintOrdersCommand extends Command
                             return;
                         }
 
+                        foreach ($locked->parts()->get() as $part) {
+                            if ($part->path !== null && Storage::disk('private')->exists($part->path) && ! Storage::disk('private')->delete($part->path)) {
+                                throw new \RuntimeException('Could not remove expired draft part.');
+                            }
+                        }
+
                         if (Storage::disk('private')->exists($locked->path) && ! Storage::disk('private')->delete($locked->path)) {
                             throw new \RuntimeException('Could not remove draft.');
                         }
@@ -72,6 +86,7 @@ class PruneScanPrintOrdersCommand extends Command
                 if ($disk->lastModified($path) <= now()->subHours(24)->timestamp
                     && ! ScanPrintDraft::query()->where('path', $path)->exists()
                     && ! ScanPrintOrder::query()->where('path', $path)->exists()
+                    && ! ScanPrintPart::query()->where('path', $path)->exists()
                     && ! $disk->delete($path)) {
                     $failed = true;
                 }
