@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\ScanPrintOrder;
+use App\Models\ScanPrintPart;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -10,10 +11,15 @@ use Illuminate\Validation\ValidationException;
 
 class ScanPrintWorkflow
 {
-    public function transition(ScanPrintOrder $order, User $operator, string $action, ?string $reference = null): void
+    public function transition(ScanPrintOrder $order, User $operator, string $action, ?string $reference = null, ?int $partId = null): void
     {
-        DB::transaction(function () use ($order, $operator, $action, $reference): void {
+        DB::transaction(function () use ($order, $operator, $action, $reference, $partId): void {
             $locked = ScanPrintOrder::query()->lockForUpdate()->findOrFail($order->id);
+            if ($locked->colour === 'mixed') {
+                $this->transitionBatch($locked, $operator, $action, $reference, $partId);
+
+                return;
+            }
             $state = $locked->print_status;
             $changes = match ($action) {
                 'pay' => $locked->available() && $state === 'queued' && $locked->payment_status === 'pending'
@@ -39,6 +45,46 @@ class ScanPrintWorkflow
                 'print_attempts' => $locked->print_attempts,
             ]);
         });
+    }
+
+    private function transitionBatch(ScanPrintOrder $order, User $operator, string $action, ?string $reference, ?int $partId): void
+    {
+        $parts = $order->parts()->lockForUpdate()->get();
+        $next = $parts->first(fn (ScanPrintPart $part): bool => $part->print_status !== 'completed');
+        $valid = false;
+
+        if ($action === 'pay' && $partId === null && $order->available() && $order->payment_status === 'pending' && $order->print_status === 'queued'
+            && $parts->isNotEmpty() && $parts->every(fn (ScanPrintPart $part): bool => $part->path !== null && Storage::disk('private')->exists($part->path))) {
+            $order->update($this->payment($order, $operator, $reference));
+            $valid = true;
+        } elseif ($action === 'cancel' && $partId === null && $order->payment_status === 'pending' && $order->print_status === 'queued') {
+            $order->parts()->update(['print_status' => 'cancelled']);
+            $order->update(['print_status' => 'cancelled']);
+            $valid = true;
+        } elseif ($next instanceof ScanPrintPart && $partId === $next->id && $order->payment_status === 'paid') {
+            if ($action === 'start' && $order->available() && in_array($next->print_status, ['queued', 'failed'], true)
+                && $next->path !== null && Storage::disk('private')->exists($next->path)) {
+                $next->update(['print_status' => 'printing', 'printing_by' => $operator->id, 'print_attempts' => $next->print_attempts + 1]);
+                $order->update(['print_status' => 'printing', 'printing_by' => $operator->id, 'print_attempts' => $order->print_attempts + 1]);
+                $valid = true;
+            } elseif (in_array($action, ['complete', 'fail'], true) && $next->print_status === 'printing' && $next->printing_by === $operator->id) {
+                $next->update(['print_status' => $action === 'complete' ? 'completed' : 'failed', 'printing_by' => null]);
+                $allComplete = $parts->every(fn (ScanPrintPart $part): bool => $part->print_status === 'completed');
+                $order->update(['print_status' => $action === 'fail' ? 'failed' : ($allComplete ? 'completed' : 'queued'), 'printing_by' => null]);
+                $valid = true;
+            }
+        }
+
+        if (! $valid) {
+            throw ValidationException::withMessages(['order' => 'This action is no longer available. Check the payment and first unfinished print part.']);
+        }
+
+        app(AuditService::class)->log('scan-print.'.$action, $order, [], [
+            'part_id' => $partId,
+            'payment_status' => $order->payment_status,
+            'print_status' => $order->print_status,
+            'print_attempts' => $order->print_attempts,
+        ]);
     }
 
     /** @return array<string, mixed> */

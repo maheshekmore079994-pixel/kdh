@@ -13,9 +13,24 @@
 <main class="mx-auto max-w-lg p-5 sm:p-8">
     <h1 class="text-3xl font-bold">Print order #{{ $order->id }}</h1>
     <div class="mt-5 grid gap-3 rounded-xl bg-white p-5 shadow-sm">
-        <p class="text-sm text-zinc-600">Show this order number to the operator.</p>
+        <p class="text-sm text-zinc-600">Show this order number to the operator when collecting.</p>
+        @if ($order->available() && $order->guest_reference)
+            <p class="text-sm">Guest reference: <strong data-guest-reference>{{ $order->guest_reference }}</strong></p>
+        @endif
+        @if ($order->available() && $order->pickup_name)
+            <p>Pickup name: {{ $order->pickup_name }}</p>
+        @endif
         <p class="text-4xl font-bold">₹{{ number_format($order->amount_paise / 100, 2) }}</p>
+        @if ($order->colour === 'mixed')
+            <p>{{ $order->parts->sum(fn ($part) => $part->pages * $part->copies) }} printed sheets · {{ $order->parts->count() }} documents</p>
+            <ul class="grid gap-1 text-sm">
+                @foreach ($order->parts as $part)
+                    <li>Document {{ $part->position }}: {{ $part->pages }} pages × {{ $part->copies }} copies · {{ $part->colour === 'bw' ? 'Black & white' : 'Colour' }} · {{ ucfirst($part->print_status) }}</li>
+                @endforeach
+            </ul>
+        @else
         <p>{{ $order->last_page - $order->first_page + 1 }} pages × {{ $order->copies }} copies · {{ $order->colour === 'bw' ? 'Black & white' : 'Colour' }}</p>
+        @endif
         <p>Payment: <strong>{{ ucfirst($order->payment_status) }}</strong></p>
         <p>Printing: <strong>{{ ucfirst($order->print_status) }}</strong></p>
         @if (! $order->available())

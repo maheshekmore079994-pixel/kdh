@@ -12,6 +12,16 @@
     <img src="{{ asset('images/brand/kdh-master-emblem.webp') }}" class="h-16 w-16 object-contain" alt="Khadavli Digital Hub">
     <h1 class="mt-4 text-3xl font-bold">Scan & Print</h1>
     <p class="mt-2 text-zinc-600">Upload your file and collect your print at Khadavli Digital Hub.</p>
+    @if ($existingOrder)
+        <div class="mt-4 rounded-lg bg-white p-4">
+            <a class="font-semibold underline" href="{{ route('scan-print.status', $token) }}">View your current order</a>
+            <p class="text-sm">To send another document, start a new order below.</p>
+        </div>
+    @endif
+    @unless($existingOrder)
+        <a href="{{ route('scan-print.editor') }}" class="mt-5 block rounded-xl bg-blue-700 px-4 py-4 text-center font-semibold text-white">Multiple files · Edit &amp; preview</a>
+        <p class="mt-2 text-sm text-zinc-600">Or use the basic single-file form below.</p>
+    @endunless
     @if ($errors->any())
         <ul role="alert" class="mt-4 rounded-lg bg-red-50 p-4 text-red-800">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
     @endif
@@ -21,6 +31,9 @@
     <form method="POST" enctype="multipart/form-data" action="{{ route('scan-print.store') }}" class="mt-6 grid gap-5 rounded-xl bg-white p-5 shadow-sm">
         @csrf
         <input type="hidden" name="token" value="{{ $token }}">
+        <label class="grid gap-2 font-medium">Pickup name (optional)
+            <input type="text" name="pickup_name" maxlength="40" autocomplete="off" value="{{ old('pickup_name') }}" placeholder="First name or nickname" class="rounded-lg border p-2">
+        </label>
         <label class="grid gap-2 font-medium">Document (PDF, JPG or PNG, up to 10 MB)
             <input required type="file" name="document" accept=".pdf,.jpg,.jpeg,.png" class="w-full rounded-lg border p-2">
         </label>
@@ -49,7 +62,7 @@
                 @endif
             </select>
         </label>
-        <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="consent" value="1" required class="mt-1"> I agree that KDH may access this file to print it. The uploaded file expires after 24 hours. Avoid uploading documents you do not have permission to print.</label>
+        <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="consent" value="1" required class="mt-1"> I agree that KDH may access this file to print it. The uploaded file, optional pickup name and temporary browser reference expire after 24 hours. We use your session to group orders from this browser; no account is required. Avoid uploading documents you do not have permission to print.</label>
         <button class="rounded-lg bg-blue-700 px-4 py-3 font-semibold text-white">Submit & calculate total</button>
         <p class="text-xs text-zinc-600">A4, single-sided printing. Final total is calculated by KDH after validating the file. Payment is verified by an operator.</p>
     </form>
