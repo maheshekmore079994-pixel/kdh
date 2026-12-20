@@ -38,5 +38,9 @@ Each order has its existing unique order number and private status token. An opt
 
 Shop printer inventory (reported 20 Dec 2026):
 - Candidate B&W queue: `HP Laser MFP 300` on USB002, matching HP driver; verify with actual A4 test and choose this exact queue only. A second HP WSD queue is visible; avoid dual dispatch.
-- Epson TM-T82 Receipt queues are thermal receipt printers, not A4 colour. Exact Epson A4 colour model/Windows queue is not visible in supplied screenshot. Keep automatic colour routing disabled until installed/confirmed and a physical colour test passes.
-- The agent must map B&W and colour to explicit locally configured, tested Windows queues; reject missing, offline, virtual, receipt or mismatched queues, never fall back to default or silently print colour as monochrome. Manual workflow remains available until verified separately.
+- Epson TM-T82 Receipt queues are thermal receipt printers, not A4 colour. The user now confirms the colour model is Epson EcoTank L3350; its exact Windows queue/driver is not yet verified. Keep automatic colour routing disabled until installed/confirmed and a physical colour test passes.
+- The agent must map B&W and colour to explicit locally configured, tested Windows queues; reject missing, offline, virtual, receipt or mismatched queues in customer mode, never fall back to default or silently print colour as monochrome. Manual workflow remains available until verified separately.
+
+## Print agent implementation handoff
+
+Use [PRINT_AGENT.md](PRINT_AGENT.md) and the versioned [OpenAPI simulator draft](print-agent-v1.openapi.json). These refine this acceptance specification with precise idempotency, pre-submission authorization, printer evidence and recovery semantics. The API is not live. NativePHP desktop shell remains unchanged. The separate Windows agent and Laravel backend must both conform to this draft before integration.
