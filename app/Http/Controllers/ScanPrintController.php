@@ -177,7 +177,7 @@ class ScanPrintController extends Controller
                     return;
                 }
 
-                $draft = ScanPrintDraft::query()->lockForUpdate()->find($data['draft_id']);
+                $draft = ScanPrintDraft::query()->lockForUpdate()->find((string) $data['draft_id']);
 
                 if ($draft === null && ScanPrintOrder::query()->where('public_token', $token)->lockForUpdate()->first() !== null) {
                     return;
