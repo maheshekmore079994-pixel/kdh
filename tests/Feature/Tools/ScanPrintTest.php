@@ -3,6 +3,7 @@
 namespace Tests\Feature\Tools;
 
 use App\Enums\Permission;
+use App\Models\ScanPrintDraft;
 use App\Models\ScanPrintOrder;
 use App\Models\Service;
 use App\Models\ServiceCategory;
@@ -205,7 +206,7 @@ class ScanPrintTest extends TestCase
             'consent' => '1',
         ], ['Accept' => 'application/json'])->assertOk()->assertJsonPath('pages', 2)->assertJsonPath('amount_paise', 2000);
         $id = $response->json('id');
-        $draft = \App\Models\ScanPrintDraft::query()->findOrFail($id);
+        $draft = ScanPrintDraft::query()->findOrFail($id);
         $this->assertDatabaseCount('scan_print_orders', 0);
         $this->assertTrue(Storage::disk('private')->exists($draft->path));
         $this->get(route('scan-print.draft-preview', $id))->assertOk()->assertHeader('Content-Type', 'image/png');
@@ -231,7 +232,7 @@ class ScanPrintTest extends TestCase
             'consent' => '1',
         ], ['Accept' => 'application/json'])->assertOk();
         $id = $response->json('id');
-        $draft = \App\Models\ScanPrintDraft::query()->findOrFail($id);
+        $draft = ScanPrintDraft::query()->findOrFail($id);
         Service::query()->where('code', 'KDH-RC-004')->update(['default_price' => '7.25']);
         $payload = ['token' => $token, 'draft_id' => $id, 'payment_method' => 'cash', 'approved' => '1'];
         $this->postJson(route('scan-print.confirm-draft'), $payload)->assertConflict();
@@ -264,6 +265,7 @@ class ScanPrintTest extends TestCase
             $pdf .= sprintf("%010d 00000 n \n", $offset);
         }
         $pdf .= "trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n".$xref."\n%%EOF\n";
+
         return $pdf;
     }
 
