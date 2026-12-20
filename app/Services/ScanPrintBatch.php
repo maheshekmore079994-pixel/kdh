@@ -18,6 +18,23 @@ class ScanPrintBatch
     /** @param array<int, array<string, mixed>> $items */
     public function prepare(string $token, array $items): ScanPrintDraft
     {
+        $temporary = [];
+        try {
+            return $this->prepareParts($token, $items, $temporary);
+        } finally {
+            foreach ($temporary as $path) {
+                if (is_file($path)) {
+                    @unlink($path);
+                }
+            }
+        }
+    }
+
+    /** @param array<int, array<string,mixed>> $items
+     * @param array<int,string> $temporary
+     */
+    private function prepareParts(string $token, array $items, array &$temporary): ScanPrintDraft
+    {
         $rates = $this->pricing->rates();
         $parts = [];
         $pages = $impressions = $bytes = 0;
@@ -25,6 +42,16 @@ class ScanPrintBatch
         foreach (array_values($items) as $index => $item) {
             $file = $item['document'];
             abort_unless($file instanceof UploadedFile, 422);
+            $regenerated = false;
+            if (config('print-agent.prepare_artifacts')) {
+                abort_unless(Storage::disk('private')->makeDirectory('scan-print/agent-tmp'), 503);
+                $output = tempnam(Storage::disk('private')->path('scan-print/agent-tmp'), 'kdh-print-');
+                abort_if($output === false, 503);
+                $temporary[] = $output;
+                abort_unless(dirname($output) === Storage::disk('private')->path('scan-print/agent-tmp'), 503);
+                $file = app(PrintAgentArtifacts::class)->regenerate($file, $output);
+                $regenerated = true;
+            }
             $colour = (string) $item['colour'];
             $copies = (int) $item['copies'];
             $rate = $rates[$colour === 'bw' ? 'bw' : 'colour'];
@@ -44,6 +71,7 @@ class ScanPrintBatch
                 'file' => $file,
                 'position' => $index + 1,
                 'artifact_id' => (string) Str::uuid(),
+                'agent_ready' => $regenerated,
                 'byte_length' => (int) $file->getSize(),
                 'orientation' => $inspection['orientation'],
                 'pages' => $count,
