@@ -2,6 +2,8 @@
 
 use App\Enums\Permission;
 use App\Enums\Role;
+use App\Models\Service;
+use App\Models\ServiceCategory;
 use App\Models\User;
 use Illuminate\Contracts\Console\Kernel;
 
@@ -24,5 +26,11 @@ User::query()->updateOrCreate(
         'is_active' => true,
     ],
 );
+
+if (getenv('SCAN_PRINT_TEST_FIXTURES') === 'true' && $app->environment(['local', 'testing'])) {
+    $category = ServiceCategory::query()->firstOrCreate(['slug' => 'xerox-printing'], ['name' => 'Xerox & Printing', 'is_active' => true]);
+    Service::query()->updateOrCreate(['service_category_id' => $category->id, 'name' => 'Black & white printing'], ['code' => 'KDH-RC-004', 'unit' => 'page', 'default_price' => '5.00', 'is_active' => true]);
+    Service::query()->updateOrCreate(['service_category_id' => $category->id, 'name' => 'Colour printing'], ['unit' => 'page', 'default_price' => '10.00', 'is_active' => true]);
+}
 
 echo "Scan & Print browser-smoke operator is ready.\n";

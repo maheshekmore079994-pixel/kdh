@@ -59,8 +59,7 @@ jobs:
         env:
           APP_URL: http://127.0.0.1:8124
           SCAN_PRINT_ENABLED: 'true'
-          SCAN_PRINT_BW_PAISE: '500'
-          SCAN_PRINT_COLOUR_PAISE: '1000'
+          SCAN_PRINT_TEST_FIXTURES: 'true'
           SCAN_PRINT_UPI_ID: smoke@example
           SCAN_PRINT_EMAIL: scan-print-browser@example.test
           SCAN_PRINT_PASSWORD: BrowserSmoke123!

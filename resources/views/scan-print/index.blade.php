@@ -8,6 +8,14 @@
                 <p class="text-sm">Print this QR for customers. @unless(config('scan-print.enabled')) Uploads are disabled until configured. @endunless</p>
             </div>
         </div>
+        <div class="rounded-xl border border-zinc-300 p-4">
+            <h2 class="font-semibold">Service master rates · A4 per page</h2>
+            <p>Black & white: {{ $rates['bw'] === null ? 'Unavailable' : '₹'.number_format($rates['bw'] / 100, 2) }}</p>
+            <p>Colour: {{ $rates['colour'] === null ? 'Unavailable' : '₹'.number_format($rates['colour'] / 100, 2) }}</p>
+            @if ($rates['bw'] === null || $rates['colour'] === null)
+                <p class="text-sm">Ask an administrator to set the corresponding active printing service to unit page with a valid price in the service catalogue.</p>
+            @endif
+        </div>
         @if (session('scan-print-message'))<p role="status">{{ session('scan-print-message') }}</p>@endif
         @if ($errors->any())<ul role="alert" class="rounded-lg bg-red-50 p-3 text-red-800">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>@endif
         <p><a href="{{ route('scan-print.index') }}" class="underline">Refresh orders</a></p>

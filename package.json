@@ -10,13 +10,15 @@
         "test:image-toolkit": "node resources/js/image-toolkit/processing.test.js",
         "test:document-studio-browser": "node tests/browser/document-studio-smoke.mjs",
         "test:image-toolkit-browser": "node tests/browser/image-toolkit-smoke.mjs",
+        "test:pdf-toolkit": "node resources/js/pdf-toolkit/processing.test.js",
         "test:scan-print-browser": "node tests/browser/scan-print-smoke.mjs",
-        "test:operator-tools": "npm run test:photo-studio && npm run test:document-studio && npm run test:image-toolkit"
+        "test:operator-tools": "npm run test:photo-studio && npm run test:document-studio && npm run test:image-toolkit && npm run test:pdf-toolkit"
     },
     "dependencies": {
         "@tailwindcss/vite": "^4.1.11",
         "concurrently": "^10.0.3",
         "laravel-vite-plugin": "^3.1",
+        "pdf-lib": "1.17.1",
         "tailwindcss": "^4.0.7",
         "vite": "8.4.1"
     },

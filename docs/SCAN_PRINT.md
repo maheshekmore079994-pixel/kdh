@@ -6,18 +6,16 @@ The feature is isolated from counter invoices, service jobs and the existing ope
 
 Install Poppler tools (`pdfinfo` and `pdftoppm`), e.g. `sudo apt install poppler-utils` on Ubuntu. On Windows install a trusted Poppler build and set the full executable paths. Keep Poppler patched, run the application under a restricted service account, and do not grant the web user shell privileges beyond the configured processes.
 
-Set environment variables (rates are integer paise per A4 single-sided page):
+Set environment variables:
 
 ```dotenv
 SCAN_PRINT_ENABLED=true
-SCAN_PRINT_BW_PAISE=500
-SCAN_PRINT_COLOUR_PAISE=0
 SCAN_PRINT_UPI_ID=
 # SCAN_PRINT_PDFINFO=/usr/bin/pdfinfo
 # SCAN_PRINT_PDFTOPPM=/usr/bin/pdftoppm
 ```
 
-The ₹5 B&W default follows the existing rate card; colour is disabled until the actual colour print rate is agreed (set a positive amount). UPI is disabled unless the shop's verified VPA has been configured. No real payment account is preconfigured. Enable only in a deliberate environment. Run migrations, clear/cache configuration as appropriate, and ensure the existing per-minute Laravel scheduler is active. Configure PHP/Nginx upload limits for 10 MB files (including multipart overhead).
+Pricing is read directly from the existing active service catalogue (Xerox & Printing category, slug `xerox-printing`). Black & white printing uses code `KDH-RC-004` when present, otherwise the unique exact name `Black & white printing`; colour uses the unique exact name `Colour printing`. Both must have unit `page`, an active service/category and a valid positive default price (₹0.01–₹1,000). Admins set ₹5 and ₹10 respectively in the master; no Scan & Print price environment variables are needed. Missing/inactive/ambiguous or invalid entries disable that option; Xerox is never a fallback. Existing orders retain their original price snapshot. No production catalogue rows are written by this feature; verify the master before enabling. CI populates ₹5/₹10 only in its disposable test database. UPI is disabled unless the shop's verified VPA has been configured. No real payment account is preconfigured. Enable only in a deliberate environment. Run migrations, clear/cache configuration as appropriate, and ensure the existing per-minute Laravel scheduler is active. Configure PHP/Nginx upload limits for 10 MB files (including multipart overhead).
 
 - Public link: `/scan-print` (use HTTPS in production).
 - Operator: `/app/scan-print` or sidebar **Scan & Print**. The locally generated shop QR points to the upload form. Jobs permission is required for orders; Billing permission is additionally needed to confirm money received.

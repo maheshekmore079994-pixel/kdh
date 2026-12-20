@@ -4,6 +4,8 @@ namespace Tests\Feature\Tools;
 
 use App\Enums\Permission;
 use App\Models\ScanPrintOrder;
+use App\Models\Service;
+use App\Models\ServiceCategory;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -20,11 +22,13 @@ class ScanPrintTest extends TestCase
         parent::setUp();
         config([
             'scan-print.enabled' => true,
-            'scan-print.bw_paise' => 500,
-            'scan-print.colour_paise' => 1000,
             'scan-print.upi_id' => 'shop@example',
         ]);
         Storage::fake('private');
+        $category = ServiceCategory::factory()->create(['slug' => 'xerox-printing']);
+        Service::factory()->create(['service_category_id' => $category->id, 'code' => 'KDH-RC-004', 'name' => 'Black & white printing', 'unit' => 'page', 'default_price' => '5.00']);
+        Service::factory()->create(['service_category_id' => $category->id, 'name' => 'Colour printing', 'unit' => 'page', 'default_price' => '10.00']);
+        Service::factory()->create(['service_category_id' => $category->id, 'name' => 'Colour Xerox', 'unit' => 'page', 'default_price' => '3.00']);
     }
 
     public function test_public_upload_calculates_price_and_duplicate_submission_is_idempotent(): void
@@ -138,6 +142,38 @@ class ScanPrintTest extends TestCase
             'amount_paise' => 1,
         ]))->assertRedirect(route('scan-print.status', $token));
         $this->assertDatabaseHas('scan_print_orders', ['pages' => 2, 'amount_paise' => 2000]);
+    }
+
+    public function test_master_rate_updates_apply_to_new_orders_only(): void
+    {
+        $oldOrder = $this->createOrder();
+        Service::query()->where('code', 'KDH-RC-004')->update(['default_price' => '7.25']);
+        $this->get(route('scan-print.customer'))->assertOk()->assertSee('₹7.25');
+        $newOrder = $this->createOrder();
+        $this->assertSame(500, $oldOrder->fresh()->unit_paise);
+        $this->assertSame(1000, $oldOrder->fresh()->amount_paise);
+        $this->assertSame(725, $newOrder->unit_paise);
+        $this->assertSame(1450, $newOrder->amount_paise);
+
+        $token = (string) Str::uuid();
+        $this->withSession(['scan_print_token' => $token])->post(route('scan-print.store'), array_replace($this->payload($token), [
+            'colour' => 'colour',
+        ]))->assertRedirect(route('scan-print.status', $token));
+        $this->assertDatabaseHas('scan_print_orders', ['public_token' => $token, 'unit_paise' => 1000, 'amount_paise' => 2000]);
+    }
+
+    public function test_missing_or_inactive_master_rate_never_uses_xerox_or_stale_price(): void
+    {
+        Service::query()->where('name', 'Colour printing')->update(['is_active' => false]);
+        $this->get(route('scan-print.customer'))->assertOk()->assertDontSee('value="colour"', false);
+        $token = (string) Str::uuid();
+        $this->withSession(['scan_print_token' => $token])->post(route('scan-print.store'), array_replace($this->payload($token), [
+            'colour' => 'colour',
+        ]))->assertSessionHasErrors('colour');
+        Service::query()->where('code', 'KDH-RC-004')->update(['unit' => 'pcs']);
+        $this->get(route('scan-print.customer'))->assertOk()->assertSee('Online printing is currently unavailable');
+        $this->post(route('scan-print.store'), $this->payload($token))->assertSessionHasErrors('colour');
+        $this->assertDatabaseCount('scan_print_orders', 0);
     }
 
     public function test_disabled_uploads_are_not_available(): void

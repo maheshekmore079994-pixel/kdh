@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ScanPrintOrder;
 use App\Models\User;
 use App\Services\ScanPrintDocument;
+use App\Services\ScanPrintPricing;
 use App\Services\ScanPrintWorkflow;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
@@ -26,7 +27,7 @@ use Throwable;
 
 class ScanPrintController extends Controller
 {
-    public function customer(Request $request): View
+    public function customer(Request $request, ScanPrintPricing $pricing): View
     {
         abort_unless(config('scan-print.enabled'), 404);
         $token = (string) $request->session()->get('scan_print_token', '');
@@ -36,10 +37,10 @@ class ScanPrintController extends Controller
             $request->session()->put('scan_print_token', $token);
         }
 
-        return view('scan-print.customer', ['token' => $token]);
+        return view('scan-print.customer', ['token' => $token, 'rates' => $pricing->rates()]);
     }
 
-    public function store(Request $request, ScanPrintDocument $documents): RedirectResponse
+    public function store(Request $request, ScanPrintDocument $documents, ScanPrintPricing $pricing): RedirectResponse
     {
         abort_unless(config('scan-print.enabled'), 404);
         $data = $request->validate([
@@ -68,13 +69,17 @@ class ScanPrintController extends Controller
         $first = (int) ($data['first_page'] ?? 1);
         $last = (int) ($data['last_page'] ?? $pages);
         $copies = (int) $data['copies'];
-        $rate = (int) config('scan-print.'.($data['colour'] === 'bw' ? 'bw_paise' : 'colour_paise'));
+        $rate = $pricing->rates()[$data['colour'] === 'bw' ? 'bw' : 'colour'];
 
         if ($first > $last || $last > $pages || ($last - $first + 1) * $copies > 500) {
             throw ValidationException::withMessages(['last_page' => 'Choose a valid page range and no more than 500 printed pages.']);
         }
 
-        if ($rate < 1 || $rate > 100000 || ($data['payment_method'] === 'upi' && ! $this->upiAvailable())) {
+        if ($rate === null) {
+            throw ValidationException::withMessages(['colour' => 'This print type is not currently available. Please ask the operator.']);
+        }
+
+        if ($data['payment_method'] === 'upi' && ! $this->upiAvailable()) {
             throw ValidationException::withMessages(['payment_method' => 'This print option is not currently available.']);
         }
 
@@ -132,13 +137,14 @@ class ScanPrintController extends Controller
         return redirect()->route('scan-print.customer');
     }
 
-    public function index(): View
+    public function index(ScanPrintPricing $pricing): View
     {
         $qr = (new Writer(new ImageRenderer(new RendererStyle(240), new SvgImageBackEnd)))->writeString(route('scan-print.customer'));
 
         return view('scan-print.index', [
             'orders' => ScanPrintOrder::query()->latest('id')->paginate(30),
             'qr' => $qr,
+            'rates' => $pricing->rates(),
         ]);
     }
 

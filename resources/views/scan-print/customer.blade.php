@@ -15,6 +15,9 @@
     @if ($errors->any())
         <ul role="alert" class="mt-4 rounded-lg bg-red-50 p-4 text-red-800">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
     @endif
+    @if ($rates['bw'] === null && $rates['colour'] === null)
+        <p role="status" class="mt-6 rounded-lg bg-white p-4">Online printing is currently unavailable. Please contact the shop operator.</p>
+    @else
     <form method="POST" enctype="multipart/form-data" action="{{ route('scan-print.store') }}" class="mt-6 grid gap-5 rounded-xl bg-white p-5 shadow-sm">
         @csrf
         <input type="hidden" name="token" value="{{ $token }}">
@@ -23,8 +26,8 @@
         </label>
         <label class="grid gap-2 font-medium">Print type
             <select name="colour" required class="rounded-lg border p-3">
-                @if ((int) config('scan-print.bw_paise') > 0)<option value="bw" @selected(old('colour') === 'bw')>Black & white — ₹{{ number_format((int) config('scan-print.bw_paise') / 100, 2) }}/page</option>@endif
-                @if ((int) config('scan-print.colour_paise') > 0)<option value="colour" @selected(old('colour') === 'colour')>Colour — ₹{{ number_format((int) config('scan-print.colour_paise') / 100, 2) }}/page</option>@endif
+                @if ($rates['bw'] !== null)<option value="bw" @selected(old('colour') === 'bw')>Black & white — ₹{{ number_format($rates['bw'] / 100, 2) }}/page</option>@endif
+                @if ($rates['colour'] !== null)<option value="colour" @selected(old('colour') === 'colour')>Colour — ₹{{ number_format($rates['colour'] / 100, 2) }}/page</option>@endif
             </select>
         </label>
         <div>
@@ -50,6 +53,7 @@
         <button class="rounded-lg bg-blue-700 px-4 py-3 font-semibold text-white">Submit & calculate total</button>
         <p class="text-xs text-zinc-600">A4, single-sided printing. Final total is calculated by KDH after validating the file. Payment is verified by an operator.</p>
     </form>
+    @endif
     <form action="{{ route('scan-print.new') }}" method="POST" class="mt-4">@csrf<button class="text-sm underline">Start a new order instead</button></form>
 </main>
 </body>
