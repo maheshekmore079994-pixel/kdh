@@ -44,3 +44,5 @@ Shop printer inventory (reported 20 Dec 2026):
 ## Print agent implementation handoff
 
 Use [PRINT_AGENT.md](PRINT_AGENT.md) and the versioned [OpenAPI simulator draft](print-agent-v1.openapi.json). These refine this acceptance specification with precise idempotency, pre-submission authorization, printer evidence and recovery semantics. The API is not live. NativePHP desktop shell remains unchanged. The separate Windows agent and Laravel backend must both conform to this draft before integration.
+
+The Windows agent is intended to evolve into the full KDH Desktop application using the shared Laravel web UI; see [KDH_DESKTOP.md](KDH_DESKTOP.md). The v1 print protocol stays separate from normal web user sessions.
