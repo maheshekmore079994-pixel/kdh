@@ -10,6 +10,7 @@
         "test:image-toolkit": "node resources/js/image-toolkit/processing.test.js",
         "test:document-studio-browser": "node tests/browser/document-studio-smoke.mjs",
         "test:image-toolkit-browser": "node tests/browser/image-toolkit-smoke.mjs",
+        "test:scan-print-browser": "node tests/browser/scan-print-smoke.mjs",
         "test:operator-tools": "npm run test:photo-studio && npm run test:document-studio && npm run test:image-toolkit"
     },
     "dependencies": {

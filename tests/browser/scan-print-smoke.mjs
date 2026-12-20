@@ -1,0 +1,218 @@
+import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+
+const appUrl = (process.env.SCAN_PRINT_URL || 'http://127.0.0.1:8124').replace(/\/$/, '');
+assert.match(appUrl, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/, 'Run only against a local test application');
+const email = process.env.SCAN_PRINT_EMAIL || 'scan-print-browser@example.test';
+const password = process.env.SCAN_PRINT_PASSWORD || 'BrowserSmoke123!';
+const chromeCandidates = [process.env.CHROME_BIN, 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', '/usr/bin/google-chrome', '/usr/bin/chromium'].filter(Boolean);
+const chromePath = chromeCandidates.find(existsSync);
+assert.ok(chromePath, 'Chrome/Chromium is required for Scan & Print browser verification.');
+
+const delay = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+const workDirectory = await mkdtemp(path.join(tmpdir(), 'kdh-scan-print-'));
+const downloadDirectory = path.join(workDirectory, 'downloads');
+const profileDirectory = path.join(workDirectory, 'chrome-profile');
+await mkdir(downloadDirectory, { recursive: true });
+const port = 9700 + Math.floor(Math.random() * 200);
+const chrome = spawn(chromePath, ['--headless=new', '--disable-gpu', '--disable-dev-shm-usage', '--no-first-run', '--no-default-browser-check', '--no-sandbox', `--remote-debugging-port=${port}`, `--user-data-dir=${profileDirectory}`, 'about:blank'], { stdio: 'ignore' });
+
+let socket;
+let messageId = 0;
+const pending = new Map();
+const exceptions = [];
+
+async function target() {
+    for (let attempt = 0; attempt < 300; attempt += 1) {
+        try {
+            const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+            const page = targets.find((item) => item.type === 'page');
+            if (page?.webSocketDebuggerUrl) return page;
+        } catch { /* Chrome is starting. */ }
+        await delay(100);
+    }
+    throw new Error('Timed out starting Chrome.');
+}
+
+async function connect() {
+    socket = new WebSocket((await target()).webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => {
+        socket.addEventListener('open', resolve, { once: true });
+        socket.addEventListener('error', reject, { once: true });
+    });
+    socket.addEventListener('message', (event) => {
+        const message = JSON.parse(String(event.data));
+        if (message.id && pending.has(message.id)) {
+            const request = pending.get(message.id);
+            pending.delete(message.id);
+            message.error ? request.reject(new Error(message.error.message)) : request.resolve(message.result);
+        }
+        if (message.method === 'Runtime.exceptionThrown') exceptions.push(message.params.exceptionDetails.exception?.description || message.params.exceptionDetails.text);
+    });
+}
+
+function send(method, params = {}) {
+    const id = ++messageId;
+    socket.send(JSON.stringify({ id, method, params }));
+    return new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
+}
+
+async function evaluate(expression) {
+    const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
+    return result.result.value;
+}
+
+async function waitFor(expression, label, timeout = 20_000) {
+    const deadline = Date.now() + timeout;
+    while (Date.now() < deadline) {
+        if (await evaluate(expression)) return;
+        await delay(100);
+    }
+    throw new Error(`Timed out: ${label}`);
+}
+
+async function navigate(url) {
+    await send('Page.navigate', { url });
+    await waitFor("document.readyState === 'complete'", `loading ${url}`);
+}
+
+async function setViewport(width, height) {
+    await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 768 });
+    await waitFor(`innerWidth === ${width} && innerHeight === ${height}`, 'viewport');
+}
+
+async function setValue(selector, value, eventName = 'change') {
+    await evaluate(`(() => { const input = document.querySelector(${JSON.stringify(selector)}); input.value = ${JSON.stringify(String(value))}; input.dispatchEvent(new Event(${JSON.stringify(eventName)}, { bubbles: true })); })()`);
+}
+
+async function setFiles(file) {
+    const { root } = await send('DOM.getDocument', { depth: -1, pierce: true });
+    const { nodeId } = await send('DOM.querySelector', { nodeId: root.nodeId, selector: 'input[name=document]' });
+    assert.ok(nodeId);
+    await send('DOM.setFileInputFiles', { nodeId, files: [file] });
+}
+
+function twoPagePdf() {
+    let pdf = '%PDF-1.4\n';
+    const objects = [
+        '<< /Type /Catalog /Pages 2 0 R >>',
+        '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>',
+        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>',
+        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>',
+    ];
+    const offsets = [];
+    for (const [index, object] of objects.entries()) {
+        offsets.push(Buffer.byteLength(pdf));
+        pdf += (index + 1) + ' 0 obj\n' + object + '\nendobj\n';
+    }
+    const xref = Buffer.byteLength(pdf);
+    pdf += 'xref\n0 5\n0000000000 65535 f \n';
+    for (const offset of offsets) pdf += String(offset).padStart(10, '0') + ' 00000 n \n';
+    return pdf + 'trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n';
+}
+
+async function submitOrder(file, colour, copies, payment) {
+    await waitFor("Boolean(document.querySelector('input[name=document]'))", 'upload form');
+    await setFiles(file);
+    await setValue('select[name=colour]', colour);
+    await setValue('input[name=copies]', copies);
+    await setValue('select[name=payment_method]', payment);
+    await evaluate("document.querySelector('input[name=consent]').click();document.querySelector('form[enctype]').requestSubmit()");
+    await waitFor("location.pathname.includes('/scan-print/status/') && document.querySelector('h1')?.textContent.includes('Print order #')", 'order confirmation');
+    return await evaluate("({url:location.href,id:document.querySelector('h1').textContent.match(/#(\\d+)/)[1],body:document.body.innerText,upi:document.querySelector('a[href^=\"upi:\"]')?.href})");
+}
+
+async function orderText(id) {
+    return await evaluate(`[...document.querySelectorAll('article')].find(a=>a.querySelector('h2')?.textContent.startsWith('Order #${id} ·'))?.innerText || ''`);
+}
+
+async function action(id, code, state, reference = '') {
+    const selector = code === 'pay' ? 'input[name=action][value=pay]' : 'button[name=action][value='+code+']';
+    await evaluate(`(() => {
+        const article = [...document.querySelectorAll('article')].find(a=>a.querySelector('h2')?.textContent.startsWith('Order #${id} ·'));
+        const control = article.querySelector(${JSON.stringify(selector)});
+        if (${JSON.stringify(reference)}) control.form.querySelector('input[name=reference]').value = ${JSON.stringify(reference)};
+        if (control.tagName === 'BUTTON') control.click(); else control.form.requestSubmit();
+    })()`);
+    await waitFor(`[...document.querySelectorAll('article')].find(a=>a.querySelector('h2')?.textContent.startsWith('Order #${id} ·'))?.innerText.includes(${JSON.stringify(state)})`, state);
+}
+
+try {
+    await connect();
+    await send('Page.enable');
+    await send('Runtime.enable');
+    await send('DOM.enable');
+    const png = path.join(workDirectory, 'sample.png');
+    const pdf = path.join(workDirectory, 'two-pages.pdf');
+    await writeFile(png, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=', 'base64'));
+    await writeFile(pdf, twoPagePdf());
+
+    await navigate(appUrl + '/scan-print');
+    await waitFor("Boolean(document.querySelector('input[name=document]'))", 'guest upload');
+    await setViewport(390, 844);
+    assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), true, 'Mobile upload must fit width');
+    const cash = await submitOrder(png, 'bw', 2, 'cash');
+    assert.match(cash.body, /₹10\.00/);
+    assert.match(cash.body, /Payment: Pending/);
+    assert.match(cash.body, /Printing: Queued/);
+    assert.equal(cash.upi, undefined);
+    await evaluate("document.querySelector('form[action$=\"/scan-print/new\"]').requestSubmit()");
+    await waitFor("location.pathname === '/scan-print' && Boolean(document.querySelector('input[name=document]'))", 'new independent order');
+    const upi = await submitOrder(pdf, 'colour', 2, 'upi');
+    assert.notEqual(upi.id, cash.id);
+    assert.match(upi.body, /₹40\.00/);
+    assert.match(upi.body, /2 pages × 2 copies/);
+    const intent = new URL(upi.upi);
+    assert.equal(intent.searchParams.get('pa'), 'smoke@example');
+    assert.equal(intent.searchParams.get('am'), '40.00');
+    // Never open the UPI intent or send money.
+
+    await setViewport(1366, 768);
+    await navigate(appUrl + '/login');
+    await waitFor("Boolean(document.querySelector('input[name=email]'))", 'operator login form');
+    await setValue('input[name=email]', email, 'input');
+    await setValue('input[name=password]', password, 'input');
+    await evaluate("document.querySelector('form').requestSubmit()");
+    await waitFor("location.pathname.startsWith('/app/')", 'operator login');
+    await navigate(appUrl + '/app/scan-print');
+    await waitFor("document.querySelector('h1')?.textContent.includes('Scan & Print orders')", 'operator dashboard');
+    assert.ok(await evaluate("Boolean(document.querySelector('main svg, .bg-white svg')) && [...document.querySelectorAll('a')].some(a=>a.href.endsWith('/scan-print'))"), 'Shop QR and upload link');
+    assert.match(await orderText(cash.id), /Pending \(CASH\) · Queued/);
+    assert.match(await orderText(upi.id), /Pending \(UPI\) · Queued/);
+    const preview = await evaluate(`(async()=>{const a=[...document.querySelectorAll('article')].find(a=>a.querySelector('h2')?.textContent.startsWith('Order #${upi.id} ·'));const url=a.querySelector('details a').href;const r=await fetch(url);const b=new Uint8Array(await r.arrayBuffer());return {status:r.status,mime:r.headers.get('content-type'),signature:[...b.slice(0,4)],cache:r.headers.get('cache-control')};})()`);
+    assert.equal(preview.status, 200);
+    assert.match(preview.mime, /image\/png/);
+    assert.deepEqual(preview.signature, [137,80,78,71]);
+    assert.match(preview.cache, /no-store/);
+
+    await action(cash.id, 'pay', 'Paid (CASH) · Queued');
+    await action(cash.id, 'start', 'Paid (CASH) · Printing');
+    await action(cash.id, 'fail', 'Paid (CASH) · Failed');
+    await action(cash.id, 'start', 'Paid (CASH) · Printing');
+    await action(cash.id, 'complete', 'Paid (CASH) · Completed');
+    await action(upi.id, 'pay', 'Paid (UPI) · Queued', 'SMOKE-'+Date.now());
+    await action(upi.id, 'start', 'Paid (UPI) · Printing');
+    const printFile = await evaluate(`(async()=>{const a=[...document.querySelectorAll('article')].find(a=>a.querySelector('h2')?.textContent.startsWith('Order #${upi.id} ·'));const link=[...a.querySelectorAll('a')].find(a=>a.textContent==='Open print file');const r=await fetch(link.href);return {status:r.status,body:await r.text(),disposition:r.headers.get('content-disposition')};})()`);
+    assert.equal(printFile.status, 200);
+    assert.equal(printFile.body, twoPagePdf());
+    assert.match(printFile.disposition, /attachment/);
+    await action(upi.id, 'complete', 'Paid (UPI) · Completed');
+
+    await navigate(cash.url);
+    await waitFor("document.body.innerText.includes('Printing: Completed')", 'cash customer completion');
+    await navigate(upi.url);
+    await waitFor("document.body.innerText.includes('Printing: Completed')", 'UPI customer completion');
+    assert.match(await evaluate('document.body.innerText'), /Payment: Paid/);
+    assert.deepEqual(exceptions, [], `browser exceptions: ${exceptions.join('; ')}`);
+    console.log('Scan & Print browser acceptance passed: mobile guest upload, cash PNG, UPI PDF intent, QR dashboard, raster preview, manual confirmations, retry, exact file download and customer completion.');
+} finally {
+    try { if (socket?.readyState === WebSocket.OPEN) await send('Browser.close'); } catch { chrome.kill(); }
+    socket?.close();
+    await Promise.race([new Promise((resolve) => chrome.once('exit', resolve)), delay(3000)]);
+    await rm(workDirectory, { recursive: true, force: true });
+}

@@ -54,3 +54,17 @@ jobs:
           php artisan serve --host=127.0.0.1 --port=8123 > storage/logs/document-studio-browser.log 2>&1 &
           npm run test:document-studio-browser
           npm run test:image-toolkit-browser
+
+      - name: Scan & Print Browser Acceptance
+        env:
+          APP_URL: http://127.0.0.1:8124
+          SCAN_PRINT_ENABLED: 'true'
+          SCAN_PRINT_BW_PAISE: '500'
+          SCAN_PRINT_COLOUR_PAISE: '1000'
+          SCAN_PRINT_UPI_ID: smoke@example
+          SCAN_PRINT_EMAIL: scan-print-browser@example.test
+          SCAN_PRINT_PASSWORD: BrowserSmoke123!
+        run: |
+          php tests/browser/seed-scan-print-user.php
+          php artisan serve --host=127.0.0.1 --port=8124 > storage/logs/scan-print-browser.log 2>&1 &
+          npm run test:scan-print-browser
