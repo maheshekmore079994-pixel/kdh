@@ -55,7 +55,7 @@
         const buttons = [...article.querySelectorAll('button')];
         article.dataset.saving = '1';
         buttons.forEach((button) => { button.disabled = true; });
-        const status = root.querySelector('[data-order-message]');
+        const status = article.querySelector('[data-card-message]');
         status.textContent = 'Updating order #' + article.dataset.orderId + '…';
         try {
             const response = await fetch(form.action, {
@@ -78,7 +78,7 @@
             const oldTop = article.getBoundingClientRect().top;
             article.replaceWith(replacement);
             window.scrollBy(0, replacement.getBoundingClientRect().top - oldTop);
-            status.textContent = result.message;
+            replacement.querySelector('[data-card-message]').textContent = result.message;
         } catch (error) {
             status.textContent = error.message + ' Check the current order status before retrying.';
         } finally {

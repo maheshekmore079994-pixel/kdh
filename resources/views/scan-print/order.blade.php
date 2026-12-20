@@ -44,4 +44,5 @@
     @if ($order->payment_status === 'pending' && in_array($order->print_status, ['queued', 'failed'], true))
         <form method="POST" action="{{ route('scan-print.action', $order) }}">@csrf<button name="action" value="cancel" class="text-red-600 underline">Cancel unpaid order</button></form>
     @endif
+    <p role="status" aria-live="polite" data-card-message class="text-sm"></p>
 </article>
