@@ -21,6 +21,7 @@ use App\Livewire\Tools\Index as ToolsIndex;
 use App\Livewire\Tools\PdfToolkit;
 use App\Livewire\Tools\PhotoStudio;
 use App\Livewire\Tools\PrintCalculator;
+use App\Livewire\Tools\QrBarcodeStudio;
 use App\Livewire\Website\Enquiries;
 use Illuminate\Support\Facades\Route;
 
@@ -75,6 +76,7 @@ Route::get('tools/document-studio', DocumentStudio::class)->name('tools.document
 Route::get('tools/image-toolkit', ImageToolkit::class)->name('tools.image-toolkit');
 
 Route::get('tools/pdf-toolkit', PdfToolkit::class)->name('tools.pdf-toolkit');
+Route::get('tools/qr-barcode-studio', QrBarcodeStudio::class)->name('tools.qr-barcode-studio');
 
 // Website management
 Route::get('enquiries', Enquiries::class)->name('enquiries.index');

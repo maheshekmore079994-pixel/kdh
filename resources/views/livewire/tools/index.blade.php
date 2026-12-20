@@ -38,8 +38,13 @@
             <flux:text class="mt-1">Merge, split and prepare PDF files.</flux:text>
         </a>
 
+        <a x-show="'qr barcode studio code128 code39 ean wifi whatsapp vcard upi labels'.includes(query.toLowerCase())" href="{{ route('tools.qr-barcode-studio') }}" wire:navigate class="rounded-xl border border-emerald-200 bg-white p-5 transition hover:border-emerald-400 hover:shadow-sm dark:border-emerald-800 dark:bg-zinc-800">
+            <div class="mb-4 flex items-start justify-between gap-3"><span class="rounded-lg bg-emerald-100 p-2 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"><flux:icon.qr-code class="size-6" /></span><span class="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">{{ __('Ready') }}</span></div>
+            <flux:heading size="lg">{{ __('QR & Barcode Studio') }}</flux:heading>
+            <flux:text class="mt-1">{{ __('Create QR codes, validated barcodes and exact A4 label sheets.') }}</flux:text>
+        </a>
+
         @foreach([
-            ['QR & Barcode', 'Create counter-ready QR codes and barcodes'],
             ['Typing Tools', 'Helpers for daily typing work'],
             ['Calculators', 'Useful operator calculations'],
             ['Templates', 'Reusable document templates'],

@@ -20,7 +20,7 @@
                     {{ __('Service Help') }}
                 </flux:sidebar.item>
 
-                <flux:sidebar.item icon="wrench-screwdriver" :href="route('tools.index')" :current="request()->routeIs('tools.index', 'tools.photo-studio', 'tools.document-studio', 'tools.image-toolkit')" wire:navigate>
+                <flux:sidebar.item icon="wrench-screwdriver" :href="route('tools.index')" :current="request()->routeIs('tools.index', 'tools.photo-studio', 'tools.document-studio', 'tools.image-toolkit', 'tools.pdf-toolkit', 'tools.qr-barcode-studio')" wire:navigate>
                     {{ __('Operator Tools') }}
                 </flux:sidebar.item>
 

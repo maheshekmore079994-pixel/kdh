@@ -49,11 +49,14 @@ jobs:
           DOCUMENT_STUDIO_PASSWORD: BrowserSmoke123!
           IMAGE_TOOLKIT_EMAIL: browser@example.test
           IMAGE_TOOLKIT_PASSWORD: BrowserSmoke123!
+          QR_BARCODE_EMAIL: browser@example.test
+          QR_BARCODE_PASSWORD: BrowserSmoke123!
         run: |
           php tests/browser/seed-document-studio-user.php
           php artisan serve --host=127.0.0.1 --port=8123 > storage/logs/document-studio-browser.log 2>&1 &
           npm run test:document-studio-browser
           npm run test:image-toolkit-browser
+          npm run test:qr-barcode-browser
 
       - name: Scan & Print Browser Acceptance
         env:
