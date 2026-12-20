@@ -6,6 +6,7 @@ use App\Models\ScanPrintDraft;
 use App\Models\ScanPrintOrder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -19,19 +20,17 @@ class ScanPrintBatch
     public function prepare(string $token, array $items): ScanPrintDraft
     {
         $temporary = [];
+
         try {
             return $this->prepareParts($token, $items, $temporary);
         } finally {
-            foreach ($temporary as $path) {
-                if (is_file($path)) {
-                    @unlink($path);
-                }
-            }
+            File::delete($temporary);
         }
     }
 
-    /** @param array<int, array<string,mixed>> $items
-     * @param array<int,string> $temporary
+    /**
+     * @param  array<int, array<string,mixed>>  $items
+     * @param  array<int,string>  $temporary
      */
     private function prepareParts(string $token, array $items, array &$temporary): ScanPrintDraft
     {

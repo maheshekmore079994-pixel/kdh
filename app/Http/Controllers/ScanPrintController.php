@@ -461,6 +461,10 @@ class ScanPrintController extends Controller
             'part' => ['nullable', 'integer', 'min:1'],
         ]);
 
+        if (in_array($data['action'], ['resolve-retry', 'resolve-complete'], true) && ! $request->boolean('confirmed')) {
+            throw ValidationException::withMessages(['confirmed' => 'Check the printer and physical output before resolving this attempt.']);
+        }
+
         if ($data['action'] === 'pay') {
             Gate::authorize('billing');
         }

@@ -88,7 +88,8 @@ class PrintAgentTest extends TestCase
         $this->postJson(self::BASE.'/attempts/'.$id.'/events', $event, $headers + ['Idempotency-Key' => $eventKey])->assertOk();
         $this->assertDatabaseCount('print_agent_events', 3);
         $this->postJson(self::BASE.'/claims', $claimBody, $headers + ['Idempotency-Key' => (string) Str::uuid()])->assertNoContent();
-        $this->postJson(route('scan-print.action', $order), ['action' => 'resolve-retry', 'part' => $parts[0]->id])->assertOk();
+        $this->postJson(route('scan-print.action', $order), ['action' => 'resolve-retry', 'part' => $parts[0]->id])->assertUnprocessable();
+        $this->postJson(route('scan-print.action', $order), ['action' => 'resolve-retry', 'part' => $parts[0]->id, 'confirmed' => '1'])->assertOk();
         $retry = $this->postJson(self::BASE.'/claims', $claimBody, $headers + ['Idempotency-Key' => (string) Str::uuid()])->assertOk()->assertJsonPath('artifact.position', 1);
         $retryId = (string) $retry->json('attempt_id');
         $this->assertNotSame($id, $retryId);

@@ -26,8 +26,9 @@
                         <p class="text-sm font-medium">Printer exception. Inspect the printer queue and physical sheets before resolving. Never retry if the previous attempt may still print.</p>
                         <form method="POST" action="{{ route('scan-print.action', $order) }}" class="flex flex-wrap gap-2">@csrf
                             <input type="hidden" name="part" value="{{ $part->id }}">
-                            <button name="action" value="resolve-retry" class="rounded border px-3 py-2" onclick="return confirm('I checked the printer and physical output; this part needs a new attempt.')">Authorize retry</button>
-                            <button name="action" value="resolve-complete" class="rounded border px-3 py-2" onclick="return confirm('I checked the physical output; this part is complete.')">Resolve as printed</button>
+                            <label><input type="checkbox" name="confirmed" value="1" required> I checked the printer and physical output.</label>
+                            <button name="action" value="resolve-retry" class="rounded border px-3 py-2">Authorize retry</button>
+                            <button name="action" value="resolve-complete" class="rounded border px-3 py-2">Resolve as printed</button>
                         </form>
                     @endif
                     @if ($part->print_status === 'printing' && $part->printing_by === auth()->id())
