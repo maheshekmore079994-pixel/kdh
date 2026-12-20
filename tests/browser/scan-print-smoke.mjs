@@ -73,7 +73,7 @@ async function waitFor(expression, label, timeout = 20_000) {
         if (await evaluate(expression)) return;
         await delay(100);
     }
-    throw new Error(`Timed out: ${label}`);
+    throw new Error(`Timed out: ${label}; page=${await evaluate('location.pathname')}; visible=${(await evaluate('document.body?.innerText || ""')).slice(0, 700)}`);
 }
 
 async function navigate(url) {

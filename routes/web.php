@@ -38,11 +38,11 @@ Route::post('/setup', [SetupController::class, 'store'])->middleware('throttle:5
 
 Route::prefix('scan-print')->name('scan-print.')->group(function () {
     Route::get('/', [ScanPrintController::class, 'customer'])->name('customer');
-    Route::post('/', [ScanPrintController::class, 'store'])->middleware('throttle:5,1')->name('store');
+    Route::post('/', [ScanPrintController::class, 'store'])->middleware('throttle:5,1,scan-print-upload:')->name('store');
     Route::get('/editor', [ScanPrintController::class, 'editor'])->name('editor');
-    Route::post('/prepare', [ScanPrintController::class, 'prepare'])->middleware('throttle:5,1')->name('prepare');
-    Route::get('/draft/{draft}/preview', [ScanPrintController::class, 'draftPreview'])->whereUuid('draft')->middleware('throttle:60,1')->name('draft-preview');
-    Route::post('/confirm', [ScanPrintController::class, 'confirmDraft'])->middleware('throttle:10,1')->name('confirm-draft');
+    Route::post('/prepare', [ScanPrintController::class, 'prepare'])->middleware('throttle:5,1,scan-print-prepare:')->name('prepare');
+    Route::get('/draft/{draft}/preview', [ScanPrintController::class, 'draftPreview'])->whereUuid('draft')->middleware('throttle:60,1,scan-print-preview:')->name('draft-preview');
+    Route::post('/confirm', [ScanPrintController::class, 'confirmDraft'])->middleware('throttle:10,1,scan-print-confirm:')->name('confirm-draft');
     Route::post('/new', [ScanPrintController::class, 'newOrder'])->name('new');
-    Route::get('/status/{token}', [ScanPrintController::class, 'status'])->whereUuid('token')->middleware('throttle:60,1')->name('status');
+    Route::get('/status/{token}', [ScanPrintController::class, 'status'])->whereUuid('token')->middleware('throttle:60,1,scan-print-status:')->name('status');
 });
