@@ -35,7 +35,7 @@ class ScanPrintPricing
 
         $price = (string) $service->default_price;
 
-        if (! is_numeric($price) || bccomp($price, '0.01', 2) < 0 || bccomp($price, '1000.00', 2) > 0) {
+        if (bccomp($price, '0.01', 2) < 0 || bccomp($price, '1000.00', 2) > 0) {
             return null;
         }
 
