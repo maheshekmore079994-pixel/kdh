@@ -24,7 +24,7 @@
                     @endif
                     @if ($part->print_status === 'printing' && $part->printing_by === auth()->id())
                         <a class="inline-block rounded bg-blue-700 px-3 py-2 text-white" href="{{ route('scan-print.document', ['order' => $order, 'part' => $part->id, 'print' => 1]) }}">Open print file</a>
-                        <p class="text-sm">A4, single-sided, {{ $part->copies }} copies, {{ $part->colour === 'bw' ? 'black & white' : 'colour' }}. Check physical output before completing.</p>
+                        <p class="text-sm">A4 {{ $part->orientation }}, single-sided, {{ $part->copies }} copies, {{ $part->colour === 'bw' ? 'black & white' : 'colour' }}. Check physical output before completing.</p>
                         <form method="POST" action="{{ route('scan-print.action', $order) }}" class="flex gap-2">@csrf<input type="hidden" name="part" value="{{ $part->id }}"><button name="action" value="complete" class="rounded bg-green-700 px-3 py-2 text-white">Completed</button><button name="action" value="fail" class="rounded border px-3 py-2">Failed / retry needed</button></form>
                     @elseif ($part->print_status === 'printing')
                         <p>Printing is assigned to another operator.</p>

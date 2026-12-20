@@ -13,6 +13,9 @@ return new class extends Migration
             $table->foreignUuid('scan_print_draft_id')->nullable()->constrained('scan_print_drafts')->cascadeOnDelete();
             $table->foreignId('scan_print_order_id')->nullable()->constrained('scan_print_orders')->cascadeOnDelete();
             $table->unsignedInteger('position');
+            $table->uuid('artifact_id')->unique();
+            $table->unsignedInteger('byte_length');
+            $table->string('orientation', 10);
             $table->string('path')->nullable()->unique();
             $table->string('sha256', 64)->nullable();
             $table->unsignedInteger('pages');

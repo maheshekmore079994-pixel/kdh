@@ -28,7 +28,8 @@ class ScanPrintBatch
             $colour = (string) $item['colour'];
             $copies = (int) $item['copies'];
             $rate = $rates[$colour === 'bw' ? 'bw' : 'colour'];
-            $count = $this->documents->a4PageCount($file);
+            $inspection = $this->documents->inspectA4($file, true);
+            $count = $inspection['pages'];
             $pages += $count;
             $impressions += $count * $copies;
             $bytes += (int) $file->getSize();
@@ -42,6 +43,9 @@ class ScanPrintBatch
             $parts[] = [
                 'file' => $file,
                 'position' => $index + 1,
+                'artifact_id' => (string) Str::uuid(),
+                'byte_length' => (int) $file->getSize(),
+                'orientation' => $inspection['orientation'],
                 'pages' => $count,
                 'copies' => $copies,
                 'colour' => $colour,
@@ -112,7 +116,7 @@ class ScanPrintBatch
         foreach ($parts as $part) {
             abort_unless($part->path !== null && Storage::disk('private')->exists($part->path), 404);
             $hash = hash_file('sha256', Storage::disk('private')->path($part->path));
-            abort_unless(is_string($hash) && hash_equals((string) $part->sha256, $hash), 409, 'Prepare the documents again.');
+            abort_unless(Storage::disk('private')->size($part->path) === $part->byte_length && is_string($hash) && hash_equals((string) $part->sha256, $hash), 409, 'Prepare the documents again.');
             abort_unless($rates[$part->colour === 'bw' ? 'bw' : 'colour'] === $part->unit_paise, 409, 'The price changed. Prepare the preview again.');
             $amount += $part->pages * $part->copies * $part->unit_paise;
         }

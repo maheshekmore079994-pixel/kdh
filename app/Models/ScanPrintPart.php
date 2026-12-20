@@ -7,6 +7,9 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * @property int $id
  * @property int $position
+ * @property string $artifact_id
+ * @property int $byte_length
+ * @property string $orientation
  * @property string|null $path
  * @property string|null $sha256
  * @property int $pages
@@ -25,6 +28,6 @@ class ScanPrintPart extends Model
 
     protected function casts(): array
     {
-        return ['pages' => 'integer', 'copies' => 'integer', 'unit_paise' => 'integer', 'position' => 'integer'];
+        return ['pages' => 'integer', 'copies' => 'integer', 'unit_paise' => 'integer', 'position' => 'integer', 'byte_length' => 'integer'];
     }
 }

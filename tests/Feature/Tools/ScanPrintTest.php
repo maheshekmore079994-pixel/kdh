@@ -269,6 +269,9 @@ class ScanPrintTest extends TestCase
         $this->assertDatabaseCount('scan_print_orders', 1);
         $this->assertDatabaseCount('scan_print_parts', 2);
         $this->assertSame(5000, $order->amount_paise);
+        $this->assertSame('portrait', $first->orientation);
+        $this->assertNotSame($first->artifact_id, $second->artifact_id);
+        $this->assertSame(strlen($this->draftPdf()), $first->byte_length);
         $this->assertCount(2, Storage::disk('private')->allFiles('scan-print'));
         $operator = User::factory()->operator([Permission::Jobs, Permission::Billing])->create();
         $this->actingAs($operator);
@@ -293,6 +296,33 @@ class ScanPrintTest extends TestCase
         $this->artisan('scan-print:prune')->assertSuccessful();
         $this->assertCount(0, Storage::disk('private')->allFiles('scan-print'));
         $this->assertNull($second->fresh()->path);
+    }
+
+    public function test_batch_rejects_non_a4_and_changed_artifact(): void
+    {
+        $token = (string) Str::uuid();
+        $this->withSession(['scan_print_token' => $token]);
+        $bad = str_replace('595 842', '612 792', $this->draftPdf());
+        $this->post(route('scan-print.prepare-batch'), [
+            'token' => $token,
+            'consent' => '1',
+            'parts' => [['document' => UploadedFile::fake()->createWithContent('letter.pdf', $bad), 'colour' => 'bw', 'copies' => 1]],
+        ], ['Accept' => 'application/json'])->assertUnprocessable();
+        $this->assertDatabaseCount('scan_print_drafts', 0);
+        $this->assertCount(0, Storage::disk('private')->allFiles('scan-print'));
+
+        $response = $this->post(route('scan-print.prepare-batch'), [
+            'token' => $token,
+            'consent' => '1',
+            'parts' => [['document' => UploadedFile::fake()->createWithContent('a4.pdf', $this->draftPdf()), 'colour' => 'bw', 'copies' => 1]],
+        ], ['Accept' => 'application/json'])->assertOk();
+        $draft = ScanPrintDraft::query()->findOrFail($response->json('id'));
+        Storage::disk('private')->put($draft->path, 'tampered');
+        $this->postJson(route('scan-print.confirm-draft'), ['token' => $token, 'draft_id' => $draft->id, 'approved' => '1', 'payment_method' => 'cash'])->assertConflict();
+        $this->assertDatabaseCount('scan_print_orders', 0);
+        $this->travel(16)->minutes();
+        $this->artisan('scan-print:prune')->assertSuccessful();
+        $this->assertCount(0, Storage::disk('private')->allFiles('scan-print'));
     }
 
     private function draftPdf(): string
