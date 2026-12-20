@@ -38,7 +38,11 @@ class ScanPrintController extends Controller
             $request->session()->put('scan_print_token', $token);
         }
 
-        return view('scan-print.customer', ['token' => $token, 'rates' => $pricing->rates()]);
+        return view('scan-print.customer', [
+            'token' => $token,
+            'rates' => $pricing->rates(),
+            'existingOrder' => ScanPrintOrder::query()->where('public_token', $token)->exists(),
+        ]);
     }
 
     public function store(Request $request, ScanPrintDocument $documents, ScanPrintPricing $pricing): RedirectResponse
@@ -46,6 +50,7 @@ class ScanPrintController extends Controller
         abort_unless(config('scan-print.enabled'), 404);
         $data = $request->validate([
             'token' => ['required', 'uuid'],
+            'pickup_name' => ['nullable', 'string', 'max:40'],
             'document' => ['required', 'file', 'mimetypes:application/pdf,image/jpeg,image/png', 'max:10240'],
             'colour' => ['required', Rule::in(['bw', 'colour'])],
             'first_page' => ['nullable', 'integer', 'min:1', 'max:200'],
@@ -96,6 +101,8 @@ class ScanPrintController extends Controller
         try {
             ScanPrintOrder::query()->create([
                 'public_token' => $token,
+                'guest_reference' => $this->guestReference($request),
+                'pickup_name' => $data['pickup_name'] ?? null,
                 'path' => $path,
                 'mime' => $mime,
                 'pages' => $pages,
@@ -231,6 +238,22 @@ class ScanPrintController extends Controller
         }
 
         return redirect()->route('scan-print.index')->with('scan-print-message', 'Order updated.');
+    }
+
+    private function guestReference(Request $request): string
+    {
+        $reference = $request->session()->get('scan_print_guest_reference');
+        $expires = (int) $request->session()->get('scan_print_guest_expires', 0);
+
+        if (! is_string($reference) || $expires <= now()->timestamp) {
+            $reference = strtoupper(bin2hex(random_bytes(6)));
+            $request->session()->put([
+                'scan_print_guest_reference' => $reference,
+                'scan_print_guest_expires' => now()->addHours(24)->timestamp,
+            ]);
+        }
+
+        return $reference;
     }
 
     private function upiAvailable(): bool

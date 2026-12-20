@@ -32,7 +32,7 @@ class PruneScanPrintOrdersCommand extends Command
                                 throw new \RuntimeException('Could not remove expired print document.');
                             }
 
-                            $locked->update(['path' => null, 'mime' => null, 'purged_at' => now()]);
+                            $locked->update(['path' => null, 'mime' => null, 'guest_reference' => null, 'pickup_name' => null, 'purged_at' => now()]);
                         });
                     } catch (Throwable) {
                         $failed = true;

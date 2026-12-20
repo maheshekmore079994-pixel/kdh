@@ -31,3 +31,12 @@ Normal operation: customer scans one permanent QR, prepares documents, approves 
 5. Private document and agent spool cleanup and 24-hour expiry verified with scheduler; confirm backup excludes customer content. No gateway, no production rollout until CI and actual shop printer tests pass.
 
 Implementation sequence: first UI separation and non-navigating actions; next a proper customer draft/preview/finalization pipeline; then paired print agent with durable attempts and simulator tests, followed by real shop hardware test. These are acceptance requirements, not claims of implementation.
+
+## Guest identification and printer routing
+
+Each order has its existing unique order number and private status token. An optional first name/nickname is a self-declared pickup label, not verified identity. The server generates a random 12-hex-character guest reference in the existing Laravel browser session and reuses it for orders submitted within 24 hours; it is not an authentication credential and must never authorize lookup or download. A fresh browser/session may get a different reference, and a shared browser may group different people. No extra persistent tracking cookie, IP capture, device fingerprint, Aadhaar, phone or email is required. The ordinary server/security logs and session lifecycle are separate. Guest labels are hidden from expired orders and cleared by the document prune command; payment/order audit data is retained under the existing policy. Customer should show the exact order number and status screen at collection. Do not rely on the guest code alone.
+
+Shop printer inventory (reported 20 Dec 2026):
+- Candidate B&W queue: `HP Laser MFP 300` on USB002, matching HP driver; verify with actual A4 test and choose this exact queue only. A second HP WSD queue is visible; avoid dual dispatch.
+- Epson TM-T82 Receipt queues are thermal receipt printers, not A4 colour. Exact Epson A4 colour model/Windows queue is not visible in supplied screenshot. Keep automatic colour routing disabled until installed/confirmed and a physical colour test passes.
+- The agent must map B&W and colour to explicit locally configured, tested Windows queues; reject missing, offline, virtual, receipt or mismatched queues, never fall back to default or silently print colour as monochrome. Manual workflow remains available until verified separately.

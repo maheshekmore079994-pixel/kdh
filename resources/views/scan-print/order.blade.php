@@ -3,6 +3,10 @@
         <h2 class="font-semibold">Order #{{ $order->id }} · ₹{{ number_format($order->amount_paise / 100, 2) }}</h2>
         <p>{{ ucfirst($order->payment_status) }} ({{ strtoupper($order->payment_method) }}) · {{ ucfirst($order->print_status) }}</p>
     </div>
+    <p class="text-sm">{{ $order->created_at->timezone('Asia/Kolkata')->format('d M, h:i A') }}
+        @if ($order->available() && $order->guest_reference) · Guest <span data-guest-reference>{{ $order->guest_reference }}</span>@endif
+        @if ($order->available() && $order->pickup_name) · Pickup: {{ $order->pickup_name }}@endif
+    </p>
     <p>Pages {{ $order->first_page }}–{{ $order->last_page }} of {{ $order->pages }} · {{ $order->copies }} copies · {{ $order->colour === 'bw' ? 'Black & white' : 'Colour' }} · Attempts: {{ $order->print_attempts }}</p>
     @if ($order->available())
         <div class="flex flex-wrap items-center gap-2">

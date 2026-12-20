@@ -50,8 +50,10 @@
         const root = form.closest('[data-scan-print-orders]');
         if (!article || !root || form.method.toLowerCase() !== 'post') return;
         event.preventDefault();
+        event.stopImmediatePropagation();
         if (article.dataset.saving) return;
-        const body = new FormData(form, event.submitter || undefined);
+        const body = new FormData(form);
+        if (event.submitter?.name) body.append(event.submitter.name, event.submitter.value);
         const buttons = [...article.querySelectorAll('button')];
         article.dataset.saving = '1';
         buttons.forEach((button) => { button.disabled = true; });
@@ -85,5 +87,5 @@
             delete article.dataset.saving;
             buttons.forEach((button) => { button.disabled = false; });
         }
-    });
+    }, true);
 })();
