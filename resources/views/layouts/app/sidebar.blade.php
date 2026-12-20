@@ -34,6 +34,7 @@
 
                 @can('jobs')
                     <flux:sidebar.item icon="briefcase" :href="route('jobs.index')" :current="request()->routeIs('jobs.*')" wire:navigate>{{ __('Jobs') }}</flux:sidebar.item>
+                    <flux:sidebar.item icon="printer" :href="route('scan-print.index')" :current="request()->routeIs('scan-print.index')">{{ __('Scan & Print') }}</flux:sidebar.item>
                 @endcan
 
                 @can('customers')

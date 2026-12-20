@@ -3,6 +3,7 @@
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\PrintController;
 use App\Http\Controllers\ReportExportController;
+use App\Http\Controllers\ScanPrintController;
 use App\Livewire\Billing\Invoices;
 use App\Livewire\Billing\InvoiceShow;
 use App\Livewire\Billing\Payments;
@@ -81,3 +82,9 @@ Route::get('enquiries', Enquiries::class)->name('enquiries.index');
 // Documents (private download)
 Route::get('documents/{document}/download', [DocumentController::class, 'download'])
     ->middleware('throttle:60,1')->name('documents.download');
+
+Route::prefix('scan-print')->name('scan-print.')->middleware('can:jobs')->group(function () {
+    Route::get('/', [ScanPrintController::class, 'index'])->name('index');
+    Route::get('/{order}/document', [ScanPrintController::class, 'document'])->middleware('throttle:60,1')->name('document');
+    Route::post('/{order}/action', [ScanPrintController::class, 'action'])->middleware('throttle:60,1')->name('action');
+});

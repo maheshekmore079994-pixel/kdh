@@ -1,0 +1,205 @@
+<?php
+
+namespace Tests\Feature\Tools;
+
+use App\Enums\Permission;
+use App\Models\ScanPrintOrder;
+use App\Models\Service;
+use App\Models\ServiceCategory;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class ScanPrintTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config([
+            'scan-print.enabled' => true,
+            'scan-print.upi_id' => 'shop@example',
+        ]);
+        Storage::fake('private');
+        $category = ServiceCategory::factory()->create(['slug' => 'xerox-printing']);
+        Service::factory()->create(['service_category_id' => $category->id, 'code' => 'KDH-RC-004', 'name' => 'Black & white printing', 'unit' => 'page', 'default_price' => '5.00']);
+        Service::factory()->create(['service_category_id' => $category->id, 'name' => 'Colour printing', 'unit' => 'page', 'default_price' => '10.00']);
+        Service::factory()->create(['service_category_id' => $category->id, 'name' => 'Colour Xerox', 'unit' => 'page', 'default_price' => '3.00']);
+    }
+
+    public function test_public_upload_calculates_price_and_duplicate_submission_is_idempotent(): void
+    {
+        $this->get(route('scan-print.customer'))->assertOk()->assertSessionHas('scan_print_token');
+        $token = (string) session('scan_print_token');
+        $this->post(route('scan-print.store'), $this->payload($token))->assertRedirect(route('scan-print.status', $token));
+        $order = ScanPrintOrder::query()->firstOrFail();
+
+        $this->assertSame(1000, $order->amount_paise);
+        $this->assertSame(1, $order->pages);
+        $this->assertTrue(Storage::disk('private')->exists((string) $order->path));
+        $this->get(route('scan-print.status', $token))->assertOk()->assertSee('10.00')->assertDontSee((string) $order->path);
+        $this->post(route('scan-print.store'), $this->payload($token))->assertRedirect(route('scan-print.status', $token));
+        $this->assertDatabaseCount('scan_print_orders', 1);
+        $this->assertCount(1, Storage::disk('private')->allFiles('scan-print'));
+        $this->get(route('scan-print.document', $order))->assertRedirect(route('login'));
+    }
+
+    public function test_invalid_files_ranges_and_untrusted_tokens_are_rejected(): void
+    {
+        $token = (string) Str::uuid();
+        $this->withSession(['scan_print_token' => $token]);
+        $this->post(route('scan-print.store'), array_replace($this->payload($token), [
+            'document' => UploadedFile::fake()->create('malicious.html', 1, 'text/html'),
+        ]))->assertSessionHasErrors('document');
+        $this->post(route('scan-print.store'), array_replace($this->payload($token), [
+            'last_page' => 2,
+        ]))->assertSessionHasErrors('last_page');
+        $this->post(route('scan-print.store'), $this->payload((string) Str::uuid()))->assertStatus(419);
+        $this->assertDatabaseCount('scan_print_orders', 0);
+    }
+
+    public function test_operator_access_manual_payment_claim_retry_and_completion(): void
+    {
+        $order = $this->createOrder('upi');
+        $unprivileged = User::factory()->operator([Permission::Customers])->create();
+        $this->actingAs($unprivileged)->get(route('scan-print.index'))->assertForbidden();
+        $this->post(route('scan-print.action', $order), ['action' => 'pay'])->assertForbidden();
+        $operator = User::factory()->operator([Permission::Jobs, Permission::Billing])->create();
+        $second = User::factory()->operator([Permission::Jobs, Permission::Billing])->create();
+        $this->actingAs($operator)->get(route('scan-print.index'))->assertOk();
+        $this->get(route('scan-print.document', ['order' => $order, 'print' => 1]))->assertForbidden();
+        $this->post(route('scan-print.action', $order), ['action' => 'start'])->assertSessionHasErrors('order');
+        $this->post(route('scan-print.action', $order), ['action' => 'pay'])->assertSessionHasErrors('reference');
+        $this->post(route('scan-print.action', $order), ['action' => 'pay', 'reference' => '123456789012'])->assertRedirect(route('scan-print.index'));
+        $this->assertSame('paid', $order->fresh()->payment_status);
+        $this->post(route('scan-print.action', $order), ['action' => 'start'])->assertRedirect(route('scan-print.index'));
+        $this->get(route('scan-print.document', ['order' => $order, 'print' => 1]))->assertOk();
+        $this->actingAs($second)->post(route('scan-print.action', $order), ['action' => 'start'])->assertSessionHasErrors('order');
+        $this->get(route('scan-print.document', ['order' => $order, 'print' => 1]))->assertForbidden();
+        $this->post(route('scan-print.action', $order), ['action' => 'complete'])->assertSessionHasErrors('order');
+        $this->actingAs($operator)->post(route('scan-print.action', $order), ['action' => 'fail'])->assertRedirect(route('scan-print.index'));
+        $this->post(route('scan-print.action', $order), ['action' => 'start'])->assertRedirect(route('scan-print.index'));
+        $this->post(route('scan-print.action', $order), ['action' => 'complete'])->assertRedirect(route('scan-print.index'));
+        $this->assertDatabaseHas('scan_print_orders', ['id' => $order->id, 'payment_status' => 'paid', 'print_status' => 'completed', 'print_attempts' => 2]);
+        $this->post(route('scan-print.action', $order), ['action' => 'start'])->assertSessionHasErrors('order');
+    }
+
+    public function test_cash_confirmation_requires_billing_permission_and_expiry_deletes_document(): void
+    {
+        $order = $this->createOrder();
+        $operator = User::factory()->operator([Permission::Jobs])->create();
+        $this->actingAs($operator)->post(route('scan-print.action', $order), ['action' => 'pay'])->assertForbidden();
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin)->post(route('scan-print.action', $order), ['action' => 'pay'])->assertRedirect(route('scan-print.index'));
+        $this->assertDatabaseHas('scan_print_orders', ['id' => $order->id, 'payment_status' => 'paid']);
+        $path = (string) $order->path;
+        $this->travel(24)->hours();
+        $this->get(route('scan-print.document', $order))->assertNotFound();
+        $this->artisan('scan-print:prune')->assertSuccessful();
+        $this->assertFalse(Storage::disk('private')->exists($path));
+        $this->assertNull($order->fresh()->path);
+        $this->artisan('scan-print:prune')->assertSuccessful();
+    }
+
+    public function test_unpaid_order_can_be_cancelled_and_cannot_be_printed(): void
+    {
+        $order = $this->createOrder();
+        $this->actingAs(User::factory()->admin()->create());
+        $this->post(route('scan-print.action', $order), ['action' => 'cancel'])->assertRedirect(route('scan-print.index'));
+        $this->assertDatabaseHas('scan_print_orders', ['id' => $order->id, 'payment_status' => 'pending', 'print_status' => 'cancelled']);
+        $this->post(route('scan-print.action', $order), ['action' => 'pay'])->assertSessionHasErrors('order');
+    }
+
+    public function test_pdf_page_count_is_verified_by_server(): void
+    {
+        $token = (string) Str::uuid();
+        $this->withSession(['scan_print_token' => $token]);
+        $pdf = "%PDF-1.4\n";
+        $objects = [
+            '<< /Type /Catalog /Pages 2 0 R >>',
+            '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>',
+            '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>',
+            '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>',
+        ];
+        $offsets = [];
+        foreach ($objects as $index => $object) {
+            $offsets[] = strlen($pdf);
+            $pdf .= ($index + 1)." 0 obj\n".$object."\nendobj\n";
+        }
+        $xref = strlen($pdf);
+        $pdf .= "xref\n0 5\n0000000000 65535 f \n";
+        foreach ($offsets as $offset) {
+            $pdf .= sprintf("%010d 00000 n \n", $offset);
+        }
+        $pdf .= "trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n".$xref."\n%%EOF\n";
+        $this->post(route('scan-print.store'), array_replace($this->payload($token), [
+            'document' => UploadedFile::fake()->createWithContent('two.pdf', $pdf),
+            'pages' => 1,
+            'amount_paise' => 1,
+        ]))->assertRedirect(route('scan-print.status', $token));
+        $this->assertDatabaseHas('scan_print_orders', ['pages' => 2, 'amount_paise' => 2000]);
+    }
+
+    public function test_master_rate_updates_apply_to_new_orders_only(): void
+    {
+        $oldOrder = $this->createOrder();
+        Service::query()->where('code', 'KDH-RC-004')->update(['default_price' => '7.25']);
+        $this->get(route('scan-print.customer'))->assertOk()->assertSee('₹7.25');
+        $newOrder = $this->createOrder();
+        $this->assertSame(500, $oldOrder->fresh()->unit_paise);
+        $this->assertSame(1000, $oldOrder->fresh()->amount_paise);
+        $this->assertSame(725, $newOrder->unit_paise);
+        $this->assertSame(1450, $newOrder->amount_paise);
+
+        $token = (string) Str::uuid();
+        $this->withSession(['scan_print_token' => $token])->post(route('scan-print.store'), array_replace($this->payload($token), [
+            'colour' => 'colour',
+        ]))->assertRedirect(route('scan-print.status', $token));
+        $this->assertDatabaseHas('scan_print_orders', ['public_token' => $token, 'unit_paise' => 1000, 'amount_paise' => 2000]);
+    }
+
+    public function test_missing_or_inactive_master_rate_never_uses_xerox_or_stale_price(): void
+    {
+        Service::query()->where('name', 'Colour printing')->update(['is_active' => false]);
+        $this->get(route('scan-print.customer'))->assertOk()->assertDontSee('value="colour"', false);
+        $token = (string) Str::uuid();
+        $this->withSession(['scan_print_token' => $token])->post(route('scan-print.store'), array_replace($this->payload($token), [
+            'colour' => 'colour',
+        ]))->assertSessionHasErrors('colour');
+        Service::query()->where('code', 'KDH-RC-004')->update(['unit' => 'pcs']);
+        $this->get(route('scan-print.customer'))->assertOk()->assertSee('Online printing is currently unavailable');
+        $this->post(route('scan-print.store'), $this->payload($token))->assertSessionHasErrors('colour');
+        $this->assertDatabaseCount('scan_print_orders', 0);
+    }
+
+    public function test_disabled_uploads_are_not_available(): void
+    {
+        config(['scan-print.enabled' => false]);
+        $this->get(route('scan-print.customer'))->assertNotFound();
+    }
+
+    /** @return array<string, mixed> */
+    private function payload(string $token, string $method = 'cash'): array
+    {
+        return [
+            'token' => $token,
+            'document' => UploadedFile::fake()->createWithContent('sample.png', (string) base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=')),
+            'colour' => 'bw',
+            'copies' => 2,
+            'payment_method' => $method,
+            'consent' => '1',
+        ];
+    }
+
+    private function createOrder(string $method = 'cash'): ScanPrintOrder
+    {
+        $token = (string) Str::uuid();
+        $this->withSession(['scan_print_token' => $token])->post(route('scan-print.store'), $this->payload($token, $method))->assertRedirect();
+
+        return ScanPrintOrder::query()->where('public_token', $token)->firstOrFail();
+    }
+}

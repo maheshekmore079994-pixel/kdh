@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ScanPrintController;
 use App\Http\Controllers\SetupController;
 use App\Http\Controllers\Site\EnquiryController;
 use App\Http\Controllers\Site\PageController;
@@ -34,3 +35,10 @@ require __DIR__.'/settings.php';
 */
 Route::get('/setup', [SetupController::class, 'show'])->name('setup');
 Route::post('/setup', [SetupController::class, 'store'])->middleware('throttle:5,1')->name('setup.store');
+
+Route::prefix('scan-print')->name('scan-print.')->group(function () {
+    Route::get('/', [ScanPrintController::class, 'customer'])->name('customer');
+    Route::post('/', [ScanPrintController::class, 'store'])->middleware('throttle:5,1')->name('store');
+    Route::post('/new', [ScanPrintController::class, 'newOrder'])->name('new');
+    Route::get('/status/{token}', [ScanPrintController::class, 'status'])->whereUuid('token')->middleware('throttle:60,1')->name('status');
+});
