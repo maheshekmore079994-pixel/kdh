@@ -60,7 +60,7 @@
         const status = article.querySelector('[data-card-message]');
         status.textContent = 'Updating order #' + article.dataset.orderId + '…';
         try {
-            const response = await fetch(form.action, {
+            const response = await fetch(form.getAttribute('action'), {
                 method: 'POST',
                 body,
                 headers: { Accept: 'application/json' },
