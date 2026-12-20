@@ -14,7 +14,7 @@ class ScanPrintDocument
         if ($mime !== 'application/pdf') {
             $size = @getimagesize($file->getPathname());
 
-            if ($size === false || ($size['mime'] ?? '') !== $mime || $size[0] * $size[1] > 20000000) {
+            if ($size === false || $size['mime'] !== $mime || $size[0] * $size[1] > 20000000) {
                 throw ValidationException::withMessages(['document' => 'Invalid or oversized image.']);
             }
 
