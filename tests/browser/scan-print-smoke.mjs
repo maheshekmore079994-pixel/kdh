@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -78,7 +78,7 @@ async function waitFor(expression, label, timeout = 20_000) {
 
 async function navigate(url) {
     await send('Page.navigate', { url });
-    await waitFor("document.readyState === 'complete'", `loading ${url}`);
+    await waitFor(`location.href === ${JSON.stringify(url)} && document.readyState === 'complete'`, `loading ${url}`);
 }
 
 async function setViewport(width, height) {
@@ -91,10 +91,17 @@ async function setValue(selector, value, eventName = 'change') {
 }
 
 async function setFiles(file) {
-    const { root } = await send('DOM.getDocument', { depth: -1, pierce: true });
-    const { nodeId } = await send('DOM.querySelector', { nodeId: root.nodeId, selector: 'input[name=document]' });
-    assert.ok(nodeId);
-    await send('DOM.setFileInputFiles', { nodeId, files: [file] });
+    const bytes = (await readFile(file)).toString('base64');
+    const name = path.basename(file);
+    const mime = name.endsWith('.pdf') ? 'application/pdf' : 'image/png';
+    await evaluate(`(() => {
+        const data = new DataTransfer();
+        const bytes = Uint8Array.from(atob(${JSON.stringify(bytes)}), c => c.charCodeAt(0));
+        data.items.add(new File([bytes], ${JSON.stringify(name)}, {type: ${JSON.stringify(mime)}}));
+        const input = document.querySelector('input[name=document]');
+        input.files = data.files;
+        input.dispatchEvent(new Event('change', {bubbles:true}));
+    })()`);
 }
 
 function twoPagePdf() {
