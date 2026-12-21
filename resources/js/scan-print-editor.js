@@ -13,7 +13,9 @@ if (root) {
     const previewMessage = $('[data-preview-message]');
     const prepareButton = $('[data-prepare-button]');
     const confirmButton = $('[data-confirm-button]');
-    const approved = $('[data-approved]');
+    const editDialog = $('[data-edit-dialog]');
+    const editContent = $('[data-edit-content]');
+    let editing = null;
     let busy = false, draft = null, pageNumber = 1, loadedPreview = false;
     const maxFile = 10 * 1024 * 1024;
     const make = (tag, text, className) => {
@@ -24,16 +26,18 @@ if (root) {
     };
     function sync() {
         prepareButton.disabled = busy || items.length === 0 || !$('[data-consent]').checked;
-        confirmButton.disabled = busy || !draft || !loadedPreview || !approved.checked;
+        confirmButton.disabled = busy || !draft || !loadedPreview;
         $('[data-files]').disabled = busy;
         $('[data-colour]').disabled = busy;
         $('[data-copies]').disabled = busy;
         $('[data-consent]').disabled = busy;
         list.querySelectorAll('input,select,button').forEach(el => { el.disabled = busy; });
+        $('[data-settings]').hidden = items.length === 0;
+        $('[data-add-label]').textContent = items.length ? 'Add more files' : 'Choose files';
+        updateEstimate();
     }
     function invalidate() {
         draft = null;
-        approved.checked = false;
         loadedPreview = false;
         sync();
     }
@@ -42,120 +46,178 @@ if (root) {
         wrapper.append(make('span', label), input);
         parent.append(wrapper);
     }
+    function pagesFor(item) {
+        return item.kind === 'pdf' ? parsePages(item.range, item.count).length : 1;
+    }
+    function money(paise) {
+        return '₹' + (paise / 100).toFixed(2);
+    }
+    function updateEstimate() {
+        try {
+            let sheets = 0, amount = 0;
+            for (const item of items) {
+                if (!Number.isInteger(item.copies) || item.copies < 1 || item.copies > 20) throw new Error('Invalid copies');
+                const count = pagesFor(item) * item.copies;
+                const rate = Number([...$('[data-colour]').options].find(o => o.value === item.colour)?.dataset.rate);
+                if (!Number.isFinite(rate)) throw new Error('Unavailable rate');
+                sheets += count; amount += rate * count;
+            }
+            $('[data-estimate]').textContent = money(amount);
+            $('[data-sheet-count]').textContent = sheets + (sheets === 1 ? ' sheet' : ' sheets') + ' · A4';
+        } catch {
+            $('[data-estimate]').textContent = 'Check settings';
+            $('[data-sheet-count]').textContent = '';
+        }
+    }
+    function button(label, cb, className = 'rounded-lg border border-zinc-300 px-3 py-2 text-sm font-medium') {
+        const el = make('button', label, className);
+        el.type = 'button';
+        el.addEventListener('click', cb);
+        return el;
+    }
     function render() {
         list.replaceChildren();
         items.forEach((item, idx) => {
-            const card = make('article', '', 'min-w-0 rounded-lg border border-zinc-300 p-3 space-y-3');
+            const card = make('article', '', 'flex min-w-0 items-center gap-3 py-3');
             card.dataset.document = String(idx);
-            card.append(make('h3', item.file.name, 'break-all font-semibold'), make('p', item.kind === 'pdf' ? item.count + ' PDF page(s)' : 'Image · 1 page', 'text-xs text-zinc-600'));
-            const actions = make('div', '', 'flex flex-wrap gap-2');
-            for (const [label, cb] of [
-                ['Move up', () => { if (idx > 0) [items[idx-1], items[idx]] = [items[idx], items[idx-1]]; }],
-                ['Move down', () => { if (idx < items.length-1) [items[idx+1], items[idx]] = [items[idx], items[idx+1]]; }],
-                ['Remove', () => items.splice(idx, 1)],
-                ['Rotate 90°', () => { item.rotation = (item.rotation + 90) % 360; }],
-                ['Reset edits', () => { item.rotation = 0; item.crop = [0,0,0,0]; item.range = ''; item.landscape = false; }],
-            ]) {
-                const button = make('button', label, 'rounded border px-2 py-1 text-xs');
-                button.type = 'button';
-                if (label === 'Rotate 90°') button.dataset.rotate = '';
-                button.addEventListener('click', () => { cb(); invalidate(); render(); });
-                actions.append(button);
+            const thumb = make('div', item.kind === 'pdf' ? 'PDF' : '', 'flex h-14 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-zinc-100 text-xs font-bold text-zinc-600');
+            if (item.thumbnail) {
+                const img = make('img', '', 'h-full w-full object-contain');
+                img.alt = ''; img.src = item.thumbnail; thumb.append(img);
             }
-            card.append(actions, make('p', 'Rotation: ' + item.rotation + '° clockwise', 'text-sm'));
-            const grid = make('div', '', 'grid grid-cols-1 gap-2 sm:grid-cols-2');
-            if (item.kind === 'pdf') {
-                const range = make('input', '', 'w-full rounded border p-2');
-                range.placeholder = 'All pages (e.g. 1,3-5)';
-                range.value = item.range;
-                range.dataset.pageRange = '';
-                range.addEventListener('input', () => { item.range = range.value; invalidate(); });
-                field(grid, 'Pages to print', range);
-            }
-            const mode = $('[data-colour]').cloneNode(true);
-            delete mode.dataset.colour;
-            mode.dataset.itemColour = '';
-            mode.value = item.colour;
-            mode.addEventListener('change', () => { item.colour = mode.value; invalidate(); });
-            field(grid, 'Print type', mode);
-            const copies = make('input', '', 'w-full rounded border p-2');
-            copies.type = 'number'; copies.min = '1'; copies.max = '20'; copies.value = String(item.copies);
-            copies.dataset.itemCopies = '';
-            copies.addEventListener('input', () => { item.copies = Number(copies.value); invalidate(); });
-            field(grid, 'Copies', copies);
-            const orientation = make('select', '', 'w-full rounded border p-2');
-            for (const [v,t] of [['portrait','Portrait'],['landscape','Landscape']]) {
-                const option = make('option',t); option.value=v; orientation.append(option);
-            }
-            orientation.value = item.landscape ? 'landscape' : 'portrait';
-            orientation.addEventListener('change', () => { item.landscape = orientation.value === 'landscape'; invalidate(); });
-            field(grid, 'Paper orientation', orientation);
-            card.append(grid);
-            const cropGrid = make('div', '', 'grid grid-cols-2 gap-2 sm:grid-cols-4');
-            card.append(make('p', 'Crop edges (%) before rotation · applies to selected pages', 'text-xs font-medium'));
-            ['Top','Right','Bottom','Left'].forEach((side, i) => {
-                const input = make('input', '', 'w-full min-w-0 rounded border p-2');
-                input.type='number'; input.min='0'; input.max='80'; input.step='1'; input.value=String(item.crop[i]);
-                input.dataset.crop = side.toLowerCase();
-                input.addEventListener('input', () => { item.crop[i] = input.value === '' ? 0 : Number(input.value); invalidate(); });
-                field(cropGrid, side, input);
-            });
-            card.append(cropGrid);
-            if (item.kind === 'image') addCropPreview(card, item, cropGrid);
-            list.append(card);
+            const info = make('div', '', 'min-w-0 flex-1');
+            let pages;
+            try { pages = pagesFor(item); } catch { pages = '?'; }
+            info.append(make('h3', item.file.name, 'break-words text-sm font-semibold'), make('p', pages+' page'+(pages===1?'':'s')+' · '+(item.colour==='bw'?'B&W':'Colour')+' · '+item.copies+' cop'+(item.copies===1?'y':'ies'), 'mt-1 text-xs text-zinc-600'));
+            const controls = make('div', '', 'flex shrink-0 flex-col items-end gap-2 sm:flex-row sm:items-center');
+            const edit = button('Edit', () => openEdit(item), 'rounded-lg bg-zinc-100 px-3 py-2 text-sm font-semibold text-blue-800');
+            edit.dataset.editItem = '';
+            const remove = button('Remove', () => { items.splice(idx,1); invalidate(); render(); }, 'rounded px-2 py-2 text-xs text-zinc-600');
+            remove.setAttribute('aria-label','Remove '+item.file.name);
+            controls.append(edit,remove);
+            card.append(thumb,info,controls); list.append(card);
         });
         sync();
     }
-    // A local preview of the original image; drag a new crop rectangle, or use numeric edges.
-    function addCropPreview(card, item, cropGrid) {
-        const canvas = make('canvas', '', 'block w-full max-w-md mx-auto rounded border bg-zinc-100 touch-none cursor-crosshair');
-        canvas.dataset.cropCanvas = '';
-        canvas.setAttribute('aria-label', 'Drag a crop rectangle. Numeric crop fields are also available.');
-        const caption = make('p', 'Drag across the image to select a crop rectangle, before rotation.', 'text-xs text-zinc-600');
-        card.append(caption, canvas);
-        let source, anchor = null;
-        function draw() {
-            if (!source) return;
-            const ctx = canvas.getContext('2d');
-            const w = canvas.width, h = canvas.height;
-            ctx.clearRect(0, 0, w, h);
-            ctx.drawImage(source, 0, 0, w, h);
-            const [t,r,b,l] = item.crop.map(Number);
-            ctx.fillStyle = 'rgba(0,0,0,.5)';
-            ctx.fillRect(0, 0, w, h*t/100);
-            ctx.fillRect(0, h*(1-b/100), w, h*b/100);
-            ctx.fillRect(0, h*t/100, w*l/100, h*(1-(t+b)/100));
-            ctx.fillRect(w*(1-r/100), h*t/100, w*r/100, h*(1-(t+b)/100));
-            ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2;
-            ctx.strokeRect(w*l/100, h*t/100, w*(1-(l+r)/100), h*(1-(t+b)/100));
-        }
-        loadImage(item.file).then(img => {
-            if (!canvas.isConnected) return;
-            source = img;
-            const scale = Math.min(1, 640 / Math.max(img.naturalWidth,img.naturalHeight));
-            canvas.width = Math.max(1,Math.round(img.naturalWidth*scale));
-            canvas.height = Math.max(1,Math.round(img.naturalHeight*scale));
-            draw();
-        }).catch(() => { caption.textContent = 'Interactive image crop unavailable. Use the crop fields.'; });
-        function point(event) {
-            const rect = canvas.getBoundingClientRect();
-            return [Math.min(100,Math.max(0,(event.clientX-rect.left)/rect.width*100)),Math.min(100,Math.max(0,(event.clientY-rect.top)/rect.height*100))];
-        }
-        canvas.addEventListener('pointerdown', event => {
-            if (busy || !source || !event.isPrimary) return;
-            anchor = point(event); canvas.setPointerCapture(event.pointerId);
+    function openEdit(item) {
+        if (busy) return;
+        editing = item;
+        renderEdit();
+        editDialog.showModal();
+    }
+    function renderEdit() {
+        const item = editing;
+        if (!item) return;
+        editContent.replaceChildren();
+        editContent.append(make('p',item.file.name,'break-words text-sm font-medium text-zinc-700'));
+        const actions = make('div','','flex flex-wrap gap-2');
+        const rotate = button('Rotate 90°',() => { item.rotation=(item.rotation+90)%360; invalidate(); renderEdit(); });
+        rotate.dataset.rotate = '';
+        actions.append(rotate);
+        const cropGrid = make('div','','grid grid-cols-2 gap-2');
+        const cropDetails = make('details','','rounded-lg border border-zinc-200 p-3');
+        cropDetails.append(make('summary',item.kind==='pdf'?'Advanced PDF crop (optional)':'Precise crop (optional)','cursor-pointer text-sm font-medium'),make('p','Crop edges (%), before rotation. For PDFs, applies to selected pages.','mt-2 text-xs text-zinc-600'),cropGrid);
+        ['Top','Right','Bottom','Left'].forEach((side,i)=>{
+            const input=make('input','','w-full min-w-0 rounded-lg border p-2');
+            input.type='number'; input.min='0';input.max='80';input.step='1';input.value=String(item.crop[i]);
+            input.dataset.crop=side.toLowerCase();
+            input.addEventListener('input',()=>{item.crop[i]=input.value===''?0:Number(input.value);invalidate();});
+            field(cropGrid,side,input);
         });
-        canvas.addEventListener('pointermove', event => {
-            if (!anchor || !event.isPrimary || busy) return;
-            const [x,y] = point(event);
-            const left=Math.min(x,anchor[0]),right=100-Math.max(x,anchor[0]),top=Math.min(y,anchor[1]),bottom=100-Math.max(y,anchor[1]);
-            if (left+right>=90 || top+bottom>=90 || Math.max(left,right,top,bottom)>80) return;
-            item.crop=[top,right,bottom,left].map(v=>Math.round(v));
+        if (item.kind==='image') {
+            addCropPreview(editContent,item,cropGrid,actions);
+        } else {
+            editContent.append(make('p','Choose pages or rotate here. Check the actual PDF on the review screen.','rounded-lg bg-zinc-100 p-3 text-sm text-zinc-600'));
+        }
+        const reset=button('Reset edits',()=>{item.rotation=0;item.crop=[0,0,0,0];item.range='';item.landscape=false;invalidate();renderEdit();});
+        actions.append(reset);
+        editContent.append(actions);
+        const grid=make('div','','grid gap-3 sm:grid-cols-2');
+        if(item.kind==='pdf'){
+            const range=make('input','','w-full rounded-lg border p-3');
+            range.placeholder='All pages (e.g. 1,3-5)';range.value=item.range;range.dataset.pageRange='';
+            range.addEventListener('input',()=>{item.range=range.value;invalidate();});
+            field(grid,'Pages to print',range);
+        }
+        const orientation=make('select','','w-full rounded-lg border p-3');
+        for(const [v,t] of [['portrait','Portrait'],['landscape','Landscape']]){const option=make('option',t);option.value=v;orientation.append(option);}
+        orientation.value=item.landscape?'landscape':'portrait';
+        orientation.addEventListener('change',()=>{item.landscape=orientation.value==='landscape';invalidate();});
+        field(grid,'Paper orientation',orientation);
+        const mode=$('[data-colour]').cloneNode(true);
+        delete mode.dataset.colour;mode.dataset.itemColour='';mode.value=item.colour;
+        mode.addEventListener('change',()=>{item.colour=mode.value;invalidate();});
+        field(grid,'Print type (this file)',mode);
+        const copies=make('input','','w-full rounded-lg border p-3');
+        copies.type='number';copies.min='1';copies.max='20';copies.value=String(item.copies);copies.dataset.itemCopies='';
+        copies.addEventListener('input',()=>{item.copies=Number(copies.value);invalidate();});
+        field(grid,'Copies (this file)',copies);
+        editContent.append(grid);
+        const reorder=make('div','','flex flex-wrap gap-2');
+        const idx=items.indexOf(item);
+        if(idx>0)reorder.append(button('Move earlier',()=>{[items[idx-1],items[idx]]=[items[idx],items[idx-1]];invalidate();renderEdit();}));
+        if(idx<items.length-1)reorder.append(button('Move later',()=>{[items[idx+1],items[idx]]=[items[idx],items[idx+1]];invalidate();renderEdit();}));
+        editContent.append(reorder,cropDetails);
+    }
+    $('[data-edit-done]').addEventListener('click',()=>editDialog.close());
+    editDialog.addEventListener('close',()=>{editing=null;editContent.replaceChildren();render();});
+    // The normal preview shows the edited image; dragging is enabled only in explicit crop mode.
+    function addCropPreview(card,item,cropGrid,actions) {
+        const canvas=make('canvas','','mx-auto block max-h-[45dvh] max-w-full rounded border border-zinc-200 bg-white object-contain');
+        canvas.dataset.cropCanvas='';
+        canvas.setAttribute('aria-label','Image preview');
+        const caption=make('p','Edits shown here.','text-center text-xs text-zinc-600');
+        card.append(canvas,caption);
+        let source,anchor=null,cropping=false;
+        const cropButton=button('Crop',()=>{cropping=!cropping;anchor=null;cropButton.textContent=cropping?'Apply crop':'Crop';canvas.style.touchAction=cropping?'none':'auto';canvas.style.cursor=cropping?'crosshair':'default';draw();});
+        cropButton.dataset.cropToggle='';
+        actions.append(cropButton);
+        function draw(){
+            if(!source)return;
+            const [t,r,b,l]=item.crop.map(Number);
+            const valid=[t,r,b,l].every(v=>Number.isFinite(v)&&v>=0&&v<=80)&&t+b<90&&l+r<90;
+            const sw=source.naturalWidth,sh=source.naturalHeight;
+            const x=valid?sw*l/100:0,y=valid?sh*t/100:0,cw=valid?sw*(1-(l+r)/100):sw,ch=valid?sh*(1-(t+b)/100):sh;
+            const scale=Math.min(1,640/Math.max(cropping?sw:cw,cropping?sh:ch));
+            const turn=!cropping&&item.rotation%180!==0;
+            canvas.width=Math.max(1,Math.round((cropping?sw:turn?ch:cw)*scale));
+            canvas.height=Math.max(1,Math.round((cropping?sh:turn?cw:ch)*scale));
+            const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
+            ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);
+            if(cropping){
+                ctx.drawImage(source,0,0,w,h);
+                if(valid){
+                    ctx.fillStyle='rgba(0,0,0,.45)';
+                    ctx.fillRect(0,0,w,h*t/100);ctx.fillRect(0,h*(1-b/100),w,h*b/100);
+                    ctx.fillRect(0,h*t/100,w*l/100,h*(1-(t+b)/100));ctx.fillRect(w*(1-r/100),h*t/100,w*r/100,h*(1-(t+b)/100));
+                    ctx.strokeStyle='#2563eb';ctx.lineWidth=2;ctx.strokeRect(w*l/100,h*t/100,w*(1-(l+r)/100),h*(1-(t+b)/100));
+                }
+            }else{
+                ctx.translate(w/2,h/2);ctx.rotate(item.rotation*Math.PI/180);
+                ctx.drawImage(source,x,y,cw,ch,-cw*scale/2,-ch*scale/2,cw*scale,ch*scale);
+            }
+            caption.textContent=valid?(cropping?'Drag around the area to keep, then tap Apply crop.':'Edited image · final A4 preview on Review prints.'):'Invalid crop. Reset edits or adjust the crop.';
+        }
+        loadImage(item.file).then(img=>{if(!canvas.isConnected)return;source=img;draw();}).catch(()=>{caption.textContent='Image preview unavailable.';});
+        function point(event){const rect=canvas.getBoundingClientRect();return [Math.min(100,Math.max(0,(event.clientX-rect.left)/rect.width*100)),Math.min(100,Math.max(0,(event.clientY-rect.top)/rect.height*100))];}
+        canvas.addEventListener('pointerdown',event=>{if(busy||!source||!cropping||!event.isPrimary)return;anchor=point(event);canvas.setPointerCapture(event.pointerId);});
+        canvas.addEventListener('pointermove',event=>{
+            if(!anchor||!event.isPrimary||busy||!cropping)return;
+            const [x,y]=point(event);
+            const l=Math.min(x,anchor[0]),r=100-Math.max(x,anchor[0]),t=Math.min(y,anchor[1]),b=100-Math.max(y,anchor[1]);
+            if(l+r>=90||t+b>=90||Math.max(l,r,t,b)>80)return;
+            item.crop=[t,r,b,l].map(v=>Math.round(v));
             cropGrid.querySelectorAll('input').forEach((input,i)=>{input.value=String(item.crop[i]);});
-            invalidate(); draw();
+            invalidate();draw();
         });
-        for (const name of ['pointerup','pointercancel','lostpointercapture']) canvas.addEventListener(name,()=>{anchor=null;});
-        cropGrid.addEventListener('input', draw);
+        for(const name of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(name,()=>{anchor=null;});
+        cropGrid.addEventListener('input',draw);
+    }
+    function thumbnail(img) {
+        const scale=Math.min(1,120/Math.max(img.naturalWidth,img.naturalHeight));
+        const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+        const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+        return canvas.toDataURL('image/jpeg',0.8);
     }
     async function loadImage(file) {
         const url = URL.createObjectURL(file);
@@ -181,16 +243,16 @@ if (root) {
             for (const file of files) {
                 if (!file.size || file.size > maxFile) throw new Error('Each file must be below 10 MB.');
                 const ext = file.name.toLowerCase().split('.').pop();
-                let kind, count;
+                let kind, count, thumb;
                 if (ext === 'pdf') {
                     kind = 'pdf';
                     const pdf = await PDFDocument.load(await file.arrayBuffer());
                     count = pdf.getPageCount();
                     if (count < 1 || count > 200) throw new Error('PDF must contain 1–200 pages.');
                 } else if (['jpg', 'jpeg', 'png'].includes(ext)) {
-                    kind = 'image'; count = 1; await loadImage(file);
+                    kind = 'image'; count = 1; thumb=thumbnail(await loadImage(file));
                 } else throw new Error('Choose only PDF, JPG or PNG.');
-                added.push({file,kind,count,range:'',rotation:0,landscape:false,crop:[0,0,0,0],colour:$('[data-colour]').value,copies:Number($('[data-copies]').value)});
+                added.push({file,kind,count,thumbnail:thumb,range:'',rotation:0,landscape:false,crop:[0,0,0,0],colour:$('[data-colour]').value,copies:Number($('[data-copies]').value)});
             }
             items.push(...added); invalidate(); notice.textContent = items.length + ' document(s) added.';
         } catch(error) { notice.textContent = error.message || 'Unable to read documents.'; }
@@ -259,7 +321,7 @@ if (root) {
     }
     function showPage() {
         if (!draft) return;
-        loadedPreview=false; approved.checked=false; sync();
+        loadedPreview=false; sync();
         previewImage.hidden=true;
         previewMessage.textContent='Loading page…';
         $('[data-preview-position]').textContent=pageNumber+' / '+draft.pages;
@@ -303,9 +365,8 @@ if (root) {
     $('[data-close-preview]').addEventListener('click',()=>{if(!busy)dialog.close();});
     dialog.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
     dialog.addEventListener('close',()=>{previewImage.onload=null;previewImage.onerror=null;previewImage.removeAttribute('src');invalidate();});
-    approved.addEventListener('change',sync);
     confirmButton.addEventListener('click',async()=>{
-        if(busy||!draft||!loadedPreview||!approved.checked)return;
+        if(busy||!draft||!loadedPreview)return;
         busy=true;sync();previewMessage.textContent='Confirming order…';
         try {
             const body=new FormData();
