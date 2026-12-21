@@ -181,6 +181,8 @@ try {
     } const input=document.querySelector('[data-files]'); input.files=data.files;input.dispatchEvent(new Event('change',{bubbles:true}));})()`);
     await waitFor("document.querySelectorAll('[data-document]').length===2", 'two selected documents');
     assert.equal(await evaluate("document.querySelectorAll('[data-crop]').length"), 0, 'No technical crop controls in default file list');
+    assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), true, 'File list must fit mobile width');
+    assert.ok(await evaluate("[...document.querySelectorAll('[data-document]')].every(row => row.getBoundingClientRect().height < 110)"), 'Compact document rows');
     assert.match(await evaluate("document.querySelector('[data-estimate]').textContent"), /₹15\.00/);
     await evaluate("document.querySelectorAll('[data-edit-item]')[0].click()");
     await waitFor("document.querySelector('[data-edit-dialog]').open", 'PDF options');

@@ -14,6 +14,12 @@
         <img src="{{ asset('images/brand/kdh-master-emblem.webp') }}" class="h-14 w-14 object-contain" alt="Khadavli Digital Hub">
         <div><h1 class="text-2xl font-bold">Scan &amp; Print</h1><p class="text-sm text-zinc-600">Khadavli Digital Hub · A4 prints</p></div>
     </div>
+    @if ($rates['bw'] !== null || $rates['colour'] !== null)
+        <div class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-zinc-600">
+            @if ($rates['bw'] !== null)<span>B&amp;W <strong class="text-zinc-900">₹{{ number_format($rates['bw'] / 100, 2) }}</strong>/page</span>@endif
+            @if ($rates['colour'] !== null)<span>Colour <strong class="text-zinc-900">₹{{ number_format($rates['colour'] / 100, 2) }}</strong>/page</span>@endif
+        </div>
+    @endif
     @if ($existingOrder)
         <div class="rounded-xl bg-white p-5">
             <a class="font-semibold underline" href="{{ route('scan-print.status', $token) }}">View your current order</a>
@@ -52,9 +58,9 @@
                 <label class="flex items-start gap-2 text-sm"><input data-consent type="checkbox" class="mt-1"> I agree that KDH may process my files for printing. Unconfirmed previews expire in 15 minutes and submitted files within 24 hours.</label>
                 <button type="button" data-prepare-button disabled class="w-full rounded-xl bg-blue-700 px-4 py-3 font-semibold text-white disabled:opacity-50">Review prints</button>
             </div>
-            <dialog data-edit-dialog class="m-auto max-h-[92dvh] w-[min(96vw,34rem)] overflow-auto rounded-2xl bg-white p-4 text-zinc-900 shadow-xl backdrop:bg-black/60">
+            <dialog data-edit-dialog aria-labelledby="edit-document-title" class="m-auto max-h-[92dvh] w-[min(96vw,34rem)] overflow-auto rounded-2xl bg-white p-4 text-zinc-900 shadow-xl backdrop:bg-black/60">
                 <div class="flex items-center justify-between gap-3">
-                    <h2 class="text-lg font-bold">Edit document</h2>
+                    <h2 id="edit-document-title" class="text-lg font-bold">Edit document</h2>
                     <button type="button" data-edit-done class="rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white">Done</button>
                 </div>
                 <div data-edit-content class="mt-3 space-y-3"></div>
