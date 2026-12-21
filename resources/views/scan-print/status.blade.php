@@ -25,14 +25,14 @@
             <p>{{ $order->parts->sum(fn ($part) => $part->pages * $part->copies) }} printed sheets · {{ $order->parts->count() }} documents</p>
             <ul class="grid gap-1 text-sm">
                 @foreach ($order->parts as $part)
-                    <li>Document {{ $part->position }}: {{ $part->pages }} pages × {{ $part->copies }} copies · {{ $part->colour === 'bw' ? 'Black & white' : 'Colour' }} · {{ ucfirst($part->print_status) }}</li>
+                    <li>Document {{ $part->position }}: {{ $part->pages }} pages × {{ $part->copies }} copies · {{ $part->colour === 'bw' ? 'Black & white' : 'Colour' }} · {{ $order->dispatch_mode === 'agent' && $part->print_status === 'completed' ? 'Printer reported printed / resolved' : ucfirst($part->print_status) }}</li>
                 @endforeach
             </ul>
         @else
         <p>{{ $order->last_page - $order->first_page + 1 }} pages × {{ $order->copies }} copies · {{ $order->colour === 'bw' ? 'Black & white' : 'Colour' }}</p>
         @endif
         <p>Payment: <strong>{{ ucfirst($order->payment_status) }}</strong></p>
-        <p>Printing: <strong>{{ ucfirst($order->print_status) }}</strong></p>
+        <p>Printing: <strong>{{ $order->dispatch_mode === 'agent' && $order->print_status === 'completed' ? 'Printer reported printed — collect at counter' : ucfirst($order->print_status) }}</strong></p>
         @if (! $order->available())
             <p>Document expired. Contact the operator if payment was made.</p>
         @elseif ($order->payment_status === 'pending' && $order->print_status === 'queued')

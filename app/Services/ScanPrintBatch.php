@@ -6,6 +6,7 @@ use App\Models\ScanPrintDraft;
 use App\Models\ScanPrintOrder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -18,6 +19,21 @@ class ScanPrintBatch
     /** @param array<int, array<string, mixed>> $items */
     public function prepare(string $token, array $items): ScanPrintDraft
     {
+        $temporary = [];
+
+        try {
+            return $this->prepareParts($token, $items, $temporary);
+        } finally {
+            File::delete($temporary);
+        }
+    }
+
+    /**
+     * @param  array<int, array<string,mixed>>  $items
+     * @param  array<int,string>  $temporary
+     */
+    private function prepareParts(string $token, array $items, array &$temporary): ScanPrintDraft
+    {
         $rates = $this->pricing->rates();
         $parts = [];
         $pages = $impressions = $bytes = 0;
@@ -25,6 +41,16 @@ class ScanPrintBatch
         foreach (array_values($items) as $index => $item) {
             $file = $item['document'];
             abort_unless($file instanceof UploadedFile, 422);
+            $regenerated = false;
+            if (config('print-agent.prepare_artifacts')) {
+                abort_unless(Storage::disk('private')->makeDirectory('scan-print/agent-tmp'), 503);
+                $output = tempnam(Storage::disk('private')->path('scan-print/agent-tmp'), 'kdh-print-');
+                abort_if($output === false, 503);
+                $temporary[] = $output;
+                abort_unless(dirname($output) === Storage::disk('private')->path('scan-print/agent-tmp'), 503);
+                $file = app(PrintAgentArtifacts::class)->regenerate($file, $output);
+                $regenerated = true;
+            }
             $colour = (string) $item['colour'];
             $copies = (int) $item['copies'];
             $rate = $rates[$colour === 'bw' ? 'bw' : 'colour'];
@@ -44,6 +70,7 @@ class ScanPrintBatch
                 'file' => $file,
                 'position' => $index + 1,
                 'artifact_id' => (string) Str::uuid(),
+                'agent_ready' => $regenerated,
                 'byte_length' => (int) $file->getSize(),
                 'orientation' => $inspection['orientation'],
                 'pages' => $count,

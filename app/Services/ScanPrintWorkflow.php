@@ -55,14 +55,19 @@ class ScanPrintWorkflow
 
         if ($action === 'pay' && $partId === null && $order->available() && $order->payment_status === 'pending' && $order->print_status === 'queued'
             && $parts->isNotEmpty() && $parts->every(fn (ScanPrintPart $part): bool => $part->path !== null && Storage::disk('private')->exists($part->path))) {
-            $order->update($this->payment($order, $operator, $reference));
+            $release = config('print-agent.api_enabled') && config('print-agent.auto_release')
+                && $parts->every(fn (ScanPrintPart $part): bool => $part->agent_ready)
+                && DB::table('print_agent_devices')->where('shop_slot', 1)->whereNotNull('token_hash')->whereNull('revoked_at')->where('automatic_enabled', true)->exists();
+            $order->update(array_merge($this->payment($order, $operator, $reference), ['dispatch_mode' => $release ? 'agent' : 'manual']));
             $valid = true;
         } elseif ($action === 'cancel' && $partId === null && $order->payment_status === 'pending' && $order->print_status === 'queued') {
             $order->parts()->update(['print_status' => 'cancelled']);
             $order->update(['print_status' => 'cancelled']);
             $valid = true;
         } elseif ($next instanceof ScanPrintPart && $partId === $next->id && $order->payment_status === 'paid') {
-            if ($action === 'start' && $order->available() && in_array($next->print_status, ['queued', 'failed'], true)
+            if ($order->dispatch_mode === 'agent') {
+                $valid = $this->resolveAgentPart($order, $next, $action);
+            } elseif ($action === 'start' && $order->available() && in_array($next->print_status, ['queued', 'failed'], true)
                 && $next->path !== null && Storage::disk('private')->exists($next->path)) {
                 $next->update(['print_status' => 'printing', 'printing_by' => $operator->id, 'print_attempts' => $next->print_attempts + 1]);
                 $order->update(['print_status' => 'printing', 'printing_by' => $operator->id, 'print_attempts' => $order->print_attempts + 1]);
@@ -85,6 +90,30 @@ class ScanPrintWorkflow
             'print_status' => $order->print_status,
             'print_attempts' => $order->print_attempts,
         ]);
+    }
+
+    private function resolveAgentPart(ScanPrintOrder $order, ScanPrintPart $part, string $action): bool
+    {
+        if (! in_array($action, ['resolve-complete', 'resolve-retry'], true) || $part->print_status !== 'failed') {
+            return false;
+        }
+        $attempt = DB::table('print_agent_attempts')->where('part_id', $part->id)->latest('attempt_number')->lockForUpdate()->first();
+        if ($attempt === null || ! in_array($attempt->state, ['ambiguous', 'failed_before_submission'], true)) {
+            return false;
+        }
+        if ($action === 'resolve-complete' && $attempt->state !== 'ambiguous') {
+            return false;
+        }
+        if ($action === 'resolve-retry' && ! $order->available()) {
+            return false;
+        }
+        $state = $action === 'resolve-complete' ? 'operator_resolved_completed' : 'operator_resolved_retry';
+        DB::table('print_agent_attempts')->where('id', $attempt->id)->update(['state' => $state, 'updated_at' => now()]);
+        app(PrintAgentProtocol::class)->record((string) $attempt->id, $state);
+        $part->update(['print_status' => $action === 'resolve-complete' ? 'completed' : 'queued']);
+        $order->update(['print_status' => $order->parts()->where('print_status', '!=', 'completed')->exists() ? 'queued' : 'completed']);
+
+        return true;
     }
 
     /** @return array<string, mixed> */

@@ -82,6 +82,11 @@ class PruneScanPrintOrdersCommand extends Command
         // Recover files left by an interrupted prepare request, without touching live orders.
         try {
             $disk = Storage::disk('private');
+            foreach ($disk->files('scan-print/agent-tmp') as $temporary) {
+                if ($disk->lastModified($temporary) <= now()->subHours(24)->timestamp && ! $disk->delete($temporary)) {
+                    $failed = true;
+                }
+            }
             foreach ($disk->files('scan-print/drafts') as $path) {
                 if ($disk->lastModified($path) <= now()->subHours(24)->timestamp
                     && ! ScanPrintDraft::query()->where('path', $path)->exists()

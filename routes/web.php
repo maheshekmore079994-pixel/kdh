@@ -37,7 +37,8 @@ Route::get('/setup', [SetupController::class, 'show'])->name('setup');
 Route::post('/setup', [SetupController::class, 'store'])->middleware('throttle:5,1')->name('setup.store');
 
 Route::prefix('scan-print')->name('scan-print.')->group(function () {
-    Route::get('/', [ScanPrintController::class, 'customer'])->name('customer');
+    Route::get('/', [ScanPrintController::class, 'editor'])->name('customer');
+    Route::get('/basic', [ScanPrintController::class, 'customer'])->name('basic');
     Route::post('/', [ScanPrintController::class, 'store'])->middleware('throttle:5,1,scan-print-upload:')->name('store');
     Route::get('/editor', [ScanPrintController::class, 'editor'])->name('editor');
     Route::post('/prepare', [ScanPrintController::class, 'prepare'])->middleware('throttle:5,1,scan-print-prepare:')->name('prepare');

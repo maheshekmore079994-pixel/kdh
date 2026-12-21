@@ -456,10 +456,14 @@ class ScanPrintController extends Controller
     public function action(Request $request, ScanPrintOrder $order, ScanPrintWorkflow $workflow): RedirectResponse|JsonResponse
     {
         $data = $request->validate([
-            'action' => ['required', Rule::in(['pay', 'start', 'complete', 'fail', 'cancel'])],
+            'action' => ['required', Rule::in(['pay', 'start', 'complete', 'fail', 'cancel', 'resolve-complete', 'resolve-retry'])],
             'reference' => ['nullable', 'string', 'max:100'],
             'part' => ['nullable', 'integer', 'min:1'],
         ]);
+
+        if (in_array($data['action'], ['resolve-retry', 'resolve-complete'], true) && ! $request->boolean('confirmed')) {
+            throw ValidationException::withMessages(['confirmed' => 'Check the printer and physical output before resolving this attempt.']);
+        }
 
         if ($data['action'] === 'pay') {
             Gate::authorize('billing');

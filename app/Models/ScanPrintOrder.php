@@ -22,6 +22,7 @@ use Illuminate\Support\Carbon;
  * @property int $amount_paise
  * @property string $payment_method
  * @property string $payment_status
+ * @property string $dispatch_mode
  * @property string $print_status
  * @property string|null $payment_reference
  * @property int $print_attempts
