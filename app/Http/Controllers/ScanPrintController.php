@@ -13,6 +13,7 @@ use BaconQrCode\Renderer\RendererStyle\RendererStyle;
 use BaconQrCode\Writer;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -37,7 +38,11 @@ class ScanPrintController extends Controller
             $request->session()->put('scan_print_token', $token);
         }
 
-        return view('scan-print.customer', ['token' => $token, 'rates' => $pricing->rates()]);
+        return view('scan-print.customer', [
+            'token' => $token,
+            'rates' => $pricing->rates(),
+            'existingOrder' => ScanPrintOrder::query()->where('public_token', $token)->exists(),
+        ]);
     }
 
     public function store(Request $request, ScanPrintDocument $documents, ScanPrintPricing $pricing): RedirectResponse
@@ -45,6 +50,7 @@ class ScanPrintController extends Controller
         abort_unless(config('scan-print.enabled'), 404);
         $data = $request->validate([
             'token' => ['required', 'uuid'],
+            'pickup_name' => ['nullable', 'string', 'max:40'],
             'document' => ['required', 'file', 'mimetypes:application/pdf,image/jpeg,image/png', 'max:10240'],
             'colour' => ['required', Rule::in(['bw', 'colour'])],
             'first_page' => ['nullable', 'integer', 'min:1', 'max:200'],
@@ -95,6 +101,8 @@ class ScanPrintController extends Controller
         try {
             ScanPrintOrder::query()->create([
                 'public_token' => $token,
+                'guest_reference' => $this->guestReference($request),
+                'pickup_name' => $data['pickup_name'] ?? null,
                 'path' => $path,
                 'mime' => $mime,
                 'pages' => $pages,
@@ -137,12 +145,18 @@ class ScanPrintController extends Controller
         return redirect()->route('scan-print.customer');
     }
 
-    public function index(ScanPrintPricing $pricing): View
+    public function index(): View
+    {
+        return view('scan-print.index', [
+            'orders' => ScanPrintOrder::query()->latest('id')->paginate(30),
+        ]);
+    }
+
+    public function qr(ScanPrintPricing $pricing): View
     {
         $qr = (new Writer(new ImageRenderer(new RendererStyle(240), new SvgImageBackEnd)))->writeString(route('scan-print.customer'));
 
-        return view('scan-print.index', [
-            'orders' => ScanPrintOrder::query()->latest('id')->paginate(30),
+        return view('scan-print.qr', [
             'qr' => $qr,
             'rates' => $pricing->rates(),
         ]);
@@ -196,7 +210,7 @@ class ScanPrintController extends Controller
         return Storage::disk('private')->download((string) $order->path, 'KDH-print-'.$order->id.'.'.pathinfo((string) $order->path, PATHINFO_EXTENSION), $headers);
     }
 
-    public function action(Request $request, ScanPrintOrder $order, ScanPrintWorkflow $workflow): RedirectResponse
+    public function action(Request $request, ScanPrintOrder $order, ScanPrintWorkflow $workflow): RedirectResponse|JsonResponse
     {
         $data = $request->validate([
             'action' => ['required', Rule::in(['pay', 'start', 'complete', 'fail', 'cancel'])],
@@ -216,7 +230,30 @@ class ScanPrintController extends Controller
             throw ValidationException::withMessages(['reference' => 'That transaction reference is already recorded.']);
         }
 
+        if ($request->expectsJson()) {
+            return response()->json([
+                'html' => view('scan-print.order', ['order' => $order->fresh()])->render(),
+                'message' => 'Order updated.',
+            ])->header('Cache-Control', 'no-store');
+        }
+
         return redirect()->route('scan-print.index')->with('scan-print-message', 'Order updated.');
+    }
+
+    private function guestReference(Request $request): string
+    {
+        $reference = $request->session()->get('scan_print_guest_reference');
+        $expires = (int) $request->session()->get('scan_print_guest_expires', 0);
+
+        if (! is_string($reference) || $expires <= now()->timestamp) {
+            $reference = strtoupper(bin2hex(random_bytes(6)));
+            $request->session()->put([
+                'scan_print_guest_reference' => $reference,
+                'scan_print_guest_expires' => now()->addHours(24)->timestamp,
+            ]);
+        }
+
+        return $reference;
     }
 
     private function upiAvailable(): bool

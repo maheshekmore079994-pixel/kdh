@@ -48,6 +48,54 @@ class ScanPrintTest extends TestCase
         $this->get(route('scan-print.document', $order))->assertRedirect(route('login'));
     }
 
+    public function test_pickup_identity_groups_orders_for_one_browser_and_expires(): void
+    {
+        $token = (string) Str::uuid();
+        $this->withSession(['scan_print_token' => $token])->post(route('scan-print.store'), array_replace($this->payload($token), [
+            'pickup_name' => 'Guest Example',
+            'guest_reference' => 'FORGED',
+        ]))->assertRedirect(route('scan-print.status', $token));
+        $first = ScanPrintOrder::query()->firstOrFail();
+        $this->assertMatchesRegularExpression('/^[A-F0-9]{12}$/', (string) $first->guest_reference);
+        $this->assertSame('Guest Example', $first->pickup_name);
+        $this->get(route('scan-print.status', $token))->assertSee('Guest Example')->assertSee((string) $first->guest_reference);
+        $this->get(route('scan-print.customer'))->assertSee('View your current order');
+        $this->post(route('scan-print.new'))->assertRedirect(route('scan-print.customer'));
+        $this->get(route('scan-print.customer'))->assertOk();
+        $secondToken = (string) session('scan_print_token');
+        $this->assertNotSame($token, $secondToken);
+        $this->post(route('scan-print.store'), $this->payload($secondToken))->assertRedirect();
+        $second = ScanPrintOrder::query()->where('public_token', $secondToken)->firstOrFail();
+        $this->assertSame($first->guest_reference, $second->guest_reference);
+        $this->assertNull($second->pickup_name);
+
+        $this->travel(24)->hours();
+        $third = $this->createOrder();
+        $this->assertNotSame($first->guest_reference, $third->guest_reference);
+        $this->get(route('scan-print.status', $token))->assertDontSee('Guest Example')->assertDontSee((string) $first->guest_reference);
+        $this->artisan('scan-print:prune')->assertSuccessful();
+        $this->assertNull($first->fresh()->guest_reference);
+        $this->assertNull($first->fresh()->pickup_name);
+        $this->assertNull($second->fresh()->guest_reference);
+        $this->assertNotNull($third->fresh()->guest_reference);
+    }
+
+    public function test_qr_is_separate_and_ajax_payment_updates_only_order(): void
+    {
+        $order = $this->createOrder();
+        $this->get(route('scan-print.qr'))->assertRedirect(route('login'));
+        $this->actingAs(User::factory()->operator([Permission::Customers])->create())
+            ->get(route('scan-print.qr'))->assertForbidden();
+        $this->actingAs(User::factory()->operator([Permission::Jobs, Permission::Billing])->create());
+        $this->get(route('scan-print.qr'))->assertOk()->assertSee('Print QR poster')->assertSee(route('scan-print.customer'))->assertDontSee('Order #'.$order->id);
+        $this->get(route('scan-print.index'))->assertOk()->assertSee('Shop QR &amp; rates', false)->assertDontSee('Print QR poster');
+        $this->postJson(route('scan-print.action', $order), ['action' => 'pay'])
+            ->assertOk()->assertJsonPath('message', 'Order updated.')->assertJsonStructure(['html', 'message']);
+        $this->assertSame('paid', $order->fresh()->payment_status);
+        $this->assertSame('queued', $order->fresh()->print_status);
+        $this->postJson(route('scan-print.action', $order), ['action' => 'pay'])->assertUnprocessable();
+    }
+
     public function test_invalid_files_ranges_and_untrusted_tokens_are_rejected(): void
     {
         $token = (string) Str::uuid();

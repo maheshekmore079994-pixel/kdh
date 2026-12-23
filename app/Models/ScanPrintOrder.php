@@ -8,6 +8,8 @@ use Illuminate\Support\Carbon;
 /**
  * @property int $id
  * @property string $public_token
+ * @property string|null $guest_reference
+ * @property string|null $pickup_name
  * @property string|null $path
  * @property string|null $mime
  * @property int $pages
@@ -30,7 +32,7 @@ class ScanPrintOrder extends Model
 {
     protected $guarded = ['id'];
 
-    protected $hidden = ['public_token', 'path', 'payment_reference'];
+    protected $hidden = ['public_token', 'path', 'payment_reference', 'guest_reference', 'pickup_name'];
 
     protected function casts(): array
     {
