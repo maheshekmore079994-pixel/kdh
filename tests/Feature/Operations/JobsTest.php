@@ -7,6 +7,7 @@ use App\Enums\JobStatus;
 use App\Enums\Permission;
 use App\Exceptions\DomainException;
 use App\Livewire\Jobs\Form;
+use App\Livewire\Jobs\Index;
 use App\Livewire\Jobs\Show;
 use App\Models\Customer;
 use App\Models\PaymentMethod;
@@ -118,5 +119,72 @@ class JobsTest extends TestCase
 
         $operator = User::factory()->operator([Permission::Customers])->create();
         $this->actingAs($operator)->get(route('jobs.index'))->assertForbidden();
+    }
+
+    public function test_document_checklist_is_saved_toggled_and_warns_on_delivery(): void
+    {
+        $customer = Customer::factory()->create(['mobile' => '9999900055']);
+
+        Livewire::test(Form::class)
+            ->set('customerId', $customer->id)
+            ->set('title', 'Passport renewal')
+            ->set('quantity', '1')
+            ->set('unitPrice', '200')
+            ->set('receivedAt', now()->format('Y-m-d\TH:i'))
+            ->set('newDocument', 'Old passport')
+            ->call('addDocument')
+            ->call('addDocument', 'Aadhaar card original')
+            ->call('addDocument', 'aadhaar card original')
+            ->call('setExpected', 'tomorrow')
+            ->assertCount('documents', 2)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $job = $customer->jobs()->firstOrFail();
+        $this->assertSame([['label' => 'Old passport', 'returned' => false], ['label' => 'Aadhaar card original', 'returned' => false]], $job->checklist);
+        $this->assertSame(2, $job->unreturnedDocuments());
+        $this->assertTrue($job->expected_at->isTomorrow());
+
+        $this->get(route('print.job', $job))->assertOk()->assertSee('Old passport, Aadhaar card original');
+
+        Livewire::test(Show::class, ['job' => $job])
+            ->call('toggleDocument', 0)
+            ->assertSee('WhatsApp: job received')
+            ->call('setStatus', 'completed')
+            ->assertSee('WhatsApp: ready for pickup')
+            ->assertSee('1 document has not been returned')
+            ->call('setStatus', 'delivered')
+            ->assertHasNoErrors();
+
+        $job->refresh();
+        $this->assertSame(JobStatus::Delivered, $job->status, 'Unreturned documents warn but never block delivery');
+        $this->assertTrue($job->checklist[0]['returned']);
+        $this->assertFalse($job->checklist[1]['returned']);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'job.document', 'auditable_id' => $job->id]);
+
+        // Normalising a new list keeps the returned flag for documents that stay on it.
+        $this->assertSame(
+            [['label' => 'Old passport', 'returned' => true], ['label' => 'Photos', 'returned' => false]],
+            JobService::normaliseChecklist(['Old passport', 'Photos', ' '], $job->checklist),
+        );
+    }
+
+    public function test_board_view_groups_open_jobs_by_status(): void
+    {
+        $customer = Customer::factory()->create();
+        $jobs = app(JobService::class);
+        $pending = $jobs->create(['customer_id' => $customer->id, 'title' => 'Board pending', 'quantity' => 1, 'unit_price' => '5']);
+        $ready = $jobs->create(['customer_id' => $customer->id, 'title' => 'Board ready', 'quantity' => 1, 'unit_price' => '5']);
+        $jobs->changeStatus($ready, JobStatus::Completed);
+        $delivered = $jobs->create(['customer_id' => $customer->id, 'title' => 'Board delivered', 'quantity' => 1, 'unit_price' => '5']);
+        $jobs->changeStatus($delivered, JobStatus::Completed);
+        $jobs->changeStatus($delivered, JobStatus::Delivered);
+
+        Livewire::test(Index::class)
+            ->call('setView', 'board')
+            ->assertSeeInOrder(['Pending', 'Board pending', 'Ready for pickup', 'Board ready'])
+            ->assertDontSee('Board delivered')
+            ->call('setStatus', $pending->id, 'processing')
+            ->assertSeeInOrder(['In progress', 'Board pending']);
     }
 }

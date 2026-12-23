@@ -8,6 +8,7 @@ use App\Models\PaymentMethod;
 use App\Models\ServiceJob;
 use App\Services\JobService;
 use App\Services\PaymentService;
+use App\Services\ShareMessageService;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
@@ -94,6 +95,20 @@ class Show extends Component
         Flux::toast(variant: 'success', text: __('Payment recorded.'));
     }
 
+    public function toggleDocument(int $index, JobService $jobs): void
+    {
+        Gate::authorize('jobs');
+        $current = (bool) ($this->job->checklist[$index]['returned'] ?? false);
+        try {
+            $jobs->setDocumentReturned($this->job, $index, ! $current);
+        } catch (DomainException $e) {
+            Flux::toast(variant: 'danger', text: $e->getMessage());
+
+            return;
+        }
+        $this->job->refresh();
+    }
+
     public function render(): View
     {
         $this->job->load(['customer', 'service', 'variant', 'assignee', 'creator', 'invoice.payments.method', 'histories.user']);
@@ -101,6 +116,8 @@ class Show extends Component
         return view('livewire.jobs.show', [
             'methods' => PaymentMethod::query()->active()->get(),
             'transitions' => $this->job->status->allowedTransitions(),
+            'share' => app(ShareMessageService::class),
+            'guide' => $this->job->service?->guides()->published()->first(),
         ])->title($this->job->job_number);
     }
 }

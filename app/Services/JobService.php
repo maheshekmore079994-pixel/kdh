@@ -41,6 +41,7 @@ class JobService
                 'expected_at' => $data['expected_at'] ?? null,
                 'status' => JobStatus::Pending,
                 'notes' => $data['notes'] ?? null,
+                'checklist' => self::normaliseChecklist($data['checklist'] ?? []),
                 'created_by' => $this->actorId(),
             ]);
 
@@ -78,6 +79,7 @@ class JobService
                 'received_at' => $data['received_at'] ?? $job->received_at,
                 'expected_at' => $data['expected_at'] ?? null,
                 'notes' => $data['notes'] ?? null,
+                'checklist' => array_key_exists('checklist', $data) ? self::normaliseChecklist($data['checklist'], $job->checklist ?? []) : $job->checklist,
             ]);
 
             if ($job->invoice && ($job->isDirty('total_amount') || $job->isDirty('customer_id'))) {
@@ -112,6 +114,57 @@ class JobService
 
             return $job;
         });
+    }
+
+    /**
+     * Mark a handed-over document as returned (or not). Audited, because the shop is accountable for
+     * customer originals.
+     */
+    public function setDocumentReturned(ServiceJob $job, int $index, bool $returned): ServiceJob
+    {
+        $items = $job->checklist ?? [];
+        if (! isset($items[$index])) {
+            throw new DomainException(__('That document is not on this job.'));
+        }
+
+        return DB::transaction(function () use ($job, $items, $index, $returned) {
+            $before = $items;
+            $items[$index]['returned'] = $returned;
+            $job->checklist = array_values($items);
+            $job->save();
+
+            $this->audit->log('job.document', $job, ['checklist' => $before], ['checklist' => $job->checklist]);
+
+            return $job;
+        });
+    }
+
+    /**
+     * @param  list<string|array{label?: string, returned?: bool}>  $input
+     * @param  list<array{label: string, returned: bool}>  $existing
+     * @return list<array{label: string, returned: bool}>
+     */
+    public static function normaliseChecklist(array $input, array $existing = []): array
+    {
+        $returned = [];
+        foreach ($existing as $item) {
+            $returned[mb_strtolower(trim($item['label']))] = (bool) ($item['returned'] ?? false);
+        }
+
+        $out = [];
+        foreach ($input as $item) {
+            $label = trim(is_array($item) ? (string) ($item['label'] ?? '') : (string) $item);
+            if ($label === '') {
+                continue;
+            }
+            $key = mb_strtolower($label);
+            $out[] = [
+                'label' => mb_substr($label, 0, 100),
+                'returned' => is_array($item) && array_key_exists('returned', $item) ? (bool) $item['returned'] : ($returned[$key] ?? false),
+            ];
+        }
+
+        return array_slice($out, 0, 30);
     }
 
     /** Create the invoice for a job (one per job) using the job's quantity and price. */

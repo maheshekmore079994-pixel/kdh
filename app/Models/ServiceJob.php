@@ -28,6 +28,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property \DateTimeInterface|null $delivered_at
  * @property JobStatus $status
  * @property string|null $notes
+ * @property list<array{label: string, returned: bool}>|null $checklist
  * @property int|null $invoice_id
  * @property int $created_by
  * @property-read Service|null $service
@@ -42,7 +43,7 @@ class ServiceJob extends Model
     protected $fillable = [
         'job_number', 'customer_id', 'service_id', 'service_variant_id', 'title', 'description', 'quantity',
         'unit_price', 'total_amount', 'assigned_to', 'received_at', 'expected_at', 'delivered_at', 'status',
-        'notes', 'invoice_id', 'created_by',
+        'notes', 'checklist', 'invoice_id', 'created_by',
     ];
 
     protected function casts(): array
@@ -55,7 +56,14 @@ class ServiceJob extends Model
             'expected_at' => 'datetime',
             'delivered_at' => 'datetime',
             'status' => JobStatus::class,
+            'checklist' => 'array',
         ];
+    }
+
+    /** Documents the customer handed over that have not been returned yet. */
+    public function unreturnedDocuments(): int
+    {
+        return count(array_filter($this->checklist ?? [], fn (array $item) => ! ($item['returned'] ?? false)));
     }
 
     /** @return BelongsTo<Customer, $this> */

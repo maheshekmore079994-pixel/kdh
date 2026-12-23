@@ -87,7 +87,7 @@ try {
         for (const p of pages) {
             if (p === '/login') continue;
             await navigate(`${appUrl}${p}`);
-            const name = p.replace(/^\/app\/?/, '').replace(/\//g, '-') || 'dashboard';
+            const name = (p.replace(/^\/app\/?/, '').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'dashboard');
             await shot(path.join(outDir, `${v.name}-${name}.png`));
             console.log(`${v.name} ${p}`);
         }

@@ -35,6 +35,7 @@
         <tr><td class="k">{{ __('Received on') }}</td><td>{{ $job->received_at->format('d M Y, h:i A') }}</td></tr>
         <tr><td class="k">{{ __('Expected delivery') }}</td><td>{{ $job->expected_at?->format('d M Y, h:i A') ?? __('To be confirmed') }}</td></tr>
         <tr><td class="k">{{ __('Status') }}</td><td>{{ $job->status->label() }}</td></tr>
+        @if($job->checklist)<tr><td class="k">{{ __('Documents received') }}</td><td>{{ collect($job->checklist)->pluck('label')->join(', ') }}</td></tr>@endif
     </table>
     <div class="box">
         @if($job->invoice)

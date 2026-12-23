@@ -39,6 +39,11 @@ class Form extends Component
 
     public string $notes = '';
 
+    /** @var list<string> */
+    public array $documents = [];
+
+    public string $newDocument = '';
+
     public function mount(?ServiceJob $job = null): void
     {
         Gate::authorize('jobs');
@@ -56,6 +61,7 @@ class Form extends Component
             $this->receivedAt = $job->received_at->format('Y-m-d\TH:i');
             $this->expectedAt = $job->expected_at?->format('Y-m-d\TH:i') ?? '';
             $this->notes = (string) $job->notes;
+            $this->documents = array_map(fn (array $item) => $item['label'], $job->checklist ?? []);
         } else {
             $this->customerId = request()->integer('customer') ?: null;
             $this->receivedAt = now()->format('Y-m-d\TH:i');
@@ -77,6 +83,35 @@ class Form extends Component
         if ($service->variants->isEmpty() && $service->default_price !== null) {
             $this->unitPrice = (string) $service->default_price;
         }
+    }
+
+    public function addDocument(?string $label = null): void
+    {
+        $label = trim($label ?? $this->newDocument);
+        if ($label === '' || in_array(mb_strtolower($label), array_map('mb_strtolower', $this->documents), true)) {
+            $this->newDocument = '';
+
+            return;
+        }
+        $this->documents[] = mb_substr($label, 0, 100);
+        $this->newDocument = '';
+    }
+
+    public function removeDocument(int $index): void
+    {
+        array_splice($this->documents, $index, 1);
+    }
+
+    public function setExpected(string $preset): void
+    {
+        $base = now();
+        $this->expectedAt = match ($preset) {
+            'today' => $base->setTime(18, 0)->format('Y-m-d\TH:i'),
+            'tomorrow' => $base->addDay()->setTime(18, 0)->format('Y-m-d\TH:i'),
+            'two_days' => $base->addDays(2)->setTime(18, 0)->format('Y-m-d\TH:i'),
+            'week' => $base->addWeek()->setTime(18, 0)->format('Y-m-d\TH:i'),
+            default => '',
+        };
     }
 
     public function updatedVariantId(): void
@@ -108,6 +143,8 @@ class Form extends Component
             'receivedAt' => ['required', 'date'],
             'expectedAt' => ['nullable', 'date', 'after_or_equal:receivedAt'],
             'notes' => ['nullable', 'string', 'max:2000'],
+            'documents' => ['array', 'max:30'],
+            'documents.*' => ['string', 'max:100'],
         ], ['customerId.required' => __('A customer is required for a job.')]);
 
         $data = [
@@ -122,6 +159,7 @@ class Form extends Component
             'received_at' => $v['receivedAt'],
             'expected_at' => $v['expectedAt'] ?: null,
             'notes' => $v['notes'] ?: null,
+            'checklist' => $v['documents'],
         ];
 
         try {
@@ -136,6 +174,23 @@ class Form extends Component
         $this->redirectRoute('jobs.show', $job, navigate: true);
     }
 
+    /**
+     * Documents the Service Help guide says this service needs, minus the ones already listed.
+     *
+     * @return list<string>
+     */
+    private function suggestedDocuments(?Service $service): array
+    {
+        if (! $service) {
+            return [];
+        }
+
+        $guide = $service->guides()->published()->first();
+        $listed = array_map('mb_strtolower', $this->documents);
+
+        return array_values(array_filter($guide?->documents_required ?? [], fn (string $doc) => ! in_array(mb_strtolower($doc), $listed, true)));
+    }
+
     public function render(): View
     {
         $service = $this->serviceId ? Service::query()->with('variants')->find($this->serviceId) : null;
@@ -145,6 +200,7 @@ class Form extends Component
             'variants' => $service?->variants->where('is_active', true) ?? collect(),
             'operators' => User::query()->where('is_active', true)->orderBy('name')->get(['id', 'name']),
             'total' => Money::mul((float) ($this->quantity ?: 0), (float) ($this->unitPrice ?: 0)),
+            'suggestedDocuments' => $this->suggestedDocuments($service),
         ])->title($this->job ? __('Edit job') : __('New job'));
     }
 }
