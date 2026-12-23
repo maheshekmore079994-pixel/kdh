@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Enums\Permission;
 use App\Listeners\RecordSuccessfulLogin;
 use App\Models\User;
+use App\Services\AttentionService;
 use App\Services\SettingsService;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Login;
@@ -21,6 +22,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(SettingsService::class);
+        $this->app->singleton(AttentionService::class);
     }
 
     public function boot(): void

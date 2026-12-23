@@ -8,43 +8,150 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+ | KDH design tokens — "Counter" theme
+ | Warm neutrals (paper + ink) taken from the signboard photo, logo gold as the single accent,
+ | saffron/leaf for the tricolour wave. Flux reads --color-accent* for primary buttons, links,
+ | focus rings and active navigation.
+ */
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: 'Manrope', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-display: 'Manrope', ui-sans-serif, system-ui, sans-serif;
 
-    --color-zinc-50: #fafafa;
-    --color-zinc-100: #f5f5f5;
-    --color-zinc-200: #e5e5e5;
-    --color-zinc-300: #d4d4d4;
-    --color-zinc-400: #a3a3a3;
-    --color-zinc-500: #737373;
-    --color-zinc-600: #525252;
-    --color-zinc-700: #404040;
-    --color-zinc-800: #262626;
-    --color-zinc-900: #171717;
-    --color-zinc-950: #0a0a0a;
+    --color-gold-50: #fbf6e9;
+    --color-gold-100: #f6e9c7;
+    --color-gold-200: #eed49b;
+    --color-gold-300: #e4bd68;
+    --color-gold-400: #d59a2f;
+    --color-gold-500: #c2891f;
+    --color-gold-600: #9f6e17;
+    --color-gold-700: #7c5512;
+    --color-gold-800: #593c0c;
+    --color-gold-900: #382506;
 
-    --color-accent: var(--color-neutral-800);
-    --color-accent-content: var(--color-neutral-800);
-    --color-accent-foreground: var(--color-white);
+    --color-paper: #f6f3ec;
+    --color-paper-2: #efeae0;
+    --color-ink: #15130f;
+    --color-ink-800: #1f1c17;
+    --color-ink-700: #2a2621;
+    --color-ink-600: #3b362f;
+    --color-saffron: #f28c28;
+    --color-leaf: #1e9e4a;
+
+    /* Warm neutral scale replaces Tailwind/Flux zinc everywhere */
+    --color-zinc-50: #f8f6f1;
+    --color-zinc-100: #f0ece4;
+    --color-zinc-200: #e4ded2;
+    --color-zinc-300: #cfc7b8;
+    --color-zinc-400: #a49b8b;
+    --color-zinc-500: #7b7265;
+    --color-zinc-600: #5b544a;
+    --color-zinc-700: #403b34;
+    --color-zinc-800: #2a2621;
+    --color-zinc-900: #1b1814;
+    --color-zinc-950: #100e0b;
+
+    --color-accent: var(--color-gold-400);
+    --color-accent-content: var(--color-gold-700);
+    --color-accent-foreground: #1a1206;
+
+    --shadow-card: 0 1px 2px rgb(21 19 15 / 0.05), 0 0 0 1px rgb(21 19 15 / 0.02);
+    --shadow-float: 0 18px 50px -20px rgb(21 19 15 / 0.35);
 }
 
 @layer theme {
     .dark {
-        --color-accent: var(--color-white);
-        --color-accent-content: var(--color-white);
-        --color-accent-foreground: var(--color-neutral-800);
+        --color-accent: var(--color-gold-300);
+        --color-accent-content: var(--color-gold-200);
+        --color-accent-foreground: #1a1206;
     }
 }
 
 @layer base {
-
     *,
     ::after,
     ::before,
     ::backdrop,
     ::file-selector-button {
-        border-color: var(--color-gray-200, currentColor);
+        border-color: var(--color-zinc-200, currentColor);
     }
+
+    html {
+        font-feature-settings: 'cv11', 'ss01';
+        -webkit-font-smoothing: antialiased;
+    }
+
+    [x-cloak] {
+        display: none !important;
+    }
+}
+
+@layer components {
+    .kdh-card {
+        @apply rounded-2xl border border-zinc-200 bg-white shadow-card dark:border-zinc-700 dark:bg-zinc-800;
+    }
+
+    .kdh-eyebrow {
+        @apply text-[10px] font-bold uppercase tracking-[0.18em] text-zinc-400 dark:text-zinc-500;
+    }
+
+    .kdh-nav-label {
+        @apply px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500;
+    }
+
+    .kdh-display {
+        @apply font-display font-extrabold tracking-tight text-zinc-900 dark:text-white;
+    }
+
+    .kdh-money {
+        font-variant-numeric: tabular-nums lining-nums;
+        @apply tabular-nums;
+    }
+
+    .kdh-palette-item {
+        @apply flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-zinc-700 outline-none transition dark:text-zinc-200;
+    }
+
+    .kdh-palette-item:hover,
+    .kdh-palette-item.is-active {
+        @apply bg-gold-50 text-zinc-900 dark:bg-white/[7%] dark:text-white;
+    }
+
+    .kdh-tile {
+        @apply flex flex-col gap-2 rounded-2xl border border-zinc-200 bg-white p-4 text-start shadow-card transition hover:-translate-y-0.5 hover:border-gold-300 hover:shadow-float dark:border-zinc-700 dark:bg-zinc-800;
+    }
+
+    .kdh-table {
+        @apply w-full text-sm;
+    }
+
+    .kdh-table thead th {
+        @apply bg-zinc-50 px-4 py-2.5 text-start text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:bg-zinc-900/60;
+    }
+
+    .kdh-table tbody td {
+        @apply px-4 py-2.5 align-middle;
+    }
+
+    .kdh-table tbody tr + tr td {
+        @apply border-t border-zinc-100 dark:border-zinc-700;
+    }
+}
+
+/* Sidebar: always ink, whatever the page theme */
+.kdh-sidebar {
+    background:
+        radial-gradient(120% 60% at 0% 0%, rgb(213 154 47 / 0.12), transparent 55%),
+        var(--color-ink);
+}
+
+.kdh-sidebar [data-flux-sidebar-item][data-active] {
+    background: rgb(255 255 255 / 0.08);
+}
+
+/* Flux tables: warmer header, tighter rows */
+[data-flux-table] thead th {
+    @apply text-[11px] font-bold uppercase tracking-wider text-zinc-500;
 }
 
 [data-flux-field]:not(ui-radio, ui-checkbox) {
@@ -52,7 +159,7 @@
 }
 
 [data-flux-label] {
-    @apply  !mb-0 !leading-tight;
+    @apply !mb-0 !leading-tight;
 }
 
 input:focus[data-flux-control],
@@ -61,6 +168,11 @@ select:focus[data-flux-control] {
     @apply outline-hidden ring-2 ring-accent ring-offset-2 ring-offset-accent-foreground;
 }
 
-/* \[:where(&)\]:size-4 {
-    @apply size-4;
-} */
+/* Print: never print the shell */
+@media print {
+    [data-flux-sidebar],
+    [data-flux-header],
+    .kdh-no-print {
+        display: none !important;
+    }
+}

@@ -40,6 +40,10 @@ class Index extends Component
         Gate::authorize('customers');
         if (request()->boolean('new')) {
             $this->create();
+            $prefill = preg_replace('/\D/', '', (string) request()->query('mobile', ''));
+            if (preg_match('/^[6-9]\d{9}$/', $prefill) === 1) {
+                $this->mobile = $prefill;
+            }
         }
     }
 

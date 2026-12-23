@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::middleware(['auth', 'active'])->prefix('app')->group(function () {
+    Route::redirect('/', '/app/dashboard');
     Route::get('dashboard', Dashboard::class)->name('dashboard');
     Route::get('service-help', KnowledgeIndex::class)->name('knowledge.index');
 
