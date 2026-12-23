@@ -74,3 +74,34 @@ Legend: ☐ pending · ◐ in progress · ☑ done. Keep this file current.
 - ☐ Quick customer lookup on POS by mobile with last jobs and dues; WhatsApp "job ready" message link (opens WhatsApp, operator sends)
 - ☐ Desktop-to-hosted migration: export local desktop data and import into the hosted MySQL once hosting is back
 - ☐ Hosting: deploy to server, MySQL, HTTPS, cron, backups off-site; then rebuild the desktop app with KDH_SERVER_URL set
+
+## Phase 3 — Counter v2: new UI/UX, streamlined shop flows, Scan & Print completion (started 2026-12-24)
+Audit findings that drive this phase: the live site (kdh.trimoragroup.com) already serves Scan & Print from main,
+but Scan & Print payments never reach invoices/receipts/cashbook (breaks rule 6/7); the QR & Barcode Studio and the
+Scan & Print self-service UX branches were finished but never merged; Phase 2 shop-floor items are still open; the
+operator UI is the stock starter-kit look with no global search, no live counters and hidden customer lookup.
+Delivery order (one item at a time, tests after each):
+1. ☐ Integrate pending branches into `feature/counter-v2` (QR & Barcode Studio, Scan & Print self-service UX, CI bump)
+2. ☐ Design system + shell: brand theme (gold accent, ink sidebar, paper surfaces, typography), grouped sidebar with
+   live counters (open jobs, Scan & Print waiting, new enquiries), global command palette (Ctrl+K: mobile → customer
+   with dues/last jobs, job/invoice numbers, pages), branded login; remove unused starter header layout
+3. ☐ Dashboard v2: counter strip, "Needs attention" queue (overdue jobs, ready for pickup, Scan & Print awaiting
+   payment/printing, low stock, new enquiries), quick actions, recent activity
+4. ☐ POS v2: customer lookup first-class (dues + last jobs), big always-visible total, payment mode, keyboard
+   shortcuts, WhatsApp bill share after save
+5. ☐ Jobs v2: board view (Pending / In progress / Ready / Delivered today) + list, customer document checklist
+   (received / returned) with a "documents returned" check before delivery (warns, never blocks), WhatsApp
+   "job ready" message, "Open official portal" from the linked Service Help guide
+6. ☐ Rate card: `/app/rate-card` searchable read-only price list + printable A4 counter card; website prices optional
+   (setting, default off)
+7. ☐ Scan & Print completion: admin settings (enable, UPI ID) instead of env-only, Livewire operator queue with live
+   polling/filters/preview/inline actions, in-app QR poster, branded mobile-first customer flow with live price
+   estimate, accounting integration (payment confirmation creates a paid walk-in invoice + receipt so cashbook and
+   reports include it), dashboard/sidebar counters, website CTA. Print-agent server endpoints remain
+   "Not yet available" until the shop hardware test (docs/PRINT_AGENT.md)
+8. ☐ Module polish pass: invoices, payments, customers (WhatsApp/call), expenses (attach bill right after saving),
+   inventory, purchases, reports, settings hub, tools index (calculator moved under Tools, placeholders tidied)
+9. ☐ Desktop → hosted data migration: `kdh:export` / `kdh:import` commands + runbook
+10. ☐ QA + release: PHPUnit, Pint, PHPStan, headless-Chrome screenshots of every page (desktop + mobile), docs
+    updated, merge to main, push, deploy to kdh.trimoragroup.com (DB backup first), desktop rebuild with
+    `KDH_SERVER_URL` when the owner confirms
