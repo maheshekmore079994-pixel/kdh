@@ -341,4 +341,37 @@ class BillingTest extends TestCase
         $this->get(route('payments.index'))->assertOk();
         $this->get(route('customers.show', $customer))->assertOk();
     }
+
+    public function test_pos_shows_selected_customer_dues_and_open_jobs(): void
+    {
+        $customer = Customer::factory()->create(['name' => 'Counter Regular', 'mobile' => '9999900077']);
+        app(InvoiceService::class)->create(['customer_id' => $customer->id], [['type' => 'service', 'description' => 'Old work', 'quantity' => 1, 'unit_price' => '40']]);
+        $job = app(\App\Services\JobService::class)->create(['customer_id' => $customer->id, 'title' => 'PAN card form', 'quantity' => 1, 'unit_price' => '100']);
+
+        Livewire::test(Pos::class)
+            ->set('customerId', $customer->id)
+            ->assertSee('Counter Regular')
+            ->assertSee('Earlier dues ₹40.00')
+            ->assertSee($job->job_number);
+    }
+
+    public function test_invoice_show_offers_whatsapp_share_for_customer_bills_only(): void
+    {
+        $customer = Customer::factory()->create(['mobile' => '9999900088']);
+        $invoice = app(InvoiceService::class)->create(['customer_id' => $customer->id], [['type' => 'service', 'description' => 'Lamination', 'quantity' => 2, 'unit_price' => '15']]);
+        app(PaymentService::class)->record($invoice, '10', $this->cash->id);
+
+        $url = app(\App\Services\ShareMessageService::class)->invoiceUrl($invoice->fresh(['items', 'customer']));
+        $this->assertStringStartsWith('https://wa.me/919999900088?text=', $url);
+        $text = urldecode(substr($url, strpos($url, 'text=') + 5));
+        $this->assertStringContainsString($invoice->invoice_number, $text);
+        $this->assertStringContainsString('Lamination × 2 = ₹30.00', $text);
+        $this->assertStringContainsString('Balance due: ₹20.00', $text);
+
+        $this->get(route('invoices.show', $invoice))->assertOk()->assertSee('WhatsApp bill');
+
+        $walkIn = app(InvoiceService::class)->create([], [['type' => 'service', 'description' => 'Print', 'quantity' => 1, 'unit_price' => '5']]);
+        app(PaymentService::class)->record($walkIn, '5', $this->cash->id);
+        $this->get(route('invoices.show', $walkIn))->assertOk()->assertDontSee('WhatsApp bill');
+    }
 }

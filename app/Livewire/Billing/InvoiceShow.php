@@ -119,6 +119,7 @@ class InvoiceShow extends Component
 
         return view('livewire.billing.invoice-show', [
             'methods' => PaymentMethod::query()->active()->get(),
+            'whatsapp' => app(\App\Services\ShareMessageService::class)->invoiceUrl($this->invoice),
         ])->title($this->invoice->invoice_number);
     }
 }

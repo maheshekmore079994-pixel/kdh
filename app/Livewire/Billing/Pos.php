@@ -10,6 +10,8 @@ use App\Models\ServiceCategory;
 use App\Services\InvoiceService;
 use App\Services\PaymentService;
 use App\Services\SettingsService;
+use App\Models\Customer;
+use App\Models\ServiceJob;
 use App\Support\Money;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
@@ -390,6 +392,31 @@ class Pos extends Component
         $this->redirectRoute('invoices.show', $params, navigate: true);
     }
 
+    /**
+     * Who is at the counter: dues and recent work for the selected customer, so the operator can
+     * mention pending balances or pick up an earlier job without leaving the bill.
+     *
+     * @return array{customer: Customer, due: string, last_visit: ?\Illuminate\Support\Carbon, jobs: \Illuminate\Support\Collection<int, ServiceJob>}|null
+     */
+    private function customerContext(): ?array
+    {
+        if (! $this->customerId) {
+            return null;
+        }
+
+        $customer = Customer::query()->find($this->customerId);
+        if (! $customer) {
+            return null;
+        }
+
+        return [
+            'customer' => $customer,
+            'due' => $customer->outstandingDue(),
+            'last_visit' => $customer->invoices()->max('invoice_date') ? \Illuminate\Support\Carbon::parse($customer->invoices()->max('invoice_date')) : null,
+            'jobs' => $customer->jobs()->whereIn('status', ['pending', 'processing', 'completed'])->latest('received_at')->limit(3)->get(),
+        ];
+    }
+
     public function render(): View
     {
         $term = trim($this->search);
@@ -460,6 +487,7 @@ class Pos extends Component
             'effectivePayment' => $effectivePayment,
             'balance' => Money::max(Money::sub($totals['total'], (float) $effectivePayment), '0.00'),
             'taxEnabled' => app(SettingsService::class)->taxEnabled(),
+            'who' => $this->customerContext(),
         ]);
     }
 }

@@ -79,7 +79,7 @@ class AttentionService
                     'subtitle' => __(':customer · ready since :when', ['customer' => $job->customer?->name ?? '—', 'when' => $job->updated_at?->format('d M, h:i A')]),
                     'url' => route('jobs.show', $job), 'badge' => __('Ready for pickup'), 'badge_color' => 'green',
                     'mobile' => $job->customer?->mobile,
-                    'whatsapp' => whatsapp_link($job->customer?->mobile, $this->jobReadyMessage($job)),
+                    'whatsapp' => app(ShareMessageService::class)->jobUrl($job),
                     'at' => $job->updated_at, 'navigate' => true,
                 ]));
 
@@ -141,15 +141,6 @@ class AttentionService
         $rank = ['high' => 0, 'medium' => 1, 'low' => 2];
 
         return $items->sortBy(fn (array $item) => $rank[$item['severity']])->take($limit)->values();
-    }
-
-    public function jobReadyMessage(ServiceJob $job): string
-    {
-        $shop = (string) setting('business.name', config('app.name'));
-
-        return __('Namaste :name, your work ":title" (:number) is ready for pickup at :shop. – :shop', [
-            'name' => $job->customer?->name ?? '', 'title' => $job->title, 'number' => $job->job_number, 'shop' => $shop,
-        ]);
     }
 
     public function forget(): void

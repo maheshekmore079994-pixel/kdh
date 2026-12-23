@@ -5,6 +5,12 @@
 
     <x-page-header :title="$invoice->invoice_number" :subtitle="$invoice->invoice_date->format('d M Y').' · '.($invoice->customer?->name ?? __('Walk-in customer')).($invoice->customer ? ' · '.$invoice->customer->mobile : '')">
         <flux:badge :color="$invoice->status->color()">{{ $invoice->status->label() }}</flux:badge>
+        @can('billing')
+            <flux:button :href="route('pos')" size="sm" variant="ghost" icon="plus" wire:navigate>{{ __('New bill') }}</flux:button>
+        @endcan
+        @if($whatsapp)
+            <flux:button :href="$whatsapp" target="_blank" rel="noopener" size="sm" icon="chat-bubble-left-right">{{ __('WhatsApp bill') }}</flux:button>
+        @endif
         <flux:dropdown>
             <flux:button icon="printer" size="sm">{{ __('Print') }}</flux:button>
             <flux:menu>
