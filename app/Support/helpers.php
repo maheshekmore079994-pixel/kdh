@@ -58,3 +58,31 @@ if (! function_exists('setting')) {
         return app(SettingsService::class)->get($key, $default);
     }
 }
+
+if (! function_exists('whatsapp_link')) {
+    /**
+     * Build a wa.me link for an Indian mobile number with an optional pre-filled message.
+     * Returns null when the number is not a usable 10-digit Indian mobile.
+     */
+    function whatsapp_link(?string $mobile, ?string $text = null): ?string
+    {
+        $digits = preg_replace('/\D/', '', (string) $mobile) ?? '';
+        if (strlen($digits) === 12 && str_starts_with($digits, '91')) {
+            $digits = substr($digits, 2);
+        }
+        if (preg_match('/^[6-9]\d{9}$/', $digits) !== 1) {
+            return null;
+        }
+
+        return 'https://wa.me/91'.$digits.($text !== null && $text !== '' ? '?text='.rawurlencode($text) : '');
+    }
+}
+
+if (! function_exists('tel_link')) {
+    function tel_link(?string $mobile): ?string
+    {
+        $digits = preg_replace('/\D/', '', (string) $mobile) ?? '';
+
+        return $digits === '' ? null : 'tel:+91'.(strlen($digits) === 12 && str_starts_with($digits, '91') ? substr($digits, 2) : $digits);
+    }
+}

@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Services\AttentionService;
 use App\Services\ReportService;
 use App\Support\Money;
 use Illuminate\Contracts\View\View;
@@ -21,7 +22,7 @@ class Dashboard extends Component
     #[Url]
     public ?string $to = null;
 
-    public function render(ReportService $reports): View
+    public function render(ReportService $reports, AttentionService $attention): View
     {
         [$start, $end] = ReportService::resolveRange($this->period, $this->from, $this->to);
         $user = auth()->user();
@@ -41,6 +42,10 @@ class Dashboard extends Component
         return view('livewire.dashboard', [
             'start' => $start,
             'end' => $end,
+            'greeting' => $this->greeting(),
+            'firstName' => str($user->name)->before(' ')->toString(),
+            'queue' => $attention->queue($user, 10),
+            'counts' => $attention->counts(),
             'sales' => $canReports || $canBilling ? $reports->salesSummary($start, $end) : null,
             'receipts' => $receipts,
             'receiptBreakdown' => $receiptBreakdown,
@@ -55,7 +60,19 @@ class Dashboard extends Component
             'canBilling' => $canBilling,
             'canJobs' => $canJobs,
             'canExpenses' => $canExpenses,
+            'canInventory' => $canInventory,
         ]);
+    }
+
+    private function greeting(): string
+    {
+        $hour = (int) now()->format('G');
+
+        return match (true) {
+            $hour < 12 => __('Good morning'),
+            $hour < 17 => __('Good afternoon'),
+            default => __('Good evening'),
+        };
     }
 
     /**
