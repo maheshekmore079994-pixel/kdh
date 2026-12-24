@@ -102,9 +102,9 @@ Delivery order (one item at a time, tests after each):
 8. ☑ Module polish pass: invoices, payments, customers (WhatsApp/call), expenses (attach bill right after saving),
    inventory, purchases, reports, settings hub, tools index (calculator moved under Tools, placeholders tidied)
 9. ☑ Desktop → hosted data migration: `kdh:export` / `kdh:import` commands + runbook
-10. ◐ QA + release — done on 2026-12-24: PHPUnit 159 tests / 1071 assertions, Pint, PHPStan, Node unit tests,
-    Scan & Print and Document Studio browser smokes (headless Chrome), headless-Chrome screenshots of all 47
-    parameterless pages at desktop + mobile widths (no browser errors), docs updated, merged to main and pushed.
-    **Pending:** production deploy to kdh.trimoragroup.com (SSH to the EC2 host on port 22 timed out from the dev
-    box all day; runbook in docs/AWS_SAME_HOST_DEPLOYMENT.md, back up the DB first) and the desktop rebuild with
-    `KDH_SERVER_URL` when the owner confirms
+10. ☑ QA + release — 2026-12-24: PHPUnit 159 tests / 1071 assertions, Pint, PHPStan, Node unit tests, Scan & Print
+    and Document Studio browser smokes (headless Chrome), screenshots of all 47 parameterless pages at desktop +
+    mobile widths (no browser errors), docs updated, merged to main, pushed and deployed to kdh.trimoragroup.com
+    (DB backup taken first; migrations 2026_12_20_000002…2026_12_24_000002 applied; /up, /, /scan-print,
+    /scan-print/editor, /login all 200; Poppler and cron present). Still open: desktop rebuild with
+    `KDH_SERVER_URL` when the owner confirms; owner to enter real print rates and the shop UPI ID in Settings

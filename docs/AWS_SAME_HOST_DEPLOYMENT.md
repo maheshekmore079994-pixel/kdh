@@ -86,7 +86,8 @@ php8.4 artisan optimize
 ```
 
 `kdh:install` interactively asks for the first administrator name, email and password so the password does not
-enter shell history. On later deployments, keep the existing `.env` and run only Composer, npm build,
+enter shell history. If SSH times out while HTTPS works, the EC2 security group only allows the previous public IP: add the
+current one for port 22 (the home/office IP changes). On later deployments, keep the existing `.env` and run only Composer, npm build,
 `migrate --force`, and `optimize`; never generate a new APP_KEY.
 
 ## 6. Permissions
