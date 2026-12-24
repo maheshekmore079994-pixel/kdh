@@ -12,11 +12,17 @@
 <x-scan-print.layout :title="__('Print order #:id', ['id' => $order->id])" :business="$business">
     <x-slot:head>@if ($active)<meta http-equiv="refresh" content="15">@endif</x-slot:head>
 
+    <h1 class="sr-only">{{ __('Print order #:id', ['id' => $order->id]) }}</h1>
     <div class="rounded-3xl bg-white p-5 text-center shadow-sm">
         <p class="kdh-eyebrow">{{ __('Show this at the counter') }}</p>
         <p class="font-display text-6xl font-extrabold tracking-tight">#{{ $order->id }}</p>
         @if ($order->available() && $order->pickup_name)<p class="mt-1 text-lg font-semibold">{{ $order->pickup_name }}</p>@endif
-        <p class="mt-3 text-sm text-zinc-600">{{ $pages }} {{ $pages === 1 ? __('page') : __('pages') }} × {{ $order->copies }} {{ $order->copies === 1 ? __('copy') : __('copies') }} · {{ $order->colour === 'bw' ? __('Black & white') : __('Colour') }}</p>
+        <p class="mt-3 text-sm text-zinc-600">@if($order->colour === 'mixed'){{ trans_choice(':n document|:n documents', $order->parts->count(), ['n' => $order->parts->count()]) }} · {{ $order->parts->sum(fn ($part) => $part->pages * $part->copies) }} {{ __('printed sheets') }}@else{{ $pages }} {{ $pages === 1 ? __('page') : __('pages') }} × {{ $order->copies }} {{ $order->copies === 1 ? __('copy') : __('copies') }} · {{ $order->colour === 'bw' ? __('Black & white') : __('Colour') }}@endif</p>
+        @if($order->colour === 'mixed')
+            <ul class="mt-2 space-y-0.5 text-left text-xs text-zinc-600">
+                @foreach($order->parts as $part)<li class="flex justify-between gap-2"><span>{{ __('Document :n', ['n' => $part->position]) }} · {{ $part->pages }} × {{ $part->copies }} · {{ $part->colour === 'bw' ? __('B&W') : __('Colour') }}</span><span>{{ $part->print_status === 'completed' ? __('Printed') : ($part->print_status === 'printing' ? __('Printing…') : '') }}</span></li>@endforeach
+            </ul>
+        @endif
         <p class="mt-1 font-display text-3xl font-extrabold">{{ $amount }}</p>
         @if ($order->available() && $order->guest_reference)<p class="mt-2 text-xs text-zinc-400">{{ __('Guest reference') }} <span data-guest-reference>{{ $order->guest_reference }}</span></p>@endif
     </div>

@@ -86,7 +86,7 @@ class Queue extends Component
         }
     }
 
-    public function act(int $id, string $action): void
+    public function act(int $id, string $action, ?int $partId = null): void
     {
         Gate::authorize('jobs');
         if (! in_array($action, ['start', 'complete', 'fail', 'cancel'], true)) {
@@ -94,7 +94,7 @@ class Queue extends Component
         }
         $order = ScanPrintOrder::query()->findOrFail($id);
 
-        if ($this->run($order, $action)) {
+        if ($this->run($order, $action, null, $partId)) {
             Flux::toast(variant: 'success', text: match ($action) {
                 'start' => __('Print claimed. Open the file and print it.'),
                 'complete' => __('Marked as printed. Hand it over against the order number.'),
@@ -104,24 +104,40 @@ class Queue extends Component
         }
     }
 
-    public function preview(int $id, ?int $page = null): void
+    public ?int $previewPartId = null;
+
+    public function preview(int $id, ?int $partId = null): void
     {
         $order = ScanPrintOrder::query()->findOrFail($id);
         $this->previewId = $order->id;
-        $this->previewPage = max($order->first_page, min($order->last_page, $page ?? $order->first_page));
+        $this->previewPartId = $order->colour === 'mixed' ? ($partId ?? $order->parts()->value('id')) : null;
+        $this->previewPage = $this->previewPartId ? 1 : $order->first_page;
         Flux::modal('scan-print-preview')->show();
     }
 
     public function previewStep(int $delta): void
     {
-        $order = ScanPrintOrder::query()->findOrFail($this->previewId);
-        $this->previewPage = max($order->first_page, min($order->last_page, $this->previewPage + $delta));
+        [$first, $last] = $this->previewRange();
+        $this->previewPage = max($first, min($last, $this->previewPage + $delta));
     }
 
-    private function run(ScanPrintOrder $order, string $action, ?string $reference = null): bool
+    /** @return array{0: int, 1: int} */
+    private function previewRange(): array
+    {
+        $order = ScanPrintOrder::query()->findOrFail($this->previewId);
+        if ($this->previewPartId) {
+            $part = $order->parts()->findOrFail($this->previewPartId);
+
+            return [1, $part->pages];
+        }
+
+        return [$order->first_page, $order->last_page];
+    }
+
+    private function run(ScanPrintOrder $order, string $action, ?string $reference = null, ?int $partId = null): bool
     {
         try {
-            app(ScanPrintWorkflow::class)->transition($order, auth()->user(), $action, $reference);
+            app(ScanPrintWorkflow::class)->transition($order, auth()->user(), $action, $reference, $partId);
 
             return true;
         } catch (ValidationException $e) {
@@ -140,7 +156,7 @@ class Queue extends Component
 
     public function render(SettingsService $settings, ScanPrintPricing $pricing): View
     {
-        $query = ScanPrintOrder::query()->with('invoice')
+        $query = ScanPrintOrder::query()->with(['invoice', 'parts'])
             ->when($this->tab === 'active', fn ($q) => $q->whereNull('purged_at')->where('expires_at', '>', now())->whereIn('print_status', ['queued', 'failed', 'printing']))
             ->when($this->tab === 'to_print', fn ($q) => $q->whereNull('purged_at')->where('expires_at', '>', now())->where('payment_status', 'paid')->whereIn('print_status', ['queued', 'failed', 'printing']))
             ->when($this->tab === 'done', fn ($q) => $q->where('print_status', 'completed'))
@@ -162,6 +178,7 @@ class Queue extends Component
             'upiAvailable' => $settings->scanPrintUpiAvailable(),
             'rates' => $pricing->rates(),
             'preview' => $preview && $preview->available() ? $preview : null,
+            'previewRange' => $preview && $preview->available() ? $this->previewRange() : [1, 1],
             'counts' => [
                 'active' => ScanPrintOrder::query()->whereNull('purged_at')->where('expires_at', '>', now())->whereIn('print_status', ['queued', 'failed', 'printing'])->count(),
                 'to_print' => ScanPrintOrder::query()->whereNull('purged_at')->where('expires_at', '>', now())->where('payment_status', 'paid')->whereIn('print_status', ['queued', 'failed', 'printing'])->count(),

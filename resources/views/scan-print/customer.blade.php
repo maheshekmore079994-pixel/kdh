@@ -10,6 +10,16 @@
     <h1 class="font-display text-3xl font-extrabold tracking-tight">{{ __('Print from your phone') }}</h1>
     <p class="mt-2 text-zinc-600">{{ __('Choose a PDF or photo, pick black & white or colour, and we print it at the counter. Pay by cash or UPI when you collect.') }}</p>
 
+    @unless($existingOrder)
+        @if($rates['bw'] !== null || $rates['colour'] !== null)
+            <a href="{{ route('scan-print.editor') }}" class="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-ink px-4 py-4 text-white shadow-sm">
+                <span><span class="block font-display text-base font-extrabold">{{ __('Several files or photos?') }}</span><span class="block text-xs text-white/70">{{ __('Combine PDFs and photos onto A4, rotate, crop and preview before you send.') }}</span></span>
+                <span class="shrink-0 rounded-full bg-gold-400 px-3 py-1 text-xs font-bold text-ink">{{ __('Open editor') }}</span>
+            </a>
+            <p class="mt-2 text-center text-xs text-zinc-500">{{ __('Or send one file quickly below.') }}</p>
+        @endif
+    @endunless
+
     <ol class="mt-4 grid grid-cols-3 gap-2 text-center text-xs font-semibold text-zinc-600">
         <li class="rounded-xl bg-white p-3 shadow-sm"><span class="block font-display text-lg text-gold-500">1</span>{{ __('Upload') }}</li>
         <li class="rounded-xl bg-white p-3 shadow-sm"><span class="block font-display text-lg text-gold-500">2</span>{{ __('Show order no.') }}</li>

@@ -62,8 +62,12 @@
                                 @endswitch
                             </div>
                             <div class="mt-1 text-sm text-zinc-600 dark:text-zinc-300">
-                                <span class="font-semibold">{{ $pages }} {{ $pages === 1 ? __('page') : __('pages') }}</span> × {{ $order->copies }} {{ $order->copies === 1 ? __('copy') : __('copies') }} · {{ $order->colour === 'bw' ? __('Black & white') : __('Colour') }} · A4
-                                @if($order->pages > 1) · {{ __('pages :a–:b of :n', ['a' => $order->first_page, 'b' => $order->last_page, 'n' => $order->pages]) }}@endif
+                                @if($order->colour === 'mixed')
+                                    <span class="font-semibold">{{ trans_choice(':n document|:n documents', $order->parts->count(), ['n' => $order->parts->count()]) }}</span> · {{ $order->parts->sum(fn ($part) => $part->pages * $part->copies) }} {{ __('sheets') }} · A4 · {{ __('printed in order') }}
+                                @else
+                                    <span class="font-semibold">{{ $pages }} {{ $pages === 1 ? __('page') : __('pages') }}</span> × {{ $order->copies }} {{ $order->copies === 1 ? __('copy') : __('copies') }} · {{ $order->colour === 'bw' ? __('Black & white') : __('Colour') }} · A4
+                                    @if($order->pages > 1) · {{ __('pages :a–:b of :n', ['a' => $order->first_page, 'b' => $order->last_page, 'n' => $order->pages]) }}@endif
+                                @endif
                             </div>
                             <div class="mt-1 flex flex-wrap gap-x-3 text-xs text-zinc-500">
                                 <span>{{ $order->created_at->format('d M, h:i A') }}</span>
@@ -91,11 +95,40 @@
                             <flux:button wire:click="act({{ $order->id }}, 'cancel')" size="sm" variant="ghost" class="text-red-600" wire:confirm="{{ __('Cancel unpaid order #:id?', ['id' => $order->id]) }}">{{ __('Cancel') }}</flux:button>
                         @endif
 
-                        @if($stage === 'print')
+                        @if($order->colour === 'mixed' && in_array($stage, ['print', 'printing'], true))
+                            @php($next = $order->parts->first(fn ($part) => $part->print_status !== 'completed'))
+                            <ol class="w-full space-y-1.5">
+                                @foreach($order->parts as $part)
+                                    @php($partMine = $part->print_status === 'printing' && $part->printing_by === auth()->id())
+                                    <li class="flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm {{ $part->print_status === 'completed' ? 'border-zinc-100 text-zinc-400 dark:border-zinc-700' : ($next?->id === $part->id ? 'border-sky-300 dark:border-sky-800' : 'border-zinc-200 dark:border-zinc-700') }}">
+                                        <span class="font-semibold">{{ __('Doc :n', ['n' => $part->position]) }}</span>
+                                        <span>{{ $part->pages }} × {{ $part->copies }} · {{ $part->colour === 'bw' ? __('B&W') : __('Colour') }} · {{ $part->orientation }}</span>
+                                        @if($part->print_status === 'completed')<flux:badge size="sm" color="green">{{ __('Printed') }}</flux:badge>@endif
+                                        @if($part->print_status === 'failed')<flux:badge size="sm" color="red">{{ __('Failed') }}</flux:badge>@endif
+                                        <span class="ms-auto flex flex-wrap items-center gap-1.5">
+                                            @if($order->available() && $part->path !== null)
+                                                <flux:button wire:click="preview({{ $order->id }}, {{ $part->id }})" size="xs" variant="ghost" icon="eye" />
+                                            @endif
+                                            @if($next?->id === $part->id && in_array($part->print_status, ['queued', 'failed'], true))
+                                                <flux:button wire:click="act({{ $order->id }}, 'start', {{ $part->id }})" size="xs" variant="primary" icon="printer">{{ $part->print_status === 'failed' ? __('Retry') : __('Print now') }}</flux:button>
+                                            @elseif($partMine)
+                                                <flux:button :href="route('scan-print.document', ['order' => $order, 'part' => $part->id, 'print' => 1])" size="xs" variant="primary" icon="arrow-down-tray">{{ __('Open print file') }}</flux:button>
+                                                <flux:button wire:click="act({{ $order->id }}, 'complete', {{ $part->id }})" size="xs" variant="primary" icon="check" class="!bg-leaf">{{ __('Printed OK') }}</flux:button>
+                                                <flux:button wire:click="act({{ $order->id }}, 'fail', {{ $part->id }})" size="xs" variant="ghost">{{ __('Failed') }}</flux:button>
+                                            @elseif($part->print_status === 'printing')
+                                                <span class="text-xs text-zinc-500">{{ __('Other operator') }}</span>
+                                            @endif
+                                        </span>
+                                    </li>
+                                @endforeach
+                            </ol>
+                        @endif
+
+                        @if($order->colour !== 'mixed' && $stage === 'print')
                             <flux:button wire:click="act({{ $order->id }}, 'start')" size="sm" variant="primary" icon="printer">{{ $order->print_status === 'failed' ? __('Retry print') : __('Print now') }}</flux:button>
                         @endif
 
-                        @if($stage === 'printing' && $mine)
+                        @if($order->colour !== 'mixed' && $stage === 'printing' && $mine)
                             <flux:button :href="route('scan-print.document', ['order' => $order, 'print' => 1])" size="sm" variant="primary" icon="arrow-down-tray">{{ __('Open print file') }}</flux:button>
                             <span class="text-xs text-zinc-500">{{ __('A4 · single-sided · pages :a–:b · :c copies · :colour', ['a' => $order->first_page, 'b' => $order->last_page, 'c' => $order->copies, 'colour' => $order->colour === 'bw' ? __('B&W') : __('colour')]) }}</span>
                             <span class="ms-auto flex gap-2">
@@ -130,17 +163,17 @@
         @if($preview)
             <div class="space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <flux:heading size="lg">{{ __('Order #:id · page :p', ['id' => $preview->id, 'p' => $previewPage]) }}</flux:heading>
-                    @if($preview->last_page > $preview->first_page)
+                    <flux:heading size="lg">{{ __('Order #:id · page :p', ['id' => $preview->id, 'p' => $previewPage]) }}{{ $previewPartId ? ' · '.__('Doc :n', ['n' => $preview->parts->firstWhere('id', $previewPartId)?->position]) : '' }}</flux:heading>
+                    @if($previewRange[1] > $previewRange[0])
                         <div class="flex items-center gap-1">
-                            <flux:button wire:click="previewStep(-1)" size="xs" icon="chevron-left" :disabled="$previewPage <= $preview->first_page" />
-                            <span class="kdh-money text-xs text-zinc-500">{{ $previewPage }} / {{ $preview->last_page }}</span>
-                            <flux:button wire:click="previewStep(1)" size="xs" icon="chevron-right" :disabled="$previewPage >= $preview->last_page" />
+                            <flux:button wire:click="previewStep(-1)" size="xs" icon="chevron-left" :disabled="$previewPage <= $previewRange[0]" />
+                            <span class="kdh-money text-xs text-zinc-500">{{ $previewPage }} / {{ $previewRange[1] }}</span>
+                            <flux:button wire:click="previewStep(1)" size="xs" icon="chevron-right" :disabled="$previewPage >= $previewRange[1]" />
                         </div>
                     @endif
                 </div>
                 <div class="grid min-h-64 place-items-center rounded-xl bg-zinc-100 p-2 dark:bg-zinc-900">
-                    <img src="{{ route('scan-print.document', ['order' => $preview, 'page' => $previewPage]) }}" alt="{{ __('Document page preview') }}" class="max-h-[70vh] max-w-full rounded object-contain" wire:key="preview-{{ $preview->id }}-{{ $previewPage }}" />
+                    <img src="{{ route('scan-print.document', array_filter(['order' => $preview, 'page' => $previewPage, 'part' => $previewPartId])) }}" alt="{{ __('Document page preview') }}" class="max-h-[70vh] max-w-full rounded object-contain" wire:key="preview-{{ $preview->id }}-{{ $previewPartId }}-{{ $previewPage }}" />
                 </div>
                 <p class="text-xs text-zinc-500">{{ __('Preview only. Printing needs a paid order and the “Print now” claim.') }}</p>
             </div>

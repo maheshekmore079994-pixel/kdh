@@ -10,6 +10,7 @@ export default defineConfig({
                 'resources/css/app.css',
                 'resources/css/site.css',
                 'resources/js/app.js',
+                'resources/js/scan-print-editor.js',
             ],
             refresh: true,
             fonts: [

@@ -68,3 +68,14 @@ are kept for reconciliation. Backups exclude uploaded files (DB-only backup).
 `php artisan test --filter=ScanPrint` (Poppler on PATH for the PDF test), then `composer ci:check`. Before going
 live, test on a real phone: a two-page PDF and a photo, cash and UPI (verified receipt), the QR poster, one failed
 print retry, expiry, and the shop printer.
+
+## Self-service preparation (multi-document editor)
+
+From the same QR URL the customer can open **/scan-print/editor**: the browser combines selected PDF/JPG/PNG pages
+onto A4 sheets (rotate, crop, orientation, per-document colour and copies, pdf-lib in the browser), uploads the
+prepared PDFs as a private **draft** (15-minute quote, SHA-256 and byte length recorded per part), shows a
+server-rendered preview of every final page, and the customer confirms the quote. Confirmation creates one order
+with ordered **print parts**; a mixed order has one payment (one invoice with one line per document) and the parts
+are printed strictly in sequence with their own claim/complete/fail so a jam never re-prints finished parts.
+Expired drafts and orphan files are swept by `scan-print:prune`. Nothing here sanitises arbitrary PDF internals or
+dispatches to a printer (see `SCAN_PRINT_AUTOMATION.md`, `PRINT_AGENT.md`, `KDH_DESKTOP.md`).

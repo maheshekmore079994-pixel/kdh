@@ -14,7 +14,7 @@
         "test:scan-print-browser": "node tests/browser/scan-print-smoke.mjs",
         "test:qr-barcode": "node resources/js/qr-barcode/logic.test.js && node resources/js/qr-barcode/decode.test.js",
         "test:qr-barcode-browser": "node tests/browser/qr-barcode-smoke.mjs",
-        "test:operator-tools": "npm run test:photo-studio && npm run test:document-studio && npm run test:image-toolkit && npm run test:pdf-toolkit && npm run test:qr-barcode"
+        "test:operator-tools": "npm run test:photo-studio && npm run test:document-studio && npm run test:image-toolkit && npm run test:pdf-toolkit && npm run test:qr-barcode && node resources/js/scan-print-layout.test.js"
     },
     "dependencies": {
         "@tailwindcss/vite": "^4.1.11",

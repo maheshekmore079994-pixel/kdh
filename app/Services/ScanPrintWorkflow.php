@@ -5,8 +5,10 @@ namespace App\Services;
 use App\Exceptions\DomainException;
 use App\Models\PaymentMethod;
 use App\Models\ScanPrintOrder;
+use App\Models\ScanPrintPart;
 use App\Models\User;
 use App\Support\Money;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -20,10 +22,15 @@ class ScanPrintWorkflow
         private readonly AuditService $audit,
     ) {}
 
-    public function transition(ScanPrintOrder $order, User $operator, string $action, ?string $reference = null): void
+    public function transition(ScanPrintOrder $order, User $operator, string $action, ?string $reference = null, ?int $partId = null): void
     {
-        DB::transaction(function () use ($order, $operator, $action, $reference): void {
+        DB::transaction(function () use ($order, $operator, $action, $reference, $partId): void {
             $locked = ScanPrintOrder::query()->lockForUpdate()->findOrFail($order->id);
+            if ($locked->colour === 'mixed') {
+                $this->transitionBatch($locked, $operator, $action, $reference, $partId);
+
+                return;
+            }
             $state = $locked->print_status;
             $changes = match ($action) {
                 'pay' => $locked->available() && $state === 'queued' && $locked->payment_status === 'pending'
@@ -53,12 +60,58 @@ class ScanPrintWorkflow
     }
 
     /**
+     * Multi-document ("mixed") orders: one payment for the whole order, then the parts are printed strictly in
+     * order, each claimed/completed/failed on its own so a jam on part 2 never re-prints part 1.
+     */
+    private function transitionBatch(ScanPrintOrder $order, User $operator, string $action, ?string $reference, ?int $partId): void
+    {
+        $parts = $order->parts()->lockForUpdate()->get();
+        $next = $parts->first(fn (ScanPrintPart $part): bool => $part->print_status !== 'completed');
+        $valid = false;
+
+        if ($action === 'pay' && $partId === null && $order->available() && $order->payment_status === 'pending' && $order->print_status === 'queued'
+            && $parts->isNotEmpty() && $parts->every(fn (ScanPrintPart $part): bool => $part->path !== null && Storage::disk('private')->exists($part->path))) {
+            $order->update($this->payment($order, $operator, $reference, $parts));
+            $valid = true;
+        } elseif ($action === 'cancel' && $partId === null && $order->payment_status === 'pending' && $order->print_status === 'queued') {
+            $order->parts()->update(['print_status' => 'cancelled']);
+            $order->update(['print_status' => 'cancelled']);
+            $valid = true;
+        } elseif ($next instanceof ScanPrintPart && $partId === $next->id && $order->payment_status === 'paid') {
+            if ($action === 'start' && $order->available() && in_array($next->print_status, ['queued', 'failed'], true)
+                && $next->path !== null && Storage::disk('private')->exists($next->path)) {
+                $next->update(['print_status' => 'printing', 'printing_by' => $operator->id, 'print_attempts' => $next->print_attempts + 1]);
+                $order->update(['print_status' => 'printing', 'printing_by' => $operator->id, 'print_attempts' => $order->print_attempts + 1]);
+                $valid = true;
+            } elseif (in_array($action, ['complete', 'fail'], true) && $next->print_status === 'printing' && $next->printing_by === $operator->id) {
+                $next->update(['print_status' => $action === 'complete' ? 'completed' : 'failed', 'printing_by' => null]);
+                $allComplete = $parts->every(fn (ScanPrintPart $part): bool => $part->print_status === 'completed');
+                $order->update(['print_status' => $action === 'fail' ? 'failed' : ($allComplete ? 'completed' : 'queued'), 'printing_by' => null]);
+                $valid = true;
+            }
+        }
+
+        if (! $valid) {
+            throw ValidationException::withMessages(['order' => 'This action is no longer available. Check the payment and first unfinished print part.']);
+        }
+
+        $this->audit->log('scan-print.'.$action, $order, [], [
+            'part_id' => $partId,
+            'payment_status' => $order->payment_status,
+            'print_status' => $order->print_status,
+            'print_attempts' => $order->print_attempts,
+            'invoice_id' => $order->invoice_id,
+        ]);
+    }
+
+    /**
      * Confirming payment is a sale: it writes a paid walk-in invoice and a receipt, so Scan & Print money
      * shows in sales, receipts-by-method and the cashbook like any counter bill (rules 6 and 7).
      *
+     * @param  Collection<int, ScanPrintPart>|null  $parts
      * @return array<string, mixed>
      */
-    private function payment(ScanPrintOrder $order, User $operator, ?string $reference): array
+    private function payment(ScanPrintOrder $order, User $operator, ?string $reference, $parts = null): array
     {
         $reference = $order->payment_method === 'upi' ? strtoupper(trim((string) $reference)) : null;
 
@@ -72,22 +125,11 @@ class ScanPrintWorkflow
             throw ValidationException::withMessages(['order' => 'The '.strtoupper($order->payment_method).' payment method is not active. Enable it in Lists & categories first.']);
         }
 
-        $service = $this->pricing->serviceFor($order->colour);
-        $pages = $order->last_page - $order->first_page + 1;
-        $unitPrice = number_format($order->unit_paise / 100, 2, '.', '');
-
         try {
             $invoice = $this->invoices->create([
                 'notes' => 'Scan & Print #'.$order->id.($order->pickup_name ? ' · '.$order->pickup_name : ''),
                 'apply_tax' => false,
-            ], [[
-                'type' => 'service',
-                'service_id' => $service?->id,
-                'description' => ($order->colour === 'colour' ? 'Colour printing' : 'Black & white printing').' (Scan & Print #'.$order->id.')',
-                'quantity' => (string) ($pages * $order->copies),
-                'unit' => 'page',
-                'unit_price' => $unitPrice,
-            ]]);
+            ], $this->invoiceLines($order, $parts));
 
             if (Money::cmp($invoice->total, number_format($order->amount_paise / 100, 2, '.', '')) !== 0) {
                 throw new DomainException('Invoice total does not match the order amount.');
@@ -106,6 +148,40 @@ class ScanPrintWorkflow
             'paid_at' => now(),
             'payment_reference' => $reference,
             'invoice_id' => $invoice->id,
+        ];
+    }
+
+    /**
+     * One invoice line per print part (or one for a single-file order): quantity = pages × copies, unit "page",
+     * unit price = the per-page rate snapshotted on the order/part.
+     *
+     * @param  Collection<int, ScanPrintPart>|null  $parts
+     * @return list<array{type: string, service_id: int|null, description: string, quantity: string, unit: string, unit_price: string}>
+     */
+    private function invoiceLines(ScanPrintOrder $order, $parts): array
+    {
+        if ($order->colour !== 'mixed') {
+            return [$this->line($order->colour, $order->last_page - $order->first_page + 1, $order->copies, $order->unit_paise, 'Scan & Print #'.$order->id)];
+        }
+
+        $lines = [];
+        foreach ($parts ?? $order->parts()->get() as $part) {
+            $lines[] = $this->line($part->colour, $part->pages, $part->copies, $part->unit_paise, 'Scan & Print #'.$order->id.' · document '.$part->position);
+        }
+
+        return $lines;
+    }
+
+    /** @return array{type: string, service_id: int|null, description: string, quantity: string, unit: string, unit_price: string} */
+    private function line(string $colour, int $pages, int $copies, int $unitPaise, string $suffix): array
+    {
+        return [
+            'type' => 'service',
+            'service_id' => $this->pricing->serviceFor($colour)?->id,
+            'description' => ($colour === 'colour' ? 'Colour printing' : 'Black & white printing').' ('.$suffix.')',
+            'quantity' => (string) ($pages * $copies),
+            'unit' => 'page',
+            'unit_price' => number_format($unitPaise / 100, 2, '.', ''),
         ];
     }
 }

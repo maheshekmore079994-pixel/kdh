@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -30,6 +32,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $purged_at
  * @property int|null $invoice_id
  * @property-read Invoice|null $invoice
+ * @property-read Collection<int, ScanPrintPart> $parts
  */
 class ScanPrintOrder extends Model
 {
@@ -55,5 +58,11 @@ class ScanPrintOrder extends Model
     public function invoice(): BelongsTo
     {
         return $this->belongsTo(Invoice::class);
+    }
+
+    /** @return HasMany<ScanPrintPart, $this> */
+    public function parts(): HasMany
+    {
+        return $this->hasMany(ScanPrintPart::class)->orderBy('position');
     }
 }

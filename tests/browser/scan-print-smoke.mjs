@@ -73,7 +73,7 @@ async function waitFor(expression, label, timeout = 20_000) {
         if (await evaluate(expression)) return;
         await delay(100);
     }
-    throw new Error(`Timed out: ${label}`);
+    throw new Error(`Timed out: ${label}; page=${await evaluate('location.pathname')}; visible=${(await evaluate('document.body?.innerText || ""')).slice(0, 700)}`);
 }
 
 async function navigate(url) {
@@ -106,11 +106,13 @@ async function setFiles(file) {
 
 function twoPagePdf() {
     let pdf = '%PDF-1.4\n';
+    const stream = '0 0 0 rg 0 0 595 842 re f\n';
     const objects = [
         '<< /Type /Catalog /Pages 2 0 R >>',
         '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>',
+        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 5 0 R >>',
         '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>',
-        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>',
+        '<< /Length '+Buffer.byteLength(stream)+' >>\nstream\n'+stream+'endstream',
     ];
     const offsets = [];
     for (const [index, object] of objects.entries()) {
@@ -118,9 +120,9 @@ function twoPagePdf() {
         pdf += (index + 1) + ' 0 obj\n' + object + '\nendobj\n';
     }
     const xref = Buffer.byteLength(pdf);
-    pdf += 'xref\n0 5\n0000000000 65535 f \n';
+    pdf += 'xref\n0 6\n0000000000 65535 f \n';
     for (const offset of offsets) pdf += String(offset).padStart(10, '0') + ' 00000 n \n';
-    return pdf + 'trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n';
+    return pdf + 'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n';
 }
 
 async function submitOrder(file, colour, copies, payment) {
@@ -168,6 +170,39 @@ try {
     await waitFor("Boolean(document.querySelector('input[name=document]'))", 'guest upload');
     await setViewport(390, 844);
     assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), true, 'Mobile upload must fit width');
+    await navigate(appUrl + '/scan-print/editor');
+    await waitFor("Boolean(document.querySelector('[data-files]'))", 'multi-file editor');
+    const editorFiles = await Promise.all([pdf, png].map(async file => ({name:path.basename(file),bytes:(await readFile(file)).toString('base64'),mime:file.endsWith('.pdf')?'application/pdf':'image/png'})));
+    await evaluate(`(async () => {const data=new DataTransfer(); for(const f of ${JSON.stringify(editorFiles)}) {
+        if (f.mime==='image/png') {
+            const canvas=document.createElement('canvas');canvas.width=200;canvas.height=120;const ctx=canvas.getContext('2d');
+            ctx.fillStyle='#ff0000';ctx.fillRect(0,0,100,120);ctx.fillStyle='#0000ff';ctx.fillRect(100,0,100,120);
+            const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));data.items.add(new File([blob],f.name,{type:f.mime}));
+        } else data.items.add(new File([Uint8Array.from(atob(f.bytes),c=>c.charCodeAt(0))],f.name,{type:f.mime}));
+    } const input=document.querySelector('[data-files]'); input.files=data.files;input.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+    await waitFor("document.querySelectorAll('[data-document]').length===2", 'two selected documents');
+    await setValue('[data-page-range]', '1', 'input');
+    await waitFor("document.querySelector('[data-crop-canvas]')?.width===200", 'local image crop preview');
+    await evaluate("document.querySelector('[data-crop-canvas]').scrollIntoView({block:'center'})");
+    const rect = await evaluate("(()=>{const r=document.querySelector('[data-crop-canvas]').getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}})()");
+    const from = {x:rect.x+rect.w*.2,y:rect.y+rect.h*.15};
+    const to = {x:rect.x+rect.w*.8,y:rect.y+rect.h*.85};
+    await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...from});
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',button:'left',buttons:1,...to});
+    await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...to});
+    assert.ok(Number(await evaluate("document.querySelectorAll('[data-document]')[1].querySelector('[data-crop=left]').value")) >= 15,'Image crop drag sets a nonzero left edge');
+    await evaluate("const second=document.querySelectorAll('[data-document]')[1];second.querySelector('[data-item-colour]').value='colour';second.querySelector('[data-item-colour]').dispatchEvent(new Event('change'));second.querySelector('[data-item-copies]').value='2';second.querySelector('[data-item-copies]').dispatchEvent(new Event('input'));");
+    await evaluate("document.querySelectorAll('[data-rotate]')[1].click(); document.querySelector('[data-consent]').click(); document.querySelector('[data-prepare-button]').click()");
+    await waitFor("document.querySelector('[data-customer-preview]').open && !document.querySelector('[data-preview-image]').hidden", 'prepared preview');
+    assert.match(await evaluate("document.querySelector('[data-quote]').textContent"), /₹25\.00/);
+    const centerPixel = await evaluate("(()=>{const img=document.querySelector('[data-preview-image]');const canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0);return [...ctx.getImageData(Math.floor(canvas.width/2),Math.floor(canvas.height/2),1,1).data]})()");
+    assert.ok(centerPixel.slice(0,3).every(v=>v<32),'Prepared PDF preview contains the actual source page, not a blank shell');
+    await evaluate("document.querySelector('[data-preview-next]').click()");
+    await waitFor("document.querySelector('[data-preview-position]').textContent==='2 / 2' && !document.querySelector('[data-preview-image]').hidden", 'second edited page');
+    await evaluate("document.querySelector('[data-approved]').click(); document.querySelector('[data-confirm-button]').click()");
+    await waitFor("location.pathname.includes('/scan-print/status/') && document.body.innerText.includes('₹25.00')", 'prepared order confirmation');
+    await evaluate("document.querySelector('form[action$=\"/scan-print/new\"]').requestSubmit()");
+    await waitFor("location.pathname === '/scan-print' && Boolean(document.querySelector('input[name=document]'))", 'new order after editor');
     const cash = await submitOrder(png, 'bw', 2, 'cash');
     assert.match(cash.body, /₹10\.00/);
     assert.match(cash.body, /Payment: Pending/);
