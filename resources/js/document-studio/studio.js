@@ -267,6 +267,9 @@ document.addEventListener('alpine:init', () => {
         },
 
         get cropScreenCorners() {
+            // No draft until a side is opened for cropping: keep the (hidden) SVG overlay bindings numeric instead of undefined.
+            if (this.cropDraft.length !== 4) return Array.from({ length: 4 }, () => ({ x: 0, y: 0 }));
+
             return this.cropDraft.map((point) => imageToViewport(point, this.cropTransform));
         },
 

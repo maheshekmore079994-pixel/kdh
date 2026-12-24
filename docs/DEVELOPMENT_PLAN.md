@@ -68,12 +68,12 @@ Legend: ☐ pending · ◐ in progress · ☑ done. Keep this file current.
 ## Phase 2 — Shop-floor improvements (planned 2026-11-22)
 - ☑ First-run setup page (`/setup`) for fresh installs, including the desktop app
 - ☑ Dev server moved to port 8010 (`SERVER_PORT`), code pushed to github.com/maheshekmore079994-pixel/kdh
-- ☐ Operator rate card: read-only, searchable price list of all services and variants for operators, plus a printable/QR rate card for the counter
-- ☐ Service portal directory: official portal URL, required documents checklist and notes per service; "Open portal" button on jobs (opens the official site in the browser, operator still submits manually)
-- ☐ Customer document checklist per job (received / returned) and a "documents returned to customer" step before delivery
-- ☐ Quick customer lookup on POS by mobile with last jobs and dues; WhatsApp "job ready" message link (opens WhatsApp, operator sends)
-- ☐ Desktop-to-hosted migration: export local desktop data and import into the hosted MySQL once hosting is back
-- ☐ Hosting: deploy to server, MySQL, HTTPS, cron, backups off-site; then rebuild the desktop app with KDH_SERVER_URL set
+- ☑ Operator rate card (Phase 3 item 6): read-only, searchable price list of all services and variants for operators, plus a printable/QR rate card for the counter
+- ☑ Service portal directory (Service Help guides + "Open official portal" on jobs, Phase 3 item 5): official portal URL, required documents checklist and notes per service; "Open portal" button on jobs (opens the official site in the browser, operator still submits manually)
+- ☑ Customer document checklist per job (Phase 3 item 5) (received / returned) and a "documents returned to customer" step before delivery
+- ☑ Quick customer lookup on POS by mobile (POS v2 "who is at the counter" panel, Phase 3 item 4) with last jobs and dues; WhatsApp "job ready" message link (opens WhatsApp, operator sends)
+- ☑ Desktop-to-hosted migration (`kdh:export` / `kdh:import`, Phase 3 item 9): export local desktop data and import into the hosted MySQL once hosting is back
+- ◐ Hosting: deployed to kdh.trimoragroup.com (docs/AWS_SAME_HOST_DEPLOYMENT.md); desktop rebuild with KDH_SERVER_URL still pending the owner's go-ahead
 
 ## Phase 3 — Counter v2: new UI/UX, streamlined shop flows, Scan & Print completion (started 2026-12-24)
 Audit findings that drive this phase: the live site (kdh.trimoragroup.com) already serves Scan & Print from main,
@@ -102,6 +102,9 @@ Delivery order (one item at a time, tests after each):
 8. ☑ Module polish pass: invoices, payments, customers (WhatsApp/call), expenses (attach bill right after saving),
    inventory, purchases, reports, settings hub, tools index (calculator moved under Tools, placeholders tidied)
 9. ☑ Desktop → hosted data migration: `kdh:export` / `kdh:import` commands + runbook
-10. ☐ QA + release: PHPUnit, Pint, PHPStan, headless-Chrome screenshots of every page (desktop + mobile), docs
-    updated, merge to main, push, deploy to kdh.trimoragroup.com (DB backup first), desktop rebuild with
+10. ◐ QA + release — done on 2026-12-24: PHPUnit 159 tests / 1071 assertions, Pint, PHPStan, Node unit tests,
+    Scan & Print and Document Studio browser smokes (headless Chrome), headless-Chrome screenshots of all 47
+    parameterless pages at desktop + mobile widths (no browser errors), docs updated, merged to main and pushed.
+    **Pending:** production deploy to kdh.trimoragroup.com (SSH to the EC2 host on port 22 timed out from the dev
+    box all day; runbook in docs/AWS_SAME_HOST_DEPLOYMENT.md, back up the DB first) and the desktop rebuild with
     `KDH_SERVER_URL` when the owner confirms
