@@ -151,14 +151,14 @@
                                 @if($service->variants->isNotEmpty() && $service->default_price === null)
                                     <button type="button"
                                             wire:click="editPrice({{ $service->id }})"
-                                            class="w-full rounded-xl border border-dashed border-zinc-300 px-3 py-2.5 text-start text-sm text-zinc-500 hover:border-[#D4A017] hover:text-zinc-800 dark:border-zinc-600 dark:hover:text-white">
+                                            class="w-full rounded-xl border border-dashed border-zinc-300 px-3 py-2.5 text-start text-sm text-zinc-500 hover:border-gold-400 hover:text-zinc-800 dark:border-zinc-600 dark:hover:text-white">
                                         {{ __('Variants only') }}
                                         <span class="block text-xs opacity-70">{{ __('Add base price if needed') }}</span>
                                     </button>
                                 @elseif($service->default_price !== null)
                                     <button type="button"
                                             wire:click="editPrice({{ $service->id }})"
-                                            class="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-start transition hover:border-[#D4A017] hover:bg-amber-50 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:border-[#D4A017] dark:hover:bg-zinc-800">
+                                            class="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-start transition hover:border-gold-400 hover:bg-amber-50 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:border-gold-400 dark:hover:bg-zinc-800">
                                         <span class="text-lg font-bold tabular-nums">{{ money($service->default_price) }}</span>
                                         <span class="ml-1 text-xs text-zinc-500">/ {{ $service->unit }}</span>
                                         <span class="mt-0.5 block text-xs text-zinc-400">{{ __('Click to change') }}</span>

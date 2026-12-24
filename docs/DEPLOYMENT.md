@@ -68,6 +68,23 @@ assets (build locally and upload `public/build` if the host has no Node); HTTPS 
   then restore `storage/app/private/documents` from your file backup.
 - Rollback a migration: `php artisan migrate:rollback --step=1` (take a backup first).
 
+### Moving data between installs (`kdh:export` / `kdh:import`)
+
+Use this to move the shop from the desktop SQLite install to the hosted MySQL server, or between servers.
+It copies every business table (users, settings, catalogue, customers, invoices, payments, jobs, expenses,
+purchases, stock movements, documents, enquiries, audit log, Scan & Print orders) **with their ids**, plus the
+attached document files. Sessions, caches, queue tables and Scan & Print upload files (24 h lifetime) are not copied.
+
+1. On the source install: `php artisan kdh:export` → `storage/app/exports/kdh-export-<date>.zip`
+   (or `--path=D:\\backup`). Read the printed row counts.
+2. Copy the zip to the target server. The target must have the same or newer code and `php artisan migrate` run.
+3. On the target: `php artisan kdh:import /path/kdh-export-<date>.zip`. The command refuses if the target already
+   holds customers/invoices/payments; back it up (`php artisan backup:run`) and re-run with `--force` to replace.
+   The import runs in one transaction with foreign-key checks off and verifies row counts afterwards.
+4. Verify: `php artisan stock:verify`, log in with the **source** admin password (users move too), open a recent
+   invoice, the cashbook and Settings → Business details. Update `APP_URL`-dependent settings only if they differ.
+5. Stop using the source install for billing from this moment; two live databases cannot be merged later.
+
 ### Security checklist (done in code)
 - Fortify login with rate limiting, 2FA, password confirmation for security settings; no public registration.
 - Gates enforced server-side per module; inactive users are logged out by middleware.

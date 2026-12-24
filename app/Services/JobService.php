@@ -21,7 +21,7 @@ class JobService
     ) {}
 
     /**
-     * @param  array{customer_id: int, service_id?: int|null, service_variant_id?: int|null, title: string, description?: string|null, quantity: string|float, unit_price: string|float, assigned_to?: int|null, received_at?: string|null, expected_at?: string|null, notes?: string|null}  $data
+     * @param  array{customer_id: int, service_id?: int|null, service_variant_id?: int|null, title: string, description?: string|null, quantity: string|float, unit_price: string|float, assigned_to?: int|null, received_at?: string|null, expected_at?: string|null, notes?: string|null, checklist?: list<string|array{label?: string, returned?: bool}>}  $data
      */
     public function create(array $data): ServiceJob
     {
@@ -57,7 +57,7 @@ class JobService
     }
 
     /**
-     * @param  array{customer_id: int, service_id?: int|null, service_variant_id?: int|null, title: string, description?: string|null, quantity: string|float, unit_price: string|float, assigned_to?: int|null, received_at?: string|null, expected_at?: string|null, notes?: string|null}  $data
+     * @param  array{customer_id: int, service_id?: int|null, service_variant_id?: int|null, title: string, description?: string|null, quantity: string|float, unit_price: string|float, assigned_to?: int|null, received_at?: string|null, expected_at?: string|null, notes?: string|null, checklist?: list<string|array{label?: string, returned?: bool}>}  $data
      */
     public function update(ServiceJob $job, array $data): ServiceJob
     {
@@ -130,7 +130,7 @@ class JobService
         return DB::transaction(function () use ($job, $items, $index, $returned) {
             $before = $items;
             $items[$index]['returned'] = $returned;
-            $job->checklist = array_values($items);
+            $job->checklist = $items;
             $job->save();
 
             $this->audit->log('job.document', $job, ['checklist' => $before], ['checklist' => $job->checklist]);
@@ -148,7 +148,7 @@ class JobService
     {
         $returned = [];
         foreach ($existing as $item) {
-            $returned[mb_strtolower(trim($item['label']))] = (bool) ($item['returned'] ?? false);
+            $returned[mb_strtolower(trim($item['label']))] = $item['returned'];
         }
 
         $out = [];

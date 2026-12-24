@@ -42,7 +42,10 @@ class RateCard extends Component
         ]);
     }
 
-    /** @param Collection<int, ServiceCategory> $categories @return array{services: int, unpriced: int} */
+    /**
+     * @param  Collection<int, ServiceCategory>  $categories
+     * @return array{services: int, unpriced: int}
+     */
     private function counts(Collection $categories): array
     {
         $services = $categories->flatMap->services;

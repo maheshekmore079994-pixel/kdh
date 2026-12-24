@@ -51,6 +51,7 @@ class ScanPrintOrder extends Model
         return $this->path !== null && $this->expires_at->isFuture() && $this->purged_at === null;
     }
 
+    /** @return BelongsTo<Invoice, $this> */
     public function invoice(): BelongsTo
     {
         return $this->belongsTo(Invoice::class);

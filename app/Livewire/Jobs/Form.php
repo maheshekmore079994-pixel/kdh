@@ -188,7 +188,7 @@ class Form extends Component
         $guide = $service->guides()->published()->first();
         $listed = array_map('mb_strtolower', $this->documents);
 
-        return array_values(array_filter($guide?->documents_required ?? [], fn (string $doc) => ! in_array(mb_strtolower($doc), $listed, true)));
+        return array_values(array_filter($guide !== null ? ($guide->documents_required ?? []) : [], fn (string $doc) => ! in_array(mb_strtolower($doc), $listed, true)));
     }
 
     public function render(): View

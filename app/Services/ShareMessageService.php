@@ -44,7 +44,7 @@ class ShareMessageService
     {
         $shop = $this->shop();
         $text = __('Namaste :name, we have received your work ":title" (:number) at :shop.', [
-            'name' => $job->customer?->name ?? '', 'title' => $job->title, 'number' => $job->job_number, 'shop' => $shop,
+            'name' => $job->customer->name, 'title' => $job->title, 'number' => $job->job_number, 'shop' => $shop,
         ]);
         if ($job->expected_at) {
             $text .= ' '.__('Expected ready by :when.', ['when' => $job->expected_at->format('d M Y, h:i A')]);
@@ -57,7 +57,7 @@ class ShareMessageService
     {
         $shop = $this->shop();
         $text = __('Namaste :name, your work ":title" (:number) is ready for pickup at :shop.', [
-            'name' => $job->customer?->name ?? '', 'title' => $job->title, 'number' => $job->job_number, 'shop' => $shop,
+            'name' => $job->customer->name, 'title' => $job->title, 'number' => $job->job_number, 'shop' => $shop,
         ]);
         $due = $job->invoice && ! $job->invoice->isCancelled() ? $job->invoice->balance_due : null;
         if ($due !== null && bccomp($due, '0', 2) > 0) {

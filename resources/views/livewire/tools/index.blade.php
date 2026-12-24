@@ -33,9 +33,13 @@
             <flux:text class="mt-1">{{ __('Resize, compress, convert and prepare photos or signatures for online forms.') }}</flux:text>
         </a>
 
-        <a x-show="'pdf toolkit merge split extract reorder images'.includes(query.toLowerCase())" href="{{ route('tools.pdf-toolkit') }}" wire:navigate class="rounded-xl border border-emerald-200 bg-white p-5 dark:border-emerald-800 dark:bg-zinc-800">
-            <flux:heading size="lg">PDF Toolkit</flux:heading>
-            <flux:text class="mt-1">Merge, split and prepare PDF files.</flux:text>
+        <a x-show="'pdf toolkit merge split extract reorder images'.includes(query.toLowerCase())" href="{{ route('tools.pdf-toolkit') }}" wire:navigate class="group rounded-xl border border-emerald-200 bg-white p-5 transition hover:border-emerald-400 hover:shadow-sm dark:border-emerald-800 dark:bg-zinc-800">
+            <div class="mb-4 flex items-start justify-between gap-3">
+                <span class="rounded-lg bg-emerald-100 p-2 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"><flux:icon.document-duplicate class="size-6" /></span>
+                <span class="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">{{ __('Ready') }}</span>
+            </div>
+            <flux:heading size="lg">{{ __('PDF Toolkit') }}</flux:heading>
+            <flux:text class="mt-1">{{ __('Merge, split, reorder and extract pages or images from PDF files.') }}</flux:text>
         </a>
 
         <a x-show="'qr barcode studio code128 code39 ean wifi whatsapp vcard upi labels'.includes(query.toLowerCase())" href="{{ route('tools.qr-barcode-studio') }}" wire:navigate class="rounded-xl border border-emerald-200 bg-white p-5 transition hover:border-emerald-400 hover:shadow-sm dark:border-emerald-800 dark:bg-zinc-800">
@@ -44,19 +48,22 @@
             <flux:text class="mt-1">{{ __('Create QR codes, validated barcodes and exact A4 label sheets.') }}</flux:text>
         </a>
 
-        @foreach([
-            ['Typing Tools', 'Helpers for daily typing work'],
-            ['Calculators', 'Useful operator calculations'],
-            ['Templates', 'Reusable document templates'],
-        ] as [$name, $description])
-            <div x-show="@js(strtolower($name.' '.$description)).includes(query.toLowerCase())" class="rounded-xl border border-zinc-200 bg-zinc-50 p-5 opacity-75 dark:border-zinc-700 dark:bg-zinc-800">
-                <div class="mb-4 flex items-start justify-between gap-3">
-                    <span class="rounded-lg bg-zinc-200 p-2 text-zinc-600 dark:bg-zinc-700 dark:text-zinc-300"><flux:icon.wrench-screwdriver class="size-6" /></span>
-                    <span class="rounded-full bg-zinc-200 px-2.5 py-1 text-xs font-medium text-zinc-600 dark:bg-zinc-700 dark:text-zinc-300">{{ __('Coming next') }}</span>
-                </div>
-                <flux:heading size="lg">{{ __($name) }}</flux:heading>
-                <flux:text class="mt-1">{{ __($description) }}</flux:text>
+        <a x-show="'print cost calculator margin price quote paper toner'.includes(query.toLowerCase())" href="{{ route('tools.calculator') }}" wire:navigate class="group rounded-xl border border-emerald-200 bg-white p-5 transition hover:border-emerald-400 hover:shadow-sm dark:border-emerald-800 dark:bg-zinc-800">
+            <div class="mb-4 flex items-start justify-between gap-3">
+                <span class="rounded-lg bg-emerald-100 p-2 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"><flux:icon.calculator class="size-6" /></span>
+                <span class="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">{{ __('Ready') }}</span>
             </div>
-        @endforeach
+            <flux:heading size="lg">{{ __('Print cost calculator') }}</flux:heading>
+            <flux:text class="mt-1">{{ __('Work out the cost and margin of a print job before quoting.') }}</flux:text>
+        </a>
+
+        <a x-show="'rate card prices quote'.includes(query.toLowerCase())" href="{{ route('rate-card') }}" wire:navigate class="group rounded-xl border border-emerald-200 bg-white p-5 transition hover:border-emerald-400 hover:shadow-sm dark:border-emerald-800 dark:bg-zinc-800">
+            <div class="mb-4 flex items-start justify-between gap-3">
+                <span class="rounded-lg bg-emerald-100 p-2 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"><flux:icon.currency-rupee class="size-6" /></span>
+                <span class="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">{{ __('Ready') }}</span>
+            </div>
+            <flux:heading size="lg">{{ __('Rate card') }}</flux:heading>
+            <flux:text class="mt-1">{{ __('Every service price in one searchable list, with a printable A4 card.') }}</flux:text>
+        </a>
     </div>
 </div>

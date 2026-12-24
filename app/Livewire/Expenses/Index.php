@@ -113,8 +113,10 @@ class Index extends Component
             'amount' => $v['amount'], 'payment_method_id' => $v['methodId'], 'vendor' => $v['vendor'] ?: null, 'notes' => $v['notes'] ?: null,
         ];
 
+        $wasNew = $this->editingId === null;
+
         try {
-            $this->editingId ? $expenses->update(Expense::query()->findOrFail($this->editingId), $data) : $expenses->create($data);
+            $expense = $wasNew ? $expenses->create($data) : $expenses->update(Expense::query()->findOrFail($this->editingId), $data);
         } catch (DomainException $e) {
             Flux::toast(variant: 'danger', text: $e->getMessage());
 
@@ -123,6 +125,16 @@ class Index extends Component
 
         Flux::modal('expense-form')->close();
         $this->resetForm();
+
+        if ($wasNew) {
+            // Shop habit: photograph the bill right away, while it is still in hand.
+            $this->viewingId = $expense->id;
+            Flux::modal('expense-view')->show();
+            Flux::toast(variant: 'success', text: __('Expense saved. Attach the bill photo now if you have it.'));
+
+            return;
+        }
+
         Flux::toast(variant: 'success', text: __('Expense saved.'));
     }
 

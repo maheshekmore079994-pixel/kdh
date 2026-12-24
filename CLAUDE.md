@@ -53,6 +53,8 @@ php artisan kdh:install     # first-time setup (admin user, defaults)
 php artisan backup:run      # spatie backup
 php artisan documents:prune # delete attachments past retention
 php artisan stock:verify    # check product balances vs movements
+php artisan kdh:export      # full business-data zip (tables + documents) for migration
+php artisan kdh:import FILE # restore that zip into this DB (refuses live data without --force)
 php artisan native:build win # Windows installer (Milestone 8)
 ```
 

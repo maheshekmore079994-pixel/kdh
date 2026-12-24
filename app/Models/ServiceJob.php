@@ -63,7 +63,7 @@ class ServiceJob extends Model
     /** Documents the customer handed over that have not been returned yet. */
     public function unreturnedDocuments(): int
     {
-        return count(array_filter($this->checklist ?? [], fn (array $item) => ! ($item['returned'] ?? false)));
+        return count(array_filter($this->checklist ?? [], fn (array $item) => ! $item['returned']));
     }
 
     /** @return BelongsTo<Customer, $this> */

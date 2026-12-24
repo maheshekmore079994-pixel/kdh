@@ -99,9 +99,9 @@ Delivery order (one item at a time, tests after each):
    estimate, accounting integration (payment confirmation creates a paid walk-in invoice + receipt so cashbook and
    reports include it), dashboard/sidebar counters, website CTA. Print-agent server endpoints remain
    "Not yet available" until the shop hardware test (docs/PRINT_AGENT.md)
-8. ☐ Module polish pass: invoices, payments, customers (WhatsApp/call), expenses (attach bill right after saving),
+8. ☑ Module polish pass: invoices, payments, customers (WhatsApp/call), expenses (attach bill right after saving),
    inventory, purchases, reports, settings hub, tools index (calculator moved under Tools, placeholders tidied)
-9. ☐ Desktop → hosted data migration: `kdh:export` / `kdh:import` commands + runbook
+9. ☑ Desktop → hosted data migration: `kdh:export` / `kdh:import` commands + runbook
 10. ☐ QA + release: PHPUnit, Pint, PHPStan, headless-Chrome screenshots of every page (desktop + mobile), docs
     updated, merge to main, push, deploy to kdh.trimoragroup.com (DB backup first), desktop rebuild with
     `KDH_SERVER_URL` when the owner confirms

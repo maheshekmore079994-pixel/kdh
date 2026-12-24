@@ -20,7 +20,7 @@
                     <button
                         type="button"
                         wire:click="selectGuide({{ $guide->id }})"
-                        class="w-full rounded-xl border p-3 text-start transition hover:border-[#D4A017] {{ $selectedGuide?->id === $guide->id ? 'border-[#D4A017] bg-amber-50/70 dark:bg-amber-950/15' : 'border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-800' }}"
+                        class="w-full rounded-xl border p-3 text-start transition hover:border-gold-400 {{ $selectedGuide?->id === $guide->id ? 'border-gold-400 bg-gold-50 dark:bg-gold-900/15' : 'border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-800' }}"
                     >
                         <div class="flex items-start justify-between gap-2">
                             <div class="font-semibold text-zinc-900 dark:text-white">{{ $guide->title }}</div>

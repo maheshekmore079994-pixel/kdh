@@ -73,7 +73,7 @@ inventory valuation and profit & loss estimate. Pick a period and export to CSV,
 Profit is an *estimate*: sales net of tax − product cost − expenses. It does not include consumables used
 for services, supplier dues, owner drawings or depreciation.
 
-## 10. Print cost calculator
+## 10. Print cost calculator (Operator Tools)
 **Accounts → Print cost calculator**: the administrator creates cost profiles (paper per sheet, ink/toner,
 maintenance, other per page). Enter pages, copies, sides and an intended charge to see cost and margin.
 It is a calculator only; it never records anything.

@@ -22,6 +22,7 @@ use Illuminate\Support\Collection;
 class AttentionService
 {
     /** @var array<string, int>|null */
+    /** @var array{open_jobs: int, overdue_jobs: int, ready_jobs: int, scan_print_waiting: int, scan_print_unpaid: int, scan_print_to_print: int, new_enquiries: int, low_stock: int}|null */
     private ?array $counts = null;
 
     /**
@@ -65,7 +66,7 @@ class AttentionService
                 ->each(fn (ServiceJob $job) => $items->push([
                     'kind' => 'job_overdue', 'severity' => 'high',
                     'title' => $job->job_number.' · '.$job->title,
-                    'subtitle' => __(':customer · promised :when', ['customer' => $job->customer?->name ?? '—', 'when' => $job->expected_at?->format('d M, h:i A')]),
+                    'subtitle' => __(':customer · promised :when', ['customer' => $job->customer->name, 'when' => $job->expected_at?->format('d M, h:i A')]),
                     'url' => route('jobs.show', $job), 'badge' => __('Overdue'), 'badge_color' => 'red',
                     'mobile' => $job->customer?->mobile, 'whatsapp' => null, 'at' => $job->expected_at, 'navigate' => true,
                 ]));
@@ -76,7 +77,7 @@ class AttentionService
                 ->each(fn (ServiceJob $job) => $items->push([
                     'kind' => 'job_ready', 'severity' => 'medium',
                     'title' => $job->job_number.' · '.$job->title,
-                    'subtitle' => __(':customer · ready since :when', ['customer' => $job->customer?->name ?? '—', 'when' => $job->updated_at?->format('d M, h:i A')]),
+                    'subtitle' => __(':customer · ready since :when', ['customer' => $job->customer->name, 'when' => $job->updated_at?->format('d M, h:i A')]),
                     'url' => route('jobs.show', $job), 'badge' => __('Ready for pickup'), 'badge_color' => 'green',
                     'mobile' => $job->customer?->mobile,
                     'whatsapp' => app(ShareMessageService::class)->jobUrl($job),
@@ -109,7 +110,7 @@ class AttentionService
                 ->latest('invoice_date')->latest('id')->limit(5)->get()
                 ->each(fn (Invoice $invoice) => $items->push([
                     'kind' => 'invoice_due', 'severity' => 'low',
-                    'title' => $invoice->invoice_number.' · '.($invoice->customer?->name ?? __('Walk-in')),
+                    'title' => $invoice->invoice_number.' · '.($invoice->customer !== null ? $invoice->customer->name : __('Walk-in')),
                     'subtitle' => __('Billed :date · :paid received of :total', ['date' => $invoice->invoice_date->format('d M'), 'paid' => money($invoice->paid_amount), 'total' => money($invoice->total)]),
                     'url' => route('invoices.show', $invoice), 'badge' => __('Due :amount', ['amount' => money($invoice->balance_due)]), 'badge_color' => 'amber',
                     'mobile' => $invoice->customer?->mobile, 'whatsapp' => null, 'at' => $invoice->invoice_date, 'navigate' => true,

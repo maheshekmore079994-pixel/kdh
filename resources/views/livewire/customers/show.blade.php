@@ -6,6 +6,12 @@
         @can('jobs')
             <flux:button :href="route('jobs.create', ['customer' => $customer->id])" icon="briefcase" size="sm" wire:navigate>{{ __('New job') }}</flux:button>
         @endcan
+        @if(tel_link($customer->mobile))
+            <flux:button :href="tel_link($customer->mobile)" icon="phone" size="sm" variant="ghost">{{ __('Call') }}</flux:button>
+        @endif
+        @if(whatsapp_link($customer->mobile))
+            <flux:button :href="whatsapp_link($customer->mobile, __('Hello :name, this is :shop.', ['name' => $customer->name, 'shop' => setting('business.name', config('app.name'))]))" icon="chat-bubble-left-right" size="sm" variant="ghost" target="_blank" rel="noopener">{{ __('WhatsApp') }}</flux:button>
+        @endif
         <flux:button :href="route('customers.index')" size="sm" variant="ghost" wire:navigate>{{ __('All customers') }}</flux:button>
     </x-page-header>
 

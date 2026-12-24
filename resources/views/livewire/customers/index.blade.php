@@ -20,7 +20,11 @@
                             <a href="{{ route('customers.show', $customer) }}" class="font-medium text-zinc-900 hover:underline dark:text-white" wire:navigate>{{ $customer->name }}</a>
                             @if($customer->email)<div class="text-xs text-zinc-500">{{ $customer->email }}</div>@endif
                         </flux:table.cell>
-                        <flux:table.cell class="tabular-nums">{{ $customer->mobile }}</flux:table.cell>
+                        <flux:table.cell class="tabular-nums whitespace-nowrap">
+                            {{ $customer->mobile }}
+                            @if(whatsapp_link($customer->mobile))<a href="{{ whatsapp_link($customer->mobile) }}" target="_blank" rel="noopener" class="ms-1 inline-flex align-middle text-leaf hover:opacity-80" title="{{ __('WhatsApp') }}"><flux:icon.chat-bubble-left-right class="size-4" /></a>@endif
+                            @if(tel_link($customer->mobile))<a href="{{ tel_link($customer->mobile) }}" class="ms-1 inline-flex align-middle text-zinc-400 hover:text-zinc-700" title="{{ __('Call') }}"><flux:icon.phone class="size-4" /></a>@endif
+                        </flux:table.cell>
                         <flux:table.cell class="text-end tabular-nums">{{ $customer->invoices_count }}</flux:table.cell>
                         <flux:table.cell class="text-end tabular-nums {{ bccomp((string) ($customer->due ?? 0), '0', 2) > 0 ? 'font-medium text-amber-600' : 'text-zinc-400' }}">{{ money($customer->due ?? 0) }}</flux:table.cell>
                         <flux:table.cell class="text-end whitespace-nowrap">
