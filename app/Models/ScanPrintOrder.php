@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
@@ -27,6 +28,8 @@ use Illuminate\Support\Carbon;
  * @property int|null $printing_by
  * @property Carbon $expires_at
  * @property Carbon|null $purged_at
+ * @property int|null $invoice_id
+ * @property-read Invoice|null $invoice
  */
 class ScanPrintOrder extends Model
 {
@@ -46,5 +49,10 @@ class ScanPrintOrder extends Model
     public function available(): bool
     {
         return $this->path !== null && $this->expires_at->isFuture() && $this->purged_at === null;
+    }
+
+    public function invoice(): BelongsTo
+    {
+        return $this->belongsTo(Invoice::class);
     }
 }

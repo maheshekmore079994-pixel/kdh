@@ -24,6 +24,8 @@
 | D-20 | Date-range filters use `whereDate()` | Laravel stores `date` casts with a time part in SQLite; `whereBetween` on strings missed the last day. Works on MySQL too. | No |
 | D-21 | Cancelling an invoice/purchase requires its payments to be reversed first | Keeps receipts and reversals explicit in the audit trail instead of implicit refunds. | Yes |
 | D-22 | Exclude CSC branding and CSC-specific service claims until the owner confirms an independent licence | Avoids representing the business as a licensed CSC prematurely. | Yes |
+| D-23 | Scan & Print payment confirmation creates a paid walk-in invoice + receipt (`invoice_id` on the order) | Rule 6/7: customer-upload money must appear in sales, receipts and the cashbook like counter money; no parallel ledger. | No |
+| D-24 | Scan & Print enable flag and UPI ID live in `settings` (`scan_print.*`) and override `.env` defaults | The owner switches the service on/off and changes the VPA without a deploy; env keys stay as install defaults. | No |
 
 ## Assumptions to confirm with the owner
 - Single shop, single currency, no multi-branch.

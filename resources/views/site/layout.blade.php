@@ -10,6 +10,7 @@
         if (strlen($whatsappDigits) === 10) { $whatsappDigits = '91'.$whatsappDigits; }
         $addressText = collect([$business['address'] ?? null, $business['city'] ?? null, $business['state'] ?? null, $business['pincode'] ?? null])->filter()->join(', ');
         $isHome = request()->routeIs('home');
+        $scanPrintOn = app(\App\Services\SettingsService::class)->scanPrintEnabled();
     @endphp
     <title>{{ isset($pageTitle) ? $pageTitle.' · '.$businessName : $businessName.' — '.($business['tagline'] ?: __('Printing, Documents & Digital Services')) }}</title>
     <meta name="description" content="{{ $metaDescription ?? ($site['meta_description'] ?: $businessName.' — '.($business['tagline'] ?: 'Printing, documents, online applications, bookings and digital services near Khadavli Railway Station.')) }}">
@@ -56,6 +57,7 @@
                 <a href="{{ $isHome ? '#why' : route('home').'#why' }}" data-hover>{{ __('Why KDH') }}</a>
                 <a href="{{ route('site.about') }}" data-hover>{{ __('About') }}</a>
                 <a href="{{ route('site.contact') }}" data-hover>{{ __('Contact') }}</a>
+                @if($scanPrintOn)<a href="{{ route('scan-print.customer') }}" data-hover>{{ __('Scan & Print') }}</a>@endif
             </nav>
 
             <div class="nav-right">
@@ -80,6 +82,7 @@
             <a href="{{ $isHome ? '#why' : route('home').'#why' }}">{{ __('Why KDH') }}</a>
             <a href="{{ route('site.about') }}">{{ __('About') }}</a>
             <a href="{{ route('site.contact') }}">{{ __('Contact') }}</a>
+            @if($scanPrintOn)<a href="{{ route('scan-print.customer') }}">{{ __('Scan & Print') }}</a>@endif
         </nav>
         <div class="mobile-menu-actions">
             @if($whatsappDigits)

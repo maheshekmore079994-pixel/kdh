@@ -8,6 +8,7 @@ use App\Models\Payment;
 use App\Models\PaymentMethod;
 use App\Services\InvoiceService;
 use App\Services\PaymentService;
+use App\Services\ShareMessageService;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
@@ -119,7 +120,7 @@ class InvoiceShow extends Component
 
         return view('livewire.billing.invoice-show', [
             'methods' => PaymentMethod::query()->active()->get(),
-            'whatsapp' => app(\App\Services\ShareMessageService::class)->invoiceUrl($this->invoice),
+            'whatsapp' => app(ShareMessageService::class)->invoiceUrl($this->invoice),
         ])->title($this->invoice->invoice_number);
     }
 }

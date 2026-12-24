@@ -31,6 +31,7 @@
                 <p class="hero-lead">{{ $site['hero_subtitle'] ?: __('Your neighbourhood digital desk for printing, documents, applications, bookings, design and everyday online work — handled clearly, quickly and responsibly.') }}</p>
                 <div class="hero-meta">
                     <a class="cta primary" href="#services" data-hover>{{ __('Explore services') }} ↓</a>
+                    @if(app(\App\Services\SettingsService::class)->scanPrintEnabled())<a class="cta" href="{{ route('scan-print.customer') }}" data-hover>{{ __('Print from your phone') }} ↗</a>@endif
                     @if($phoneDigits)<a class="cta" href="tel:+{{ $phoneDigits }}" data-hover>{{ __('Call') }} {{ $business['phone'] }}</a>@endif
                 </div>
             </div>
@@ -43,6 +44,7 @@
                     <a class="mobile-hero-btn" href="tel:+{{ $phoneDigits }}">{{ __('Call now') }}</a>
                 @endif
                 <a class="mobile-hero-btn services" href="#services">{{ __('View services') }} ↓</a>
+                @if(app(\App\Services\SettingsService::class)->scanPrintEnabled())<a class="mobile-hero-btn" href="{{ route('scan-print.customer') }}">{{ __('Print from your phone') }} ↗</a>@endif
             </div>
         </div>
 

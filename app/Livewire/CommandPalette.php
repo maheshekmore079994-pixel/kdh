@@ -48,6 +48,7 @@ class CommandPalette extends Component
             ['label' => __('Business details'), 'route' => 'config.business', 'icon' => 'building-storefront', 'gate' => 'settings', 'keywords' => 'address hours gst'],
             ['label' => __('Billing & tax'), 'route' => 'config.billing', 'icon' => 'cog-6-tooth', 'gate' => 'settings', 'keywords' => 'prefix receipt'],
             ['label' => __('Documents & backups'), 'route' => 'config.documents', 'icon' => 'circle-stack', 'gate' => 'settings', 'keywords' => 'backup'],
+            ['label' => __('Scan & Print settings'), 'route' => 'config.scan-print', 'icon' => 'printer', 'gate' => 'settings', 'keywords' => 'upi upload qr enable'],
             ['label' => __('Audit log'), 'route' => 'config.audit', 'icon' => 'shield-check', 'gate' => 'settings', 'keywords' => 'history'],
             ['label' => __('Users'), 'route' => 'users.index', 'icon' => 'user-group', 'gate' => 'users', 'keywords' => 'staff permissions'],
             ['label' => __('My account'), 'route' => 'profile.edit', 'icon' => 'cog', 'gate' => null, 'keywords' => 'password 2fa theme'],

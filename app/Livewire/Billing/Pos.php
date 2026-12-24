@@ -3,18 +3,20 @@
 namespace App\Livewire\Billing;
 
 use App\Exceptions\DomainException;
+use App\Models\Customer;
 use App\Models\PaymentMethod;
 use App\Models\Product;
 use App\Models\Service;
 use App\Models\ServiceCategory;
+use App\Models\ServiceJob;
 use App\Services\InvoiceService;
 use App\Services\PaymentService;
 use App\Services\SettingsService;
-use App\Models\Customer;
-use App\Models\ServiceJob;
 use App\Support\Money;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -396,7 +398,7 @@ class Pos extends Component
      * Who is at the counter: dues and recent work for the selected customer, so the operator can
      * mention pending balances or pick up an earlier job without leaving the bill.
      *
-     * @return array{customer: Customer, due: string, last_visit: ?\Illuminate\Support\Carbon, jobs: \Illuminate\Support\Collection<int, ServiceJob>}|null
+     * @return array{customer: Customer, due: string, last_visit: ?Carbon, jobs: Collection<int, ServiceJob>}|null
      */
     private function customerContext(): ?array
     {
@@ -412,7 +414,7 @@ class Pos extends Component
         return [
             'customer' => $customer,
             'due' => $customer->outstandingDue(),
-            'last_visit' => $customer->invoices()->max('invoice_date') ? \Illuminate\Support\Carbon::parse($customer->invoices()->max('invoice_date')) : null,
+            'last_visit' => $customer->invoices()->max('invoice_date') ? Carbon::parse($customer->invoices()->max('invoice_date')) : null,
             'jobs' => $customer->jobs()->whereIn('status', ['pending', 'processing', 'completed'])->latest('received_at')->limit(3)->get(),
         ];
     }

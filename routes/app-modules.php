@@ -15,6 +15,7 @@ use App\Livewire\Inventory\ProductShow;
 use App\Livewire\Inventory\Stock;
 use App\Livewire\Jobs\Form;
 use App\Livewire\Purchases\Suppliers;
+use App\Livewire\ScanPrint\Queue;
 use App\Livewire\Tools\DocumentStudio;
 use App\Livewire\Tools\ImageToolkit;
 use App\Livewire\Tools\Index as ToolsIndex;
@@ -86,7 +87,7 @@ Route::get('documents/{document}/download', [DocumentController::class, 'downloa
     ->middleware('throttle:60,1')->name('documents.download');
 
 Route::prefix('scan-print')->name('scan-print.')->middleware('can:jobs')->group(function () {
-    Route::get('/', [ScanPrintController::class, 'index'])->name('index');
+    Route::get('/', Queue::class)->name('index');
     Route::get('/qr', [ScanPrintController::class, 'qr'])->name('qr');
     Route::get('/{order}/document', [ScanPrintController::class, 'document'])->middleware('throttle:60,1')->name('document');
     Route::post('/{order}/action', [ScanPrintController::class, 'action'])->middleware('throttle:60,1')->name('action');

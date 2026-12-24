@@ -60,6 +60,7 @@ class SettingsService
                 'meta_description' => '',
                 'show_opening_hours' => true,
                 'show_map' => true,
+                'show_prices' => false,
                 'privacy_policy' => '',
                 'terms' => '',
             ],
@@ -69,6 +70,10 @@ class SettingsService
             ],
             'app' => [
                 'low_stock_dashboard_limit' => 5,
+            ],
+            'scan_print' => [
+                'enabled' => null,
+                'upi_id' => '',
             ],
         ];
     }
@@ -145,6 +150,26 @@ class SettingsService
     {
         $this->loaded = null;
         Cache::forget(self::CACHE_KEY);
+    }
+
+    /** Admin switch wins; the SCAN_PRINT_ENABLED env value is only the fallback until the owner decides in Settings. */
+    public function scanPrintEnabled(): bool
+    {
+        $value = $this->get('scan_print.enabled');
+
+        return $value === null || $value === '' ? (bool) config('scan-print.enabled') : (bool) $value;
+    }
+
+    public function scanPrintUpiId(): string
+    {
+        $value = trim((string) $this->get('scan_print.upi_id', ''));
+
+        return $value !== '' ? $value : trim((string) config('scan-print.upi_id'));
+    }
+
+    public function scanPrintUpiAvailable(): bool
+    {
+        return preg_match('/^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+$/D', $this->scanPrintUpiId()) === 1;
     }
 
     public function taxEnabled(): bool

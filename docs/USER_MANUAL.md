@@ -103,3 +103,15 @@ In the temporary desktop mode, daily work runs without internet and data stays o
 merge data. In **Configuration → Documents & backups**, check that backups are being created and regularly
 copy the entire AppData folder to an external drive. Uploaded documents are private and are deleted after the
 configured retention period, if one is set.
+
+## 15. Scan & Print (customers print from their phone)
+
+1. Admin: **Settings → Scan & Print** → switch on *Accept customer uploads*, enter the shop UPI ID if you take UPI.
+   Set per-page prices for *Black & white printing* and *Colour printing* (unit: page) in Services & prices.
+2. Print the poster from **Scan & Print → Shop QR & rates** and keep it on the counter.
+3. The customer scans, uploads, and shows you the **order number** on their phone.
+4. In **Scan & Print** find the order (it appears within seconds): take the money, press **Received ₹x**
+   (UPI: type the transaction reference after checking the money arrived). A paid bill is created automatically.
+5. Press **Print now → Open print file**, print with the settings shown, then **Printed OK**. Hand over against
+   the order number. Use **Failed** if the printer jammed; the customer does not pay again.
+6. Files disappear after 24 hours. Refunds are done by reversing the receipt on the linked bill.

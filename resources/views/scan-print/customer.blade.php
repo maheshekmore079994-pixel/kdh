@@ -1,69 +1,125 @@
-<!doctype html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="referrer" content="no-referrer">
-    <title>Scan & Print · Khadavli Digital Hub</title>
-    @vite(['resources/css/app.css'])
-</head>
-<body class="bg-zinc-100 text-zinc-900 min-h-screen">
-<main class="mx-auto max-w-lg p-5 sm:p-8">
-    <img src="{{ asset('images/brand/kdh-master-emblem.webp') }}" class="h-16 w-16 object-contain" alt="Khadavli Digital Hub">
-    <h1 class="mt-4 text-3xl font-bold">Scan & Print</h1>
-    <p class="mt-2 text-zinc-600">Upload your file and collect your print at Khadavli Digital Hub.</p>
+@php($businessName = ($business['name'] ?? '') ?: config('app.name'))
+<x-scan-print.layout :title="__('Scan & Print')" :business="$business">
     @if ($existingOrder)
-        <div class="mt-4 rounded-lg bg-white p-4">
-            <a class="font-semibold underline" href="{{ route('scan-print.status', $token) }}">View your current order</a>
-            <p class="text-sm">To send another document, start a new order below.</p>
-        </div>
+        <a href="{{ route('scan-print.status', $token) }}" class="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-gold-300 bg-gold-50 px-4 py-3 text-sm font-semibold text-zinc-900">
+            <span>{{ __('You already have an order from this phone. Tap to see its status.') }}</span>
+            <span aria-hidden="true">→</span>
+        </a>
     @endif
+
+    <h1 class="font-display text-3xl font-extrabold tracking-tight">{{ __('Print from your phone') }}</h1>
+    <p class="mt-2 text-zinc-600">{{ __('Choose a PDF or photo, pick black & white or colour, and we print it at the counter. Pay by cash or UPI when you collect.') }}</p>
+
+    <ol class="mt-4 grid grid-cols-3 gap-2 text-center text-xs font-semibold text-zinc-600">
+        <li class="rounded-xl bg-white p-3 shadow-sm"><span class="block font-display text-lg text-gold-500">1</span>{{ __('Upload') }}</li>
+        <li class="rounded-xl bg-white p-3 shadow-sm"><span class="block font-display text-lg text-gold-500">2</span>{{ __('Show order no.') }}</li>
+        <li class="rounded-xl bg-white p-3 shadow-sm"><span class="block font-display text-lg text-gold-500">3</span>{{ __('Pay & collect') }}</li>
+    </ol>
+
     @if ($errors->any())
-        <ul role="alert" class="mt-4 rounded-lg bg-red-50 p-4 text-red-800">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+        <ul role="alert" class="mt-4 space-y-1 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
     @endif
+
     @if ($rates['bw'] === null && $rates['colour'] === null)
-        <p role="status" class="mt-6 rounded-lg bg-white p-4">Online printing is currently unavailable. Please contact the shop operator.</p>
+        <p role="status" class="mt-6 rounded-2xl bg-white p-5 shadow-sm">{{ __('Online printing is currently unavailable. Please contact the shop operator.') }}</p>
     @else
-    <form method="POST" enctype="multipart/form-data" action="{{ route('scan-print.store') }}" class="mt-6 grid gap-5 rounded-xl bg-white p-5 shadow-sm">
+    @php($defaultColour = old('colour', $rates['bw'] !== null ? 'bw' : 'colour'))
+    <form method="POST" enctype="multipart/form-data" action="{{ route('scan-print.store') }}" class="mt-6 space-y-5"
+          x-data="{
+              rates: { bw: {{ $rates['bw'] ?? 'null' }}, colour: {{ $rates['colour'] ?? 'null' }} },
+              colour: '{{ $defaultColour }}', copies: {{ (int) old('copies', 1) ?: 1 }}, first: '{{ old('first_page') }}', last: '{{ old('last_page') }}',
+              fileName: '', fileSize: 0, isPdf: false,
+              pick(e) { const f = e.target.files[0]; this.fileName = f ? f.name : ''; this.fileSize = f ? f.size : 0; this.isPdf = !!f && (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)); },
+              pages() { const a = parseInt(this.first) || 1; const b = parseInt(this.last) || a; return (this.first !== '' || this.last !== '') && b >= a ? b - a + 1 : null; },
+              estimate() { const r = this.rates[this.colour]; if (r === null || r === undefined) return null; const p = this.pages(); const c = Math.max(1, parseInt(this.copies) || 1); return p === null ? { perPage: r * c / 100, open: true } : { perPage: r * c * p / 100, open: false }; },
+              rupees(n) { return '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+          }">
         @csrf
         <input type="hidden" name="token" value="{{ $token }}">
-        <label class="grid gap-2 font-medium">Pickup name (optional)
-            <input type="text" name="pickup_name" maxlength="40" autocomplete="off" value="{{ old('pickup_name') }}" placeholder="First name or nickname" class="rounded-lg border p-2">
-        </label>
-        <label class="grid gap-2 font-medium">Document (PDF, JPG or PNG, up to 10 MB)
-            <input required type="file" name="document" accept=".pdf,.jpg,.jpeg,.png" class="w-full rounded-lg border p-2">
-        </label>
-        <label class="grid gap-2 font-medium">Print type
-            <select name="colour" required class="rounded-lg border p-3">
-                @if ($rates['bw'] !== null)<option value="bw" @selected(old('colour') === 'bw')>Black & white — ₹{{ number_format($rates['bw'] / 100, 2) }}/page</option>@endif
-                @if ($rates['colour'] !== null)<option value="colour" @selected(old('colour') === 'colour')>Colour — ₹{{ number_format($rates['colour'] / 100, 2) }}/page</option>@endif
-            </select>
-        </label>
-        <div>
-            <p class="font-medium">Page range (optional)</p>
-            <p class="text-sm text-zinc-600">Leave both blank for all pages. Images count as one page.</p>
-            <div class="mt-2 grid grid-cols-2 gap-3">
-                <label>From <input type="number" name="first_page" min="1" max="200" value="{{ old('first_page') }}" class="w-full rounded-lg border p-2" placeholder="1"></label>
-                <label>To <input type="number" name="last_page" min="1" max="200" value="{{ old('last_page') }}" class="w-full rounded-lg border p-2" placeholder="Last page"></label>
+
+        <section class="rounded-2xl bg-white p-4 shadow-sm">
+            <label class="block">
+                <span class="kdh-eyebrow">{{ __('Step 1 · File') }}</span>
+                <span class="mt-2 flex cursor-pointer items-center gap-3 rounded-xl border-2 border-dashed border-zinc-300 p-4 hover:border-gold-400">
+                    <span class="grid size-11 shrink-0 place-items-center rounded-full bg-gold-100 text-gold-600" aria-hidden="true">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="size-6"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0 3 3m-3-3-3 3M6.75 19.5a4.5 4.5 0 0 1-1.41-8.775 5.25 5.25 0 0 1 10.233-2.33 3 3 0 0 1 3.758 3.848A3.752 3.752 0 0 1 18 19.5H6.75Z" /></svg>
+                    </span>
+                    <span class="min-w-0 flex-1">
+                        <span class="block font-semibold" x-text="fileName || '{{ __('Tap to choose a PDF or photo') }}'"></span>
+                        <span class="block text-xs text-zinc-500" x-text="fileName ? (fileSize / 1024 / 1024).toFixed(1) + ' MB' : '{{ __('PDF, JPG or PNG · up to 10 MB') }}'"></span>
+                    </span>
+                    <input required type="file" name="document" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" class="sr-only" x-on:change="pick($event)">
+                </span>
+            </label>
+        </section>
+
+        <section class="rounded-2xl bg-white p-4 shadow-sm">
+            <span class="kdh-eyebrow">{{ __('Step 2 · How to print') }}</span>
+            <div class="mt-2 grid grid-cols-2 gap-2">
+                @foreach (['bw' => __('Black & white'), 'colour' => __('Colour')] as $key => $label)
+                    @if ($rates[$key] !== null)
+                        <label class="cursor-pointer rounded-xl border-2 p-3 text-center" :class="colour === '{{ $key }}' ? 'border-ink bg-ink text-white' : 'border-zinc-200'">
+                            <input type="radio" name="colour" value="{{ $key }}" class="sr-only" x-model="colour" required>
+                            <span class="block font-semibold">{{ $label }}</span>
+                            <span class="block text-xs opacity-75">₹{{ number_format($rates[$key] / 100, 2) }} {{ __('per page') }}</span>
+                        </label>
+                    @endif
+                @endforeach
             </div>
-        </div>
-        <label class="grid gap-2 font-medium">Copies
-            <input type="number" name="copies" min="1" max="20" required value="{{ old('copies', 1) }}" class="rounded-lg border p-2">
-        </label>
-        <label class="grid gap-2 font-medium">Payment
-            <select name="payment_method" class="rounded-lg border p-3">
-                <option value="cash">Cash at shop</option>
-                @if (preg_match('/^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+$/D', (string) config('scan-print.upi_id')))
-                    <option value="upi" @selected(old('payment_method') === 'upi')>UPI (PhonePe or other UPI app)</option>
+
+            <div class="mt-4 grid grid-cols-3 gap-3">
+                <label class="col-span-1 block text-sm font-medium">{{ __('Copies') }}
+                    <input type="number" name="copies" min="1" max="20" required x-model="copies" class="mt-1 w-full rounded-xl border border-zinc-300 bg-white p-3 text-lg font-semibold">
+                </label>
+                <fieldset class="col-span-2">
+                    <legend class="text-sm font-medium">{{ __('Pages (optional)') }}</legend>
+                    <div class="mt-1 grid grid-cols-2 gap-2">
+                        <input type="number" name="first_page" min="1" max="200" x-model="first" class="w-full rounded-xl border border-zinc-300 bg-white p-3" placeholder="{{ __('From') }}" aria-label="{{ __('From page') }}">
+                        <input type="number" name="last_page" min="1" max="200" x-model="last" class="w-full rounded-xl border border-zinc-300 bg-white p-3" placeholder="{{ __('To') }}" aria-label="{{ __('To page') }}">
+                    </div>
+                </fieldset>
+            </div>
+            <p class="mt-2 text-xs text-zinc-500">{{ __('A4, single-sided. Leave pages blank to print the whole file. A photo counts as one page.') }}</p>
+        </section>
+
+        <section class="rounded-2xl bg-white p-4 shadow-sm">
+            <span class="kdh-eyebrow">{{ __('Step 3 · Pickup & payment') }}</span>
+            <label class="mt-2 block text-sm font-medium">{{ __('Your name (optional)') }}
+                <input type="text" name="pickup_name" maxlength="40" autocomplete="given-name" value="{{ old('pickup_name') }}" placeholder="{{ __('So we can call you when it is ready') }}" class="mt-1 w-full rounded-xl border border-zinc-300 bg-white p-3">
+            </label>
+            <div class="mt-3 grid gap-2 {{ $upiAvailable ? 'grid-cols-2' : '' }}" x-data="{ method: '{{ old('payment_method', 'cash') }}' }">
+                <label class="cursor-pointer rounded-xl border-2 p-3 text-center text-sm font-semibold" :class="method === 'cash' ? 'border-ink' : 'border-zinc-200'">
+                    <input type="radio" name="payment_method" value="cash" class="sr-only" x-model="method">{{ __('Cash at counter') }}
+                </label>
+                @if ($upiAvailable)
+                    <label class="cursor-pointer rounded-xl border-2 p-3 text-center text-sm font-semibold" :class="method === 'upi' ? 'border-ink' : 'border-zinc-200'">
+                        <input type="radio" name="payment_method" value="upi" class="sr-only" x-model="method">{{ __('UPI') }}
+                    </label>
                 @endif
-            </select>
+            </div>
+        </section>
+
+        <div class="rounded-2xl bg-ink p-4 text-white">
+            <template x-if="estimate()">
+                <div class="flex items-end justify-between gap-3">
+                    <div>
+                        <p class="text-xs uppercase tracking-wide text-white/60" x-text="estimate().open ? '{{ __('Estimate per page of the file') }}' : '{{ __('Estimated total') }}'"></p>
+                        <p class="font-display text-3xl font-extrabold" x-text="rupees(estimate().perPage)"></p>
+                    </div>
+                    <p class="max-w-[12rem] text-right text-xs text-white/60">{{ __('Final amount is confirmed after we count the pages in your file.') }}</p>
+                </div>
+            </template>
+            <template x-if="!estimate()"><p class="text-sm text-white/70">{{ __('Choose a print type to see the price.') }}</p></template>
+        </div>
+
+        <label class="flex items-start gap-3 text-xs text-zinc-600">
+            <input type="checkbox" name="consent" value="1" required class="mt-0.5 rounded border-zinc-300 text-gold-500">
+            <span>{{ __('I allow :shop to open this file to print it. The file and my name are deleted after 24 hours. I have the right to print this document.', ['shop' => $businessName]) }}</span>
         </label>
-        <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="consent" value="1" required class="mt-1"> I agree that KDH may access this file to print it. The uploaded file, optional pickup name and temporary browser reference expire after 24 hours. We use your session to group orders from this browser; no account is required. Avoid uploading documents you do not have permission to print.</label>
-        <button class="rounded-lg bg-blue-700 px-4 py-3 font-semibold text-white">Submit & calculate total</button>
-        <p class="text-xs text-zinc-600">A4, single-sided printing. Final total is calculated by KDH after validating the file. Payment is verified by an operator.</p>
+
+        <button class="w-full rounded-2xl bg-gold-400 px-4 py-4 font-display text-lg font-extrabold text-ink shadow-sm hover:bg-gold-300">{{ __('Send for printing') }}</button>
     </form>
     @endif
-    <form action="{{ route('scan-print.new') }}" method="POST" class="mt-4">@csrf<button class="text-sm underline">Start a new order instead</button></form>
-</main>
-</body>
-</html>
+
+    <form action="{{ route('scan-print.new') }}" method="POST" class="mt-6 text-center">@csrf<button class="text-sm text-zinc-500 underline">{{ __('Start a new order instead') }}</button></form>
+</x-scan-print.layout>

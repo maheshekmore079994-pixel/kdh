@@ -3,6 +3,7 @@
 namespace Tests\Feature\Tools;
 
 use App\Enums\Permission;
+use App\Models\PaymentMethod;
 use App\Models\ScanPrintOrder;
 use App\Models\Service;
 use App\Models\ServiceCategory;
@@ -25,6 +26,8 @@ class ScanPrintTest extends TestCase
             'scan-print.upi_id' => 'shop@example',
         ]);
         Storage::fake('private');
+        PaymentMethod::factory()->cash()->create();
+        PaymentMethod::factory()->upi()->create();
         $category = ServiceCategory::factory()->create(['slug' => 'xerox-printing']);
         Service::factory()->create(['service_category_id' => $category->id, 'code' => 'KDH-RC-004', 'name' => 'Black & white printing', 'unit' => 'page', 'default_price' => '5.00']);
         Service::factory()->create(['service_category_id' => $category->id, 'name' => 'Colour printing', 'unit' => 'page', 'default_price' => '10.00']);
@@ -59,7 +62,7 @@ class ScanPrintTest extends TestCase
         $this->assertMatchesRegularExpression('/^[A-F0-9]{12}$/', (string) $first->guest_reference);
         $this->assertSame('Guest Example', $first->pickup_name);
         $this->get(route('scan-print.status', $token))->assertSee('Guest Example')->assertSee((string) $first->guest_reference);
-        $this->get(route('scan-print.customer'))->assertSee('View your current order');
+        $this->get(route('scan-print.customer'))->assertSee('You already have an order from this phone');
         $this->post(route('scan-print.new'))->assertRedirect(route('scan-print.customer'));
         $this->get(route('scan-print.customer'))->assertOk();
         $secondToken = (string) session('scan_print_token');

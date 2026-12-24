@@ -88,11 +88,12 @@
                     <div class="kdh-nav-label">{{ __('Settings') }}</div>
                     @can('settings')
                         <flux:sidebar.item icon="clipboard-document-list" :href="route('config.catalogue')" :current="request()->routeIs('config.catalogue')" wire:navigate>{{ __('Services & prices') }}</flux:sidebar.item>
-                        <flux:sidebar.group :heading="__('Configuration')" icon="cog-6-tooth" expandable :expanded="request()->routeIs('config.business', 'config.billing', 'config.website', 'config.documents', 'config.lists', 'config.audit')">
+                        <flux:sidebar.group :heading="__('Configuration')" icon="cog-6-tooth" expandable :expanded="request()->routeIs('config.business', 'config.billing', 'config.website', 'config.documents', 'config.lists', 'config.scan-print', 'config.audit')">
                             <flux:sidebar.item :href="route('config.business')" :current="request()->routeIs('config.business')" wire:navigate>{{ __('Business details') }}</flux:sidebar.item>
                             <flux:sidebar.item :href="route('config.billing')" :current="request()->routeIs('config.billing')" wire:navigate>{{ __('Billing & tax') }}</flux:sidebar.item>
                             <flux:sidebar.item :href="route('config.lists')" :current="request()->routeIs('config.lists')" wire:navigate>{{ __('Lists & categories') }}</flux:sidebar.item>
                             <flux:sidebar.item :href="route('config.website')" :current="request()->routeIs('config.website')" wire:navigate>{{ __('Website content') }}</flux:sidebar.item>
+                            <flux:sidebar.item :href="route('config.scan-print')" :current="request()->routeIs('config.scan-print')" wire:navigate>{{ __('Scan & Print') }}</flux:sidebar.item>
                             <flux:sidebar.item :href="route('config.documents')" :current="request()->routeIs('config.documents')" wire:navigate>{{ __('Documents & backups') }}</flux:sidebar.item>
                             <flux:sidebar.item :href="route('config.audit')" :current="request()->routeIs('config.audit')" wire:navigate>{{ __('Audit log') }}</flux:sidebar.item>
                         </flux:sidebar.group>

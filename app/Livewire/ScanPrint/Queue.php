@@ -1,0 +1,171 @@
+<?php
+
+namespace App\Livewire\ScanPrint;
+
+use App\Models\ScanPrintOrder;
+use App\Services\ScanPrintPricing;
+use App\Services\ScanPrintWorkflow;
+use App\Services\SettingsService;
+use Flux\Flux;
+use Illuminate\Contracts\View\View;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Title;
+use Livewire\Attributes\Url;
+use Livewire\Component;
+use Livewire\WithPagination;
+
+/**
+ * Operator queue for customer uploads. Polls for new orders, confirms money received (billing permission),
+ * claims a print, and records completion. All state changes go through ScanPrintWorkflow.
+ */
+#[Title('Scan & Print')]
+class Queue extends Component
+{
+    use WithPagination;
+
+    #[Url]
+    public string $tab = 'active';
+
+    #[Url]
+    public string $search = '';
+
+    public ?int $payingId = null;
+
+    public string $reference = '';
+
+    public ?int $previewId = null;
+
+    public int $previewPage = 1;
+
+    public function mount(): void
+    {
+        Gate::authorize('jobs');
+    }
+
+    public function updatedSearch(): void
+    {
+        $this->resetPage();
+    }
+
+    public function setTab(string $tab): void
+    {
+        $this->tab = in_array($tab, ['active', 'to_print', 'done', 'all'], true) ? $tab : 'active';
+        $this->resetPage();
+    }
+
+    public function startPay(int $id): void
+    {
+        Gate::authorize('billing');
+        $order = ScanPrintOrder::query()->findOrFail($id);
+        $this->payingId = $order->id;
+        $this->reference = '';
+        $this->resetValidation();
+
+        if ($order->payment_method === 'upi') {
+            Flux::modal('scan-print-pay')->show();
+        } else {
+            $this->confirmPay();
+        }
+    }
+
+    public function confirmPay(): void
+    {
+        Gate::authorize('billing');
+        $order = ScanPrintOrder::query()->findOrFail($this->payingId);
+
+        if ($order->payment_method === 'upi') {
+            $this->validate(['reference' => ['required', 'string', 'min:6', 'max:100']], [], ['reference' => __('UPI reference')]);
+        }
+
+        if ($this->run($order, 'pay', $order->payment_method === 'upi' ? $this->reference : null)) {
+            Flux::modal('scan-print-pay')->close();
+            $this->reset(['payingId', 'reference']);
+            Flux::toast(variant: 'success', text: __('Payment recorded and billed. The order can be printed now.'));
+        }
+    }
+
+    public function act(int $id, string $action): void
+    {
+        Gate::authorize('jobs');
+        if (! in_array($action, ['start', 'complete', 'fail', 'cancel'], true)) {
+            return;
+        }
+        $order = ScanPrintOrder::query()->findOrFail($id);
+
+        if ($this->run($order, $action)) {
+            Flux::toast(variant: 'success', text: match ($action) {
+                'start' => __('Print claimed. Open the file and print it.'),
+                'complete' => __('Marked as printed. Hand it over against the order number.'),
+                'fail' => __('Marked as failed. Retry when the printer is ready.'),
+                default => __('Order cancelled.'),
+            });
+        }
+    }
+
+    public function preview(int $id, ?int $page = null): void
+    {
+        $order = ScanPrintOrder::query()->findOrFail($id);
+        $this->previewId = $order->id;
+        $this->previewPage = max($order->first_page, min($order->last_page, $page ?? $order->first_page));
+        Flux::modal('scan-print-preview')->show();
+    }
+
+    public function previewStep(int $delta): void
+    {
+        $order = ScanPrintOrder::query()->findOrFail($this->previewId);
+        $this->previewPage = max($order->first_page, min($order->last_page, $this->previewPage + $delta));
+    }
+
+    private function run(ScanPrintOrder $order, string $action, ?string $reference = null): bool
+    {
+        try {
+            app(ScanPrintWorkflow::class)->transition($order, auth()->user(), $action, $reference);
+
+            return true;
+        } catch (ValidationException $e) {
+            $message = collect($e->errors())->flatten()->first() ?? __('Order could not be updated.');
+            if ($action === 'pay' && isset($e->errors()['reference'])) {
+                $this->addError('reference', $message);
+            } else {
+                Flux::toast(variant: 'danger', text: $message);
+            }
+        } catch (UniqueConstraintViolationException) {
+            $this->addError('reference', __('That transaction reference is already recorded.'));
+        }
+
+        return false;
+    }
+
+    public function render(SettingsService $settings, ScanPrintPricing $pricing): View
+    {
+        $query = ScanPrintOrder::query()->with('invoice')
+            ->when($this->tab === 'active', fn ($q) => $q->whereNull('purged_at')->where('expires_at', '>', now())->whereIn('print_status', ['queued', 'failed', 'printing']))
+            ->when($this->tab === 'to_print', fn ($q) => $q->whereNull('purged_at')->where('expires_at', '>', now())->where('payment_status', 'paid')->whereIn('print_status', ['queued', 'failed', 'printing']))
+            ->when($this->tab === 'done', fn ($q) => $q->where('print_status', 'completed'))
+            ->when(trim($this->search) !== '', function ($q) {
+                $term = trim($this->search);
+                $q->where(fn ($w) => $w->where('id', (int) ltrim($term, '#'))
+                    ->orWhere('pickup_name', 'like', "%{$term}%")
+                    ->orWhere('guest_reference', 'like', "%{$term}%")
+                    ->orWhere('payment_reference', 'like', "%{$term}%"));
+            })
+            ->orderByRaw("CASE WHEN print_status = 'printing' THEN 0 WHEN payment_status = 'paid' AND print_status IN ('queued','failed') THEN 1 WHEN print_status = 'queued' THEN 2 ELSE 3 END")
+            ->latest('id');
+
+        $preview = $this->previewId ? ScanPrintOrder::query()->find($this->previewId) : null;
+
+        return view('livewire.scan-print.queue', [
+            'orders' => $query->paginate(20),
+            'enabled' => $settings->scanPrintEnabled(),
+            'upiAvailable' => $settings->scanPrintUpiAvailable(),
+            'rates' => $pricing->rates(),
+            'preview' => $preview && $preview->available() ? $preview : null,
+            'counts' => [
+                'active' => ScanPrintOrder::query()->whereNull('purged_at')->where('expires_at', '>', now())->whereIn('print_status', ['queued', 'failed', 'printing'])->count(),
+                'to_print' => ScanPrintOrder::query()->whereNull('purged_at')->where('expires_at', '>', now())->where('payment_status', 'paid')->whereIn('print_status', ['queued', 'failed', 'printing'])->count(),
+            ],
+        ]);
+    }
+}

@@ -17,9 +17,11 @@ use App\Models\ServiceCategory;
 use App\Models\ServiceVariant;
 use App\Models\User;
 use App\Services\InvoiceService;
+use App\Services\JobService;
 use App\Services\PaymentService;
 use App\Services\ReportService;
 use App\Services\SettingsService;
+use App\Services\ShareMessageService;
 use Carbon\CarbonImmutable;
 use Database\Seeders\ConfigurationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -346,7 +348,7 @@ class BillingTest extends TestCase
     {
         $customer = Customer::factory()->create(['name' => 'Counter Regular', 'mobile' => '9999900077']);
         app(InvoiceService::class)->create(['customer_id' => $customer->id], [['type' => 'service', 'description' => 'Old work', 'quantity' => 1, 'unit_price' => '40']]);
-        $job = app(\App\Services\JobService::class)->create(['customer_id' => $customer->id, 'title' => 'PAN card form', 'quantity' => 1, 'unit_price' => '100']);
+        $job = app(JobService::class)->create(['customer_id' => $customer->id, 'title' => 'PAN card form', 'quantity' => 1, 'unit_price' => '100']);
 
         Livewire::test(Pos::class)
             ->set('customerId', $customer->id)
@@ -361,7 +363,7 @@ class BillingTest extends TestCase
         $invoice = app(InvoiceService::class)->create(['customer_id' => $customer->id], [['type' => 'service', 'description' => 'Lamination', 'quantity' => 2, 'unit_price' => '15']]);
         app(PaymentService::class)->record($invoice, '10', $this->cash->id);
 
-        $url = app(\App\Services\ShareMessageService::class)->invoiceUrl($invoice->fresh(['items', 'customer']));
+        $url = app(ShareMessageService::class)->invoiceUrl($invoice->fresh(['items', 'customer']));
         $this->assertStringStartsWith('https://wa.me/919999900088?text=', $url);
         $text = urldecode(substr($url, strpos($url, 'text=') + 5));
         $this->assertStringContainsString($invoice->invoice_number, $text);

@@ -81,20 +81,20 @@ but Scan & Print payments never reach invoices/receipts/cashbook (breaks rule 6/
 Scan & Print self-service UX branches were finished but never merged; Phase 2 shop-floor items are still open; the
 operator UI is the stock starter-kit look with no global search, no live counters and hidden customer lookup.
 Delivery order (one item at a time, tests after each):
-1. ☐ Integrate pending branches into `feature/counter-v2` (QR & Barcode Studio, Scan & Print self-service UX, CI bump)
-2. ☐ Design system + shell: brand theme (gold accent, ink sidebar, paper surfaces, typography), grouped sidebar with
+1. ☑ Integrate pending branches into `feature/counter-v2` (QR & Barcode Studio, Scan & Print self-service UX, CI bump)
+2. ☑ Design system + shell: brand theme (gold accent, ink sidebar, paper surfaces, typography), grouped sidebar with
    live counters (open jobs, Scan & Print waiting, new enquiries), global command palette (Ctrl+K: mobile → customer
    with dues/last jobs, job/invoice numbers, pages), branded login; remove unused starter header layout
-3. ☐ Dashboard v2: counter strip, "Needs attention" queue (overdue jobs, ready for pickup, Scan & Print awaiting
+3. ☑ Dashboard v2: counter strip, "Needs attention" queue (overdue jobs, ready for pickup, Scan & Print awaiting
    payment/printing, low stock, new enquiries), quick actions, recent activity
-4. ☐ POS v2: customer lookup first-class (dues + last jobs), big always-visible total, payment mode, keyboard
+4. ☑ POS v2: customer lookup first-class (dues + last jobs), big always-visible total, payment mode, keyboard
    shortcuts, WhatsApp bill share after save
-5. ☐ Jobs v2: board view (Pending / In progress / Ready / Delivered today) + list, customer document checklist
+5. ☑ Jobs v2: board view (Pending / In progress / Ready / Delivered today) + list, customer document checklist
    (received / returned) with a "documents returned" check before delivery (warns, never blocks), WhatsApp
    "job ready" message, "Open official portal" from the linked Service Help guide
 6. ☐ Rate card: `/app/rate-card` searchable read-only price list + printable A4 counter card; website prices optional
    (setting, default off)
-7. ☐ Scan & Print completion: admin settings (enable, UPI ID) instead of env-only, Livewire operator queue with live
+7. ☑ Scan & Print completion: admin settings (enable, UPI ID) instead of env-only, Livewire operator queue with live
    polling/filters/preview/inline actions, in-app QR poster, branded mobile-first customer flow with live price
    estimate, accounting integration (payment confirmation creates a paid walk-in invoice + receipt so cashbook and
    reports include it), dashboard/sidebar counters, website CTA. Print-agent server endpoints remain

@@ -6,6 +6,7 @@ use App\Livewire\Configuration\Business;
 use App\Livewire\Configuration\Catalogue;
 use App\Livewire\Configuration\Documents;
 use App\Livewire\Configuration\Lists;
+use App\Livewire\Configuration\ScanPrint as ScanPrintConfig;
 use App\Livewire\Configuration\Website;
 use App\Livewire\Dashboard;
 use App\Livewire\Knowledge\Index as KnowledgeIndex;
@@ -33,6 +34,7 @@ Route::middleware(['auth', 'active'])->prefix('app')->group(function () {
     Route::get('configuration/documents', Documents::class)->name('config.documents');
     Route::get('configuration/catalogue', Catalogue::class)->name('config.catalogue');
     Route::get('configuration/lists', Lists::class)->name('config.lists');
+    Route::get('configuration/scan-print', ScanPrintConfig::class)->name('config.scan-print');
     Route::get('configuration/audit-log', AuditLogs::class)->name('config.audit');
 
     require __DIR__.'/app-modules.php';

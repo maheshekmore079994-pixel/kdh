@@ -1,34 +1,70 @@
-# Scan & Print — Phase 1
+# Scan & Print
 
-The feature is isolated from counter invoices, service jobs and the existing operator tools. No gateway, webhook, payment initiation API, or automatic printer agent is included.
+Customers scan the shop QR, upload one PDF/JPEG/PNG from their phone, choose pages, copies and colour, and collect
+the print at the counter. Money is confirmed by an operator; nothing is charged automatically. No gateway, webhook,
+payment initiation API or automatic printer agent is included (print agent: see `PRINT_AGENT.md`).
 
-## Enable in a test environment
+## Switching it on (admin)
 
-Install Poppler tools (`pdfinfo` and `pdftoppm`), e.g. `sudo apt install poppler-utils` on Ubuntu. On Windows install a trusted Poppler build and set the full executable paths. Keep Poppler patched, run the application under a restricted service account, and do not grant the web user shell privileges beyond the configured processes.
-
-Set environment variables:
+1. Install Poppler (`pdfinfo` and `pdftoppm`) on the server: `sudo apt install poppler-utils` on Ubuntu; on Windows
+   install a trusted Poppler build and point `SCAN_PRINT_PDFINFO` / `SCAN_PRINT_PDFTOPPM` at the executables.
+   **Settings → Scan & Print** shows a live check for both tools. Without Poppler, PDF uploads are rejected
+   (images still work).
+2. Set per-page prices in **Services & prices**: category *Xerox & Printing* (slug `xerox-printing`), services
+   **Black & white printing** (code `KDH-RC-004` when present, otherwise the unique exact name) and
+   **Colour printing**, both with unit `page`, active, and a price between ₹0.01 and ₹1,000. A missing, inactive,
+   ambiguous or invalid entry disables that option; Xerox is never used as a fallback. Prices are snapshotted per order.
+3. Open **Settings → Scan & Print**, switch on *Accept customer uploads*, optionally enter the shop UPI ID (VPA).
+   The UPI button is offered to customers only when a syntactically valid VPA is saved. Settings override the
+   `.env` keys below, which remain as defaults for fresh installs:
 
 ```dotenv
-SCAN_PRINT_ENABLED=true
+SCAN_PRINT_ENABLED=false
 SCAN_PRINT_UPI_ID=
 # SCAN_PRINT_PDFINFO=/usr/bin/pdfinfo
 # SCAN_PRINT_PDFTOPPM=/usr/bin/pdftoppm
 ```
 
-Pricing is read directly from the existing active service catalogue (Xerox & Printing category, slug `xerox-printing`). Black & white printing uses code `KDH-RC-004` when present, otherwise the unique exact name `Black & white printing`; colour uses the unique exact name `Colour printing`. Both must have unit `page`, an active service/category and a valid positive default price (₹0.01–₹1,000). Admins set ₹5 and ₹10 respectively in the master; no Scan & Print price environment variables are needed. Missing/inactive/ambiguous or invalid entries disable that option; Xerox is never a fallback. Existing orders retain their original price snapshot. No production catalogue rows are written by this feature; verify the master before enabling. CI populates ₹5/₹10 only in its disposable test database. UPI is disabled unless the shop's verified VPA has been configured. No real payment account is preconfigured. Enable only in a deliberate environment. Run migrations, clear/cache configuration as appropriate, and ensure the existing per-minute Laravel scheduler is active. Configure PHP/Nginx upload limits for 10 MB files (including multipart overhead).
+4. Print the A4 poster from **Scan & Print → Shop QR & rates** and keep it at the counter. The QR points to the
+   permanent public URL `/scan-print`; prices are deliberately not printed on it. When uploads are enabled the
+   public website also shows a *Scan & Print* link in the navigation and a *Print from your phone* hero button.
+5. Make sure the per-minute scheduler runs (file expiry) and PHP/Nginx accept 10 MB uploads plus multipart overhead.
 
-- Public link: `/scan-print` (use HTTPS in production).
-- Operator: `/app/scan-print` or sidebar **Scan & Print**. The separate `/app/scan-print/qr` page contains a printable branded poster and the live catalogue rates, while the operator page lists orders. The QR points to the permanent public upload URL; keep that URL stable. Jobs permission is required for orders; Billing permission is additionally needed to confirm money received.
-- Customer submits one PDF/JPEG/PNG, chooses page range, copies and colour. Server verifies PDF page count with pdfinfo, rejects encrypted/unreadable documents, and snapshots prices. Show the amount before paying. A UPI intent opens a locally installed UPI application; it doesn't verify payments.
-- Cash: verify cash received. UPI: verify actual receipt in PhonePe/bank and enter the unique transaction reference, not a customer screenshot alone. The amount shown is the full order price.
-- Use the manual printing fallback on a paid print order, download the file, then print locally using the listed settings. Complete only after checking physical output. Failed prints can be retried without another payment. The print claim is atomic; it does not prevent physical reprints made manually in another application.
-- Unpaid orders can be cancelled. For paid cancellations, refunds are outside the Phase 1 workflow; resolve manually and reconcile before any additional payments. Orders remain separate from accounting/POS totals until an explicit integration is added.
-- Uploaded files are private and inaccessible after 24 hours; the scheduler removes them on its next successful run. The order and payment metadata are retained for reconciliation. Operators must delete local downloads after printing; server pruning cannot delete shop-PC files. Backups must exclude these files (existing backup is DB-only).
+## Operator flow (`/app/scan-print`, Jobs permission)
+
+The queue is a Livewire page that refreshes every 15 seconds and lists orders with tabs *Waiting*, *Paid · to print*,
+*Printed*, *All* plus search by order number, pickup name or reference. Each card shows the order number, pickup
+name, pages × copies, colour, amount, file expiry and the linked invoice once paid.
+
+- **Collect** (amber): press *Received ₹x* (Billing permission). Cash asks for confirmation; UPI opens a modal for the
+  transaction reference, which must be unique. Check the money actually arrived in the shop UPI app/bank first.
+- **Paid · print now** (sky): *Print now* claims the order for you (one operator at a time), then *Open print file*
+  downloads the file with the settings to use (A4, single-sided, page range, copies, colour). Press *Printed OK*
+  after checking the physical output, or *Failed* to release it for a retry without another payment.
+- **Preview** opens any page of the document in a modal without claiming it.
+- Unpaid orders can be *Cancelled*. Paid orders are not refunded here: reverse the receipt on the linked invoice
+  (Payments → reverse with reason) and resolve at the counter.
+
+## Accounting integration (D-23)
+
+Confirming a payment creates, in one transaction, a **paid walk-in invoice** (one service line "Black & white
+printing (Scan & Print #id)" or "Colour printing (…)", quantity = pages × copies, unit `page`, unit price from the
+order snapshot, no tax) and a **receipt** with the chosen payment method (cash/upi must be active in Lists &
+categories) and the UPI reference. The order stores `invoice_id`. Sales, receipts, the daily cashbook and the
+profit estimate therefore include Scan & Print automatically; there is no separate Scan & Print total to reconcile.
+The invoice total is asserted equal to the order amount; any mismatch aborts the confirmation.
+
+## Customer flow (`/scan-print`, public)
+
+Branded mobile-first page: file picker, B&W/colour choice with per-page rates, copies, optional page range, optional
+name, cash/UPI choice and a live estimate (final total is computed server-side after the page count is verified with
+pdfinfo). The status page shows a large order number, the three steps (pay → print → collect), a UPI intent button
+with the exact amount when applicable, and refreshes itself every 15 s while active. Orders from one browser session
+are grouped by a short guest reference. Files are private and are deleted after 24 hours; order and payment metadata
+are kept for reconciliation. Backups exclude uploaded files (DB-only backup).
 
 ## Verification
 
-`php artisan test --filter=ScanPrintTest`, then `composer ci:check`. Test an actual two-page PDF and PNG/JPEG, cash, UPI (verified receipt), QR on a separate phone, one retry, expiration, and printing on the shop printer before enabling public access.
-
-No merge/deploy is required to review this branch.
-
-The operator preview opens in a modal. Order actions update the affected card without navigating away when JavaScript is available. Automatic printing and customer multi-file preparation are not included in this UI increment; see `SCAN_PRINT_AUTOMATION.md`.
+`php artisan test --filter=ScanPrint` (Poppler on PATH for the PDF test), then `composer ci:check`. Before going
+live, test on a real phone: a two-page PDF and a photo, cash and UPI (verified receipt), the QR poster, one failed
+print retry, expiry, and the shop printer.

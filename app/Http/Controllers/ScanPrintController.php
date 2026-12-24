@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\ScanPrintDocument;
 use App\Services\ScanPrintPricing;
 use App\Services\ScanPrintWorkflow;
+use App\Services\SettingsService;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
@@ -28,9 +29,11 @@ use Throwable;
 
 class ScanPrintController extends Controller
 {
+    public function __construct(private readonly SettingsService $settings) {}
+
     public function customer(Request $request, ScanPrintPricing $pricing): View
     {
-        abort_unless(config('scan-print.enabled'), 404);
+        abort_unless($this->settings->scanPrintEnabled(), 404);
         $token = (string) $request->session()->get('scan_print_token', '');
 
         if ($token === '') {
@@ -42,12 +45,14 @@ class ScanPrintController extends Controller
             'token' => $token,
             'rates' => $pricing->rates(),
             'existingOrder' => ScanPrintOrder::query()->where('public_token', $token)->exists(),
+            'upiAvailable' => $this->upiAvailable(),
+            'business' => $this->settings->group('business'),
         ]);
     }
 
     public function store(Request $request, ScanPrintDocument $documents, ScanPrintPricing $pricing): RedirectResponse
     {
-        abort_unless(config('scan-print.enabled'), 404);
+        abort_unless($this->settings->scanPrintEnabled(), 404);
         $data = $request->validate([
             'token' => ['required', 'uuid'],
             'pickup_name' => ['nullable', 'string', 'max:40'],
@@ -134,7 +139,7 @@ class ScanPrintController extends Controller
     {
         $order = ScanPrintOrder::query()->where('public_token', $token)->firstOrFail();
 
-        return response()->view('scan-print.status', ['order' => $order, 'upiAvailable' => $this->upiAvailable()])
+        return response()->view('scan-print.status', ['order' => $order, 'upiAvailable' => $this->upiAvailable(), 'upiId' => $this->settings->scanPrintUpiId(), 'business' => $this->settings->group('business')])
             ->header('Cache-Control', 'no-store')->header('Referrer-Policy', 'no-referrer');
     }
 
@@ -145,13 +150,6 @@ class ScanPrintController extends Controller
         return redirect()->route('scan-print.customer');
     }
 
-    public function index(): View
-    {
-        return view('scan-print.index', [
-            'orders' => ScanPrintOrder::query()->latest('id')->paginate(30),
-        ]);
-    }
-
     public function qr(ScanPrintPricing $pricing): View
     {
         $qr = (new Writer(new ImageRenderer(new RendererStyle(240), new SvgImageBackEnd)))->writeString(route('scan-print.customer'));
@@ -159,6 +157,8 @@ class ScanPrintController extends Controller
         return view('scan-print.qr', [
             'qr' => $qr,
             'rates' => $pricing->rates(),
+            'enabled' => $this->settings->scanPrintEnabled(),
+            'business' => $this->settings->group('business'),
         ]);
     }
 
@@ -258,6 +258,6 @@ class ScanPrintController extends Controller
 
     private function upiAvailable(): bool
     {
-        return preg_match('/^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+$/D', (string) config('scan-print.upi_id')) === 1;
+        return $this->settings->scanPrintUpiAvailable();
     }
 }
