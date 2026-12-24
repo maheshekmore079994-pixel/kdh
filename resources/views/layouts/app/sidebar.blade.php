@@ -79,6 +79,7 @@
                     <flux:sidebar.item icon="chart-bar" :href="route('reports.index')" :current="request()->routeIs('reports.*')" wire:navigate>{{ __('Reports') }}</flux:sidebar.item>
                 @endcan
                 <flux:sidebar.item icon="book-open" :href="route('knowledge.index')" :current="request()->routeIs('knowledge.*')" wire:navigate>{{ __('Service Help') }}</flux:sidebar.item>
+                <flux:sidebar.item icon="currency-rupee" :href="route('rate-card')" :current="request()->routeIs('rate-card')" wire:navigate>{{ __('Rate card') }}</flux:sidebar.item>
                 <flux:sidebar.item icon="wrench-screwdriver" :href="route('tools.index')" :current="request()->routeIs('tools.*')" wire:navigate>{{ __('Operator Tools') }}</flux:sidebar.item>
                 @can('website')
                     <flux:sidebar.item icon="inbox" :href="route('enquiries.index')" :current="request()->routeIs('enquiries.*')" :badge="$attention['new_enquiries'] ?: null" badge-color="amber" wire:navigate>{{ __('Enquiries') }}</flux:sidebar.item>

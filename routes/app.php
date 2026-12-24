@@ -10,6 +10,7 @@ use App\Livewire\Configuration\ScanPrint as ScanPrintConfig;
 use App\Livewire\Configuration\Website;
 use App\Livewire\Dashboard;
 use App\Livewire\Knowledge\Index as KnowledgeIndex;
+use App\Livewire\RateCard;
 use App\Livewire\Users\Index;
 use Illuminate\Support\Facades\Route;
 
@@ -25,6 +26,7 @@ Route::middleware(['auth', 'active'])->prefix('app')->group(function () {
     Route::redirect('/', '/app/dashboard');
     Route::get('dashboard', Dashboard::class)->name('dashboard');
     Route::get('service-help', KnowledgeIndex::class)->name('knowledge.index');
+    Route::get('rate-card', RateCard::class)->name('rate-card');
 
     // Users & configuration
     Route::get('users', Index::class)->name('users.index');

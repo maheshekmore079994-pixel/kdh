@@ -115,3 +115,10 @@ configured retention period, if one is set.
 5. Press **Print now → Open print file**, print with the settings shown, then **Printed OK**. Hand over against
    the order number. Use **Failed** if the printer jammed; the customer does not pay again.
 6. Files disappear after 24 hours. Refunds are done by reversing the receipt on the linked bill.
+
+## 16. Rate card
+
+**Rate card** (sidebar → Help & tools, or Ctrl+K → "rate") lists every active service and variant with its price,
+searchable, read-only. Services without a configured price show *Price at counter*. **Print A4 card** prints a
+counter copy. Prices are edited only in Settings → Services & prices. To publish prices on the public website,
+switch on *Show prices on the Services page* in Settings → Website content (off by default).

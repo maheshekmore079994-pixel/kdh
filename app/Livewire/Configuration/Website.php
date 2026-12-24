@@ -34,6 +34,7 @@ class Website extends Component
             'form.meta_description' => ['nullable', 'string', 'max:160'],
             'form.show_opening_hours' => ['boolean'],
             'form.show_map' => ['boolean'],
+            'form.show_prices' => ['boolean'],
             'form.privacy_policy' => ['nullable', 'string', 'max:20000'],
             'form.terms' => ['nullable', 'string', 'max:20000'],
         ])['form'];

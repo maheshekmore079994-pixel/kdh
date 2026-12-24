@@ -38,6 +38,7 @@ class CommandPalette extends Component
             ['label' => __('Reports'), 'route' => 'reports.index', 'icon' => 'chart-bar', 'gate' => 'reports', 'keywords' => 'cashbook profit sales'],
             ['label' => __('Daily cashbook'), 'route' => 'reports.show', 'params' => ['report' => 'cashbook'], 'icon' => 'banknotes', 'gate' => 'reports', 'keywords' => 'cash drawer day'],
             ['label' => __('Service Help'), 'route' => 'knowledge.index', 'icon' => 'book-open', 'gate' => null, 'keywords' => 'guide documents portal'],
+            ['label' => __('Rate card'), 'route' => 'rate-card', 'icon' => 'currency-rupee', 'gate' => null, 'keywords' => 'price list rates quote'],
             ['label' => __('Operator Tools'), 'route' => 'tools.index', 'icon' => 'wrench-screwdriver', 'gate' => null, 'keywords' => 'photo pdf qr image'],
             ['label' => __('Photo Print Studio'), 'route' => 'tools.photo-studio', 'icon' => 'camera', 'gate' => null, 'keywords' => 'passport photo'],
             ['label' => __('PDF Toolkit'), 'route' => 'tools.pdf-toolkit', 'icon' => 'document-duplicate', 'gate' => null, 'keywords' => 'merge split'],

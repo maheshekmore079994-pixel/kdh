@@ -15,6 +15,7 @@
             <div class="grid gap-4 sm:grid-cols-2">
                 <flux:switch wire:model="form.show_opening_hours" :label="__('Show opening hours (if set)')" />
                 <flux:switch wire:model="form.show_map" :label="__('Show map link (if set)')" />
+                <flux:switch wire:model="form.show_prices" :label="__('Show prices on the Services page')" :description="__('Publishes the catalogue prices (and variants) publicly. Off by default.')" />
             </div>
         </div>
 

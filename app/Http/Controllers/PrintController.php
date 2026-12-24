@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Invoice;
 use App\Models\Payment;
+use App\Models\ServiceCategory;
 use App\Models\ServiceJob;
 use App\Services\SettingsService;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -46,6 +47,21 @@ class PrintController extends Controller
             'payment' => $payment,
             'business' => $this->settings->group('business'),
             'auto' => $request->boolean('auto'),
+        ]);
+    }
+
+    public function rateCard(): View
+    {
+        $categories = ServiceCategory::query()->active()
+            ->with(['services' => fn ($q) => $q->active()->orderBy('sort_order')->orderBy('name')->with(['variants' => fn ($v) => $v->where('is_active', true)->orderBy('sort_order')->orderBy('name')])])
+            ->orderBy('sort_order')->orderBy('name')->get()
+            ->filter(fn (ServiceCategory $category) => $category->services->isNotEmpty())->values();
+
+        return view('print.rate-card', [
+            'categories' => $categories,
+            'business' => $this->settings->group('business'),
+            'invoiceSettings' => $this->settings->group('invoice'),
+            'logoUrl' => asset(ltrim((string) $this->settings->get('business.logo_path', 'images/brand/kdh-mark.png'), '/')),
         ]);
     }
 

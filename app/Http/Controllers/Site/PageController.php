@@ -56,7 +56,8 @@ class PageController extends Controller
     private function categories(): Collection
     {
         return ServiceCategory::query()->active()->where('show_on_website', true)
-            ->with(['services' => fn ($q) => $q->where('is_active', true)->where('show_on_website', true)])
+            ->with(['services' => fn ($q) => $q->where('is_active', true)->where('show_on_website', true)->orderBy('sort_order')->orderBy('name')->with(['variants' => fn ($v) => $v->where('is_active', true)->orderBy('sort_order')])])
+            ->orderBy('sort_order')->orderBy('name')
             ->get();
     }
 

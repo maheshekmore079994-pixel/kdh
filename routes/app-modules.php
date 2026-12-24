@@ -45,6 +45,7 @@ Route::get('payments', Payments::class)->name('payments.index');
 Route::get('print/invoice/{invoice}/{format?}', [PrintController::class, 'invoice'])->name('print.invoice');
 Route::get('print/payment/{payment}', [PrintController::class, 'payment'])->name('print.payment');
 Route::get('print/job/{job}', [PrintController::class, 'job'])->name('print.job');
+Route::get('print/rate-card', [PrintController::class, 'rateCard'])->name('print.rate-card');
 Route::get('pdf/invoice/{invoice}/{format?}', [PrintController::class, 'invoicePdf'])->name('pdf.invoice');
 Route::get('pdf/job/{job}', [PrintController::class, 'jobPdf'])->name('pdf.job');
 

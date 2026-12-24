@@ -92,7 +92,7 @@ Delivery order (one item at a time, tests after each):
 5. ☑ Jobs v2: board view (Pending / In progress / Ready / Delivered today) + list, customer document checklist
    (received / returned) with a "documents returned" check before delivery (warns, never blocks), WhatsApp
    "job ready" message, "Open official portal" from the linked Service Help guide
-6. ☐ Rate card: `/app/rate-card` searchable read-only price list + printable A4 counter card; website prices optional
+6. ☑ Rate card: `/app/rate-card` searchable read-only price list + printable A4 counter card; website prices optional
    (setting, default off)
 7. ☑ Scan & Print completion: admin settings (enable, UPI ID) instead of env-only, Livewire operator queue with live
    polling/filters/preview/inline actions, in-app QR poster, branded mobile-first customer flow with live price
