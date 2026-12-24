@@ -127,30 +127,48 @@ function twoPagePdf() {
 
 async function submitOrder(file, colour, copies, payment) {
     await waitFor("Boolean(document.querySelector('input[name=document]'))", 'upload form');
+    // The colour/payment radios are driven by Alpine (x-model); a click before Alpine initialises would be reset.
+    await waitFor("Boolean(document.querySelector('[x-data]')?._x_dataStack)", 'upload form scripts');
     await setFiles(file);
     await setValue('input[name=pickup_name]', 'Smoke Guest');
-    await setValue('select[name=colour]', colour);
+    await evaluate(`document.querySelector('input[name=colour][value=${colour}]').click()`);
     await setValue('input[name=copies]', copies);
-    await setValue('select[name=payment_method]', payment);
+    await evaluate(`document.querySelector('input[name=payment_method][value=${payment}]').click()`);
+    assert.equal(await evaluate(`document.querySelector('input[name=colour][value=${colour}]').checked && document.querySelector('input[name=payment_method][value=${payment}]').checked`), true, 'colour and payment choices must stick');
     await evaluate("document.querySelector('input[name=consent]').click();document.querySelector('form[enctype]').requestSubmit()");
     await waitFor("location.pathname.includes('/scan-print/status/') && document.querySelector('h1')?.textContent.includes('Print order #')", 'order confirmation');
     return await evaluate("({url:location.href,id:document.querySelector('h1').textContent.match(/#(\\d+)/)[1],body:document.body.innerText,guest:document.querySelector('[data-guest-reference]')?.textContent,upi:document.querySelector('a[href^=\"upi:\"]')?.href})");
 }
 
 async function orderText(id) {
-    return await evaluate(`[...document.querySelectorAll('article')].find(a=>a.querySelector('h2')?.textContent.startsWith('Order #${id} ·'))?.innerText || ''`);
+    return await evaluate(`document.getElementById('order-${id}')?.innerText || ''`);
 }
 
 async function action(id, code, state, reference = '') {
-    const selector = code === 'pay' ? 'input[name=action][value=pay]' : 'button[name=action][value='+code+']';
+    // Livewire queue: buttons are found by their visible label. Cash confirmation uses wire:confirm (window.confirm);
+    // UPI confirmation opens the "scan-print-pay" modal and needs the transaction reference.
+    const match = {
+        pay: (text) => text.startsWith('Received'),
+        start: (text) => text === 'Print now' || text === 'Retry print',
+        complete: (text) => text === 'Printed OK',
+        fail: (text) => text === 'Failed',
+        cancel: (text) => text === 'Cancel',
+    };
     await evaluate(`(() => {
-        const article = [...document.querySelectorAll('article')].find(a=>a.querySelector('h2')?.textContent.startsWith('Order #${id} ·'));
-        const control = article.querySelector(${JSON.stringify(selector)});
-        if (${JSON.stringify(reference)}) control.form.querySelector('input[name=reference]').value = ${JSON.stringify(reference)};
-        if (control.tagName === 'BUTTON') control.click(); else control.form.requestSubmit();
+        window.confirm = () => true;
+        const article = document.getElementById('order-${id}');
+        const button = [...article.querySelectorAll('button')].find(b => (${match[code].toString()})(b.textContent.trim()));
+        if (!button) throw new Error('No ${code} button for order ${id}');
+        button.click();
     })()`);
+    if (reference) {
+        const referenceInput = "document.querySelector('input[wire\\\\:model=reference]')";
+        await waitFor(`(() => { const input = ${referenceInput}; return Boolean(input) && Boolean(input.closest('dialog')?.open); })()`, 'UPI reference modal');
+        await evaluate(`(() => { const input = ${referenceInput}; input.value = ${JSON.stringify(reference)}; input.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+        await evaluate(`${referenceInput}.form.requestSubmit()`);
+    }
     try {
-        await waitFor(`[...document.querySelectorAll('article')].find(a=>a.querySelector('h2')?.textContent.startsWith('Order #${id} ·'))?.innerText.includes(${JSON.stringify(state)})`, state);
+        await waitFor(`document.getElementById('order-${id}')?.innerText.includes(${JSON.stringify(state)})`, state);
     } catch (error) {
         throw new Error(error.message + ': ' + await orderText(id) + ' | ' + JSON.stringify(exceptions));
     }
@@ -205,8 +223,9 @@ try {
     await waitFor("location.pathname === '/scan-print' && Boolean(document.querySelector('input[name=document]'))", 'new order after editor');
     const cash = await submitOrder(png, 'bw', 2, 'cash');
     assert.match(cash.body, /₹10\.00/);
-    assert.match(cash.body, /Payment: Pending/);
-    assert.match(cash.body, /Printing: Queued/);
+    assert.match(cash.body, /Pay ₹10\.00/);
+    assert.match(cash.body, /Pay cash at the counter/);
+    assert.match(cash.body, /We print it/);
     assert.equal(cash.upi, undefined);
     await evaluate("document.querySelector('form[action$=\"/scan-print/new\"]').requestSubmit()");
     await waitFor("location.pathname === '/scan-print' && Boolean(document.querySelector('input[name=document]'))", 'new independent order');
@@ -230,48 +249,61 @@ try {
     await evaluate("document.querySelector('form').requestSubmit()");
     await waitFor("location.pathname.startsWith('/app/')", 'operator login');
     await navigate(appUrl + '/app/scan-print');
-    await waitFor("document.querySelector('h1')?.textContent.includes('Scan & Print orders')", 'operator dashboard');
+    await waitFor("document.querySelector('h1')?.textContent.includes('Scan & Print')", 'operator dashboard');
     assert.ok(await evaluate("[...document.querySelectorAll('a')].some(a=>a.href.endsWith('/app/scan-print/qr'))"), 'Separate shop QR link');
     await navigate(appUrl + '/app/scan-print/qr');
     assert.ok(await evaluate("Boolean(document.querySelector('main svg')) && document.querySelector('main').innerText.includes('/scan-print')"), 'Shop QR and upload URL');
     await navigate(appUrl + '/app/scan-print');
+    // Completed orders leave the default "Waiting" tab, so drive the whole flow from the "All" tab.
+    await waitFor(`Boolean(document.getElementById('order-${cash.id}'))`, 'queue cards');
+    await evaluate("[...document.querySelectorAll('button')].find(b => b.textContent.trim().startsWith('All')).click()");
+    await waitFor("[...document.querySelectorAll('button')].some(b => b.textContent.trim().startsWith('All') && b.className.includes('bg-ink'))", 'All tab');
+    await waitFor(`Boolean(document.getElementById('order-${cash.id}'))`, 'queue cards on All tab');
     assert.match(await orderText(cash.id), /Smoke Guest/);
     assert.ok((await orderText(cash.id)).includes(cash.guest));
-    assert.match(await orderText(cash.id), /Pending \(CASH\) · Queued/);
-    assert.match(await orderText(upi.id), /Pending \(UPI\) · Queued/);
-    const preview = await evaluate(`(async()=>{const a=[...document.querySelectorAll('article')].find(a=>a.querySelector('h2')?.textContent.startsWith('Order #${upi.id} ·'));const url=a.querySelector('[data-preview-url]').dataset.previewUrl;const r=await fetch(url);const b=new Uint8Array(await r.arrayBuffer());return {status:r.status,mime:r.headers.get('content-type'),signature:[...b.slice(0,4)],cache:r.headers.get('cache-control')};})()`);
+    assert.match(await orderText(cash.id), /Collect ₹10\.00 CASH/);
+    assert.match(await orderText(upi.id), /Collect ₹40\.00 UPI/);
+    const preview = await evaluate(`(async()=>{const url=${JSON.stringify(appUrl + '/app/scan-print/' + upi.id + '/document?page=1')};const r=await fetch(url);const b=new Uint8Array(await r.arrayBuffer());return {status:r.status,mime:r.headers.get('content-type'),signature:[...b.slice(0,4)],cache:r.headers.get('cache-control')};})()`);
     assert.equal(preview.status, 200);
     assert.match(preview.mime, /image\/png/);
     assert.deepEqual(preview.signature, [137,80,78,71]);
     assert.match(preview.cache, /no-store/);
 
-    await evaluate(`[...document.querySelectorAll('article')].find(a=>a.dataset.orderId==='${upi.id}').querySelector('[data-preview-url]').click()`);
-    await waitFor("document.querySelector('[data-order-preview]').open && !document.querySelector('[data-preview-image]').hidden", 'modal page preview');
-    await evaluate("document.querySelector('[data-order-preview]').close(); window.kdhPageIdentity = 'same-page';");
-    await action(cash.id, 'pay', 'Paid (CASH) · Queued');
+    await evaluate(`[...document.getElementById('order-${upi.id}').querySelectorAll('button')].find(b => b.textContent.trim() === 'Preview').click()`);
+    await waitFor("(() => { const img = document.querySelector('img[alt=\"Document page preview\"]'); return Boolean(img) && img.complete && img.naturalWidth > 0; })()", 'modal page preview');
+    await evaluate("Flux.modal('scan-print-preview').close(); window.kdhPageIdentity = 'same-page';");
+    await action(cash.id, 'pay', 'Paid · print now');
     assert.equal(await evaluate('window.kdhPageIdentity'), 'same-page', 'Payment must not reload the order page');
-    await action(cash.id, 'start', 'Paid (CASH) · Printing');
-    await action(cash.id, 'fail', 'Paid (CASH) · Failed');
-    await action(cash.id, 'start', 'Paid (CASH) · Printing');
-    await action(cash.id, 'complete', 'Paid (CASH) · Completed');
-    await action(upi.id, 'pay', 'Paid (UPI) · Queued', 'SMOKE-'+Date.now());
-    await action(upi.id, 'start', 'Paid (UPI) · Printing');
-    const printFile = await evaluate(`(async()=>{const a=[...document.querySelectorAll('article')].find(a=>a.querySelector('h2')?.textContent.startsWith('Order #${upi.id} ·'));const link=[...a.querySelectorAll('a')].find(a=>a.textContent==='Open print file');const r=await fetch(link.href);return {status:r.status,body:await r.text(),disposition:r.headers.get('content-disposition')};})()`);
+    await action(cash.id, 'start', 'You are printing');
+    await action(cash.id, 'fail', 'Paid · retry print');
+    await action(cash.id, 'start', 'You are printing');
+    await action(cash.id, 'complete', 'Hand over against order');
+    await action(upi.id, 'pay', 'Paid · print now', 'SMOKE-'+Date.now());
+    await action(upi.id, 'start', 'You are printing');
+    const printFile = await evaluate(`(async()=>{const a=document.getElementById('order-${upi.id}');const link=[...a.querySelectorAll('a')].find(a=>a.textContent.trim()==='Open print file');const r=await fetch(link.href);return {status:r.status,body:await r.text(),disposition:r.headers.get('content-disposition')};})()`);
     assert.equal(printFile.status, 200);
     assert.equal(printFile.body, twoPagePdf());
     assert.match(printFile.disposition, /attachment/);
-    await action(upi.id, 'complete', 'Paid (UPI) · Completed');
+    await action(upi.id, 'complete', 'Hand over against order');
 
     await navigate(cash.url);
-    await waitFor("document.body.innerText.includes('Printing: Completed')", 'cash customer completion');
+    await waitFor("document.body.innerText.includes('Ready! Show your order number')", 'cash customer completion');
     await navigate(upi.url);
-    await waitFor("document.body.innerText.includes('Printing: Completed')", 'UPI customer completion');
-    assert.match(await evaluate('document.body.innerText'), /Payment: Paid/);
+    await waitFor("document.body.innerText.includes('Ready! Show your order number')", 'UPI customer completion');
+    assert.match(await evaluate('document.body.innerText'), /Received, thank you/);
     assert.deepEqual(exceptions, [], `browser exceptions: ${exceptions.join('; ')}`);
-    console.log('Scan & Print browser acceptance passed: mobile guest upload, cash PNG, UPI PDF intent, QR dashboard, raster preview, manual confirmations, retry, exact file download and customer completion.');
+    console.log('Scan & Print browser acceptance passed: mobile guest upload, cash PNG, UPI PDF intent, QR poster, raster preview, Livewire queue confirmations, retry, exact file download and customer completion.');
 } finally {
     try { if (socket?.readyState === WebSocket.OPEN) await send('Browser.close'); } catch { chrome.kill(); }
     socket?.close();
     await Promise.race([new Promise((resolve) => chrome.once('exit', resolve)), delay(3000)]);
-    await rm(workDirectory, { recursive: true, force: true });
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+        try {
+            await rm(workDirectory, { recursive: true, force: true });
+            break;
+        } catch (error) {
+            if (error.code !== 'EBUSY' || attempt === 9) console.warn(`Browser-smoke temporary cleanup warning: ${error.message}`);
+            else await delay(250);
+        }
+    }
 }

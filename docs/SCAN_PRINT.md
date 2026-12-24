@@ -69,6 +69,20 @@ are kept for reconciliation. Backups exclude uploaded files (DB-only backup).
 live, test on a real phone: a two-page PDF and a photo, cash and UPI (verified receipt), the QR poster, one failed
 print retry, expiry, and the shop printer.
 
+**Browser acceptance** (`tests/browser/scan-print-smoke.mjs`, headless Chrome/Edge, never against production): drives
+the whole flow end to end — mobile guest upload, the multi-document editor, cash PNG order, UPI PDF order with the
+exact intent link, operator login, QR poster, page preview, "Received" (cash confirm, UPI reference modal), "Print
+now" → "Failed" → retry → "Printed OK", exact print-file download and the customer's "Ready!" status. It needs a
+disposable database with the fixture rates (₹5 B&W, ₹10 colour) and the UPI ID `smoke@example`:
+
+```
+set DB_DATABASE=<temp>\smoke.sqlite  SCAN_PRINT_ENABLED=true  SCAN_PRINT_UPI_ID=smoke@example
+set SCAN_PRINT_TEST_FIXTURES=true  CACHE_STORE=array  SESSION_DRIVER=file  APP_URL=http://127.0.0.1:8124
+php artisan migrate --seed --force && php tests/browser/seed-scan-print-user.php
+php artisan serve --host=127.0.0.1 --port=8124 --no-reload      # Poppler on PATH
+npm run test:scan-print-browser                                 # SCAN_PRINT_URL overrides the port
+```
+
 ## Self-service preparation (multi-document editor)
 
 From the same QR URL the customer can open **/scan-print/editor**: the browser combines selected PDF/JPG/PNG pages
