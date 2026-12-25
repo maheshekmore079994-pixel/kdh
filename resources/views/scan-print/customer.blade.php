@@ -8,7 +8,7 @@
     @endif
 
     <h1 class="font-display text-3xl font-extrabold tracking-tight">{{ __('Print from your phone') }}</h1>
-    <p class="mt-2 text-zinc-600">{{ __('Choose a PDF or photo, pick black & white or colour, and we print it at the counter. Pay by cash or UPI when you collect.') }}</p>
+    <p class="mt-2 text-zinc-600">{{ __('Choose a PDF or photo, pick black & white or colour, pay online from your phone, and collect the print at the counter.') }}</p>
 
     @unless($existingOrder)
         @if($rates['bw'] !== null || $rates['colour'] !== null)
