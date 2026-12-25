@@ -248,7 +248,17 @@ class ServiceGuideTest extends TestCase
         $this->seed([RateCardSeeder::class, ServiceGuideSeeder::class]);
         $count = ServiceGuide::query()->count();
 
-        $this->assertGreaterThanOrEqual(7, $count);
+        $this->assertGreaterThanOrEqual(30, $count);
+        $this->assertDatabaseHas('service_guides', [
+            'slug' => 'udyam-registration-msme',
+            'verification_status' => ServiceGuideStatus::Verified->value,
+            'official_fee' => '0.00',
+        ]);
+        $this->assertDatabaseHas('service_guides', [
+            'slug' => 'ration-card-maharashtra-rcms',
+            'verification_status' => ServiceGuideStatus::NeedsReview->value,
+            'is_active' => true,
+        ]);
         $this->assertDatabaseHas('service_guides', [
             'slug' => 'maharashtra-7-12-and-8a-land-records',
             'verification_status' => ServiceGuideStatus::Verified->value,

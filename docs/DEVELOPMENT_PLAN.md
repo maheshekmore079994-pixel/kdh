@@ -118,5 +118,9 @@ Delivery order (one item at a time, tests after each):
    automatic states, one-line PowerShell installer served by the app (runtime + agent package + pinned SumatraPDF),
    agent 0.2.0 with `setup` command and first-run printer wizard, quick upload now produces an A4 artifact in the
    browser so it is agent-printable. 12 feature tests + 75 agent tests. Still open: physical shop printer test.
-3. ☐ Service Help: more verified guides
+3. ☑ Service Help: 23 more curated guides (PAN/UTIITSL, Aadhaar update, Passport Seva, Sarathi, Vahan, EPFO, Form 8,
+   Udyam, Aaple Sarkar certificates, Maharashtra police clearance, e-Gazette, IGR leave & licence, caste validity,
+   ration card, PM-KISAN, Jeevan Pramaan, CRS birth/death, NSP, ITR, MSEDCL, DigiLocker, Gumasta, PM Vishwakarma);
+   portals re-fetched 2026-12-25, 5 seeded as *Needs review* because their servers could not be reached; fees only
+   where an official page prints them. Run `php artisan db:seed --class=ServiceGuideSeeder --force` on production.
 4. ☐ Operator Tools: audit, missing tests, new tools
