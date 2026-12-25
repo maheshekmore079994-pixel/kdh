@@ -398,6 +398,9 @@ class PrintAgentApiTest extends TestCase
         // Shop PCs run with the Restricted execution policy: script files must be run via a per-process bypass.
         $this->assertStringContainsString('-ExecutionPolicy Bypass -File $installer', $body);
         $this->assertStringNotContainsString('& $installer', $body);
+        // The Windows Desktop runtime alone has no host: both runtimes are installed and the host is checked for.
+        $this->assertStringContainsString("@('dotnet', 'windowsdesktop')", $body);
+        $this->assertStringContainsString('host\\fxr', $body);
         $this->assertStringNotContainsString('rzp_', $body);
         $this->assertStringNotContainsString('{{', $body);
 

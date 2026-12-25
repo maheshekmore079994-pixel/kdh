@@ -55,13 +55,13 @@ Start-Sleep -Seconds 1
 
 Write-Step ".NET $DotnetChannel Desktop Runtime"
 $UserDotnet = Join-Path $env:LOCALAPPDATA 'Microsoft\dotnet'
+$Major = $DotnetChannel.Split('.')[0] + '.*'
+function Test-HasVersion([string]$dir) { (Test-Path $dir) -and ((Get-ChildItem -Path $dir -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -like $Major } | Measure-Object).Count -gt 0) }
 function Find-DesktopRuntime {
+    # A usable install needs all three: the host (host\fxr), the base runtime and the Windows Desktop runtime.
+    # dotnet-install -Runtime windowsdesktop alone lays down only the last one.
     foreach ($dir in @((Join-Path $env:ProgramFiles 'dotnet'), $UserDotnet)) {
-        $shared = Join-Path $dir 'shared\Microsoft.WindowsDesktop.App'
-        if (Test-Path $shared) {
-            $hit = Get-ChildItem -Path $shared -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -like ($DotnetChannel.Split('.')[0] + '.*') } | Select-Object -First 1
-            if ($hit) { return $dir }
-        }
+        if ((Test-HasVersion (Join-Path $dir 'host\fxr')) -and (Test-HasVersion (Join-Path $dir 'shared\Microsoft.NETCore.App')) -and (Test-HasVersion (Join-Path $dir 'shared\Microsoft.WindowsDesktop.App'))) { return $dir }
     }
     return $null
 }
@@ -73,8 +73,10 @@ if (-not $RuntimeDir) {
     # Run in a child PowerShell with a per-process bypass: the shop PC's default execution policy (Restricted)
     # refuses script files, although this installer itself runs in memory through `irm | iex`. Nothing is changed
     # machine-wide.
-    & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $installer -Channel $DotnetChannel -Runtime windowsdesktop -InstallDir $UserDotnet -NoPath
-    if ($LASTEXITCODE -ne 0) { throw "dotnet-install.ps1 exited with code $LASTEXITCODE." }
+    foreach ($runtime in @('dotnet', 'windowsdesktop')) {
+        & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $installer -Channel $DotnetChannel -Runtime $runtime -InstallDir $UserDotnet -NoPath
+        if ($LASTEXITCODE -ne 0) { throw "dotnet-install.ps1 ($runtime) exited with code $LASTEXITCODE." }
+    }
     $RuntimeDir = Find-DesktopRuntime
     if (-not $RuntimeDir) { throw 'The .NET Desktop Runtime could not be installed. Install it from https://dotnet.microsoft.com and run this again.' }
 }
@@ -133,7 +135,7 @@ $proc = Start-Process -FilePath $Exe -ArgumentList @('setup', '--server', $Serve
 $result = $null
 if (Test-Path $resultFile) { $result = Get-Content -Raw $resultFile | ConvertFrom-Json }
 if ($proc.ExitCode -ne 0 -or -not $result -or -not $result.ok) {
-    $why = if ($result) { $result.message } else { "exit code $($proc.ExitCode)" }
+    $why = if ($result) { $result.message } elseif ($proc.ExitCode -lt 0) { ('the .NET host could not start the app (0x{0:X8}). Runtime folder: {1}' -f $proc.ExitCode, $RuntimeDir) } else { "exit code $($proc.ExitCode)" }
     throw "Enrolment failed: $why"
 }
 Write-Host "Enrolled as device $($result.device_id). Automatic printing stays OFF until an administrator switches it on in KDH." -ForegroundColor Green
