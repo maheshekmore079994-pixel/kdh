@@ -20,9 +20,9 @@
                     <p class="mb-1 text-sm font-medium">{{ __('Size limit of the portal') }}</p>
                     <div class="flex flex-wrap gap-1.5">
                         <template x-for="p in presets" :key="p.kb">
-                            <button type="button" class="rounded-lg border px-2.5 py-1 text-xs font-semibold transition" :class="!useCustom && targetKb === p.kb ? 'border-gold-400 bg-gold-50 text-ink dark:bg-gold-400/10' : 'border-zinc-300 text-zinc-600 hover:border-zinc-400 dark:border-zinc-600 dark:text-zinc-300'" x-on:click="useCustom = false; targetKb = p.kb" x-text="p.label"></button>
+                            <button type="button" class="rounded-lg border px-2.5 py-1 text-xs font-semibold transition" :class="!useCustom && targetKb === p.kb ? 'border-gold-400 bg-gold-50 text-ink dark:bg-gold-400/10 dark:text-gold-200' : 'border-zinc-300 text-zinc-600 hover:border-zinc-400 dark:border-zinc-600 dark:text-zinc-300'" x-on:click="useCustom = false; targetKb = p.kb" x-text="p.label"></button>
                         </template>
-                        <button type="button" class="rounded-lg border px-2.5 py-1 text-xs font-semibold transition" :class="useCustom ? 'border-gold-400 bg-gold-50 text-ink dark:bg-gold-400/10' : 'border-zinc-300 text-zinc-600 hover:border-zinc-400 dark:border-zinc-600 dark:text-zinc-300'" x-on:click="useCustom = true">{{ __('Custom') }}</button>
+                        <button type="button" class="rounded-lg border px-2.5 py-1 text-xs font-semibold transition" :class="useCustom ? 'border-gold-400 bg-gold-50 text-ink dark:bg-gold-400/10 dark:text-gold-200' : 'border-zinc-300 text-zinc-600 hover:border-zinc-400 dark:border-zinc-600 dark:text-zinc-300'" x-on:click="useCustom = true">{{ __('Custom') }}</button>
                     </div>
                     <div x-show="useCustom" class="mt-2 flex items-center gap-2 text-sm"><input type="number" min="20" step="10" x-model="customKb" placeholder="e.g. 150" class="w-28 rounded-lg border border-zinc-300 px-2 py-1.5 text-sm dark:border-zinc-600 dark:bg-zinc-800"><span class="text-zinc-500">KB</span></div>
                 </div>
