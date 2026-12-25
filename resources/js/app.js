@@ -3,6 +3,8 @@ import './document-studio/studio.js';
 import './image-toolkit/studio.js';
 import './qr-barcode/studio.js';
 import './pdf-toolkit/studio.js';
+import './pdf-compressor/studio.js';
+import './date-tools/studio.js';
 
 document.addEventListener('alpine:init', () => {
     Alpine.data('photoPrintStudio', () => ({

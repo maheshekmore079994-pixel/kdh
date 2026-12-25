@@ -73,10 +73,27 @@ inventory valuation and profit & loss estimate. Pick a period and export to CSV,
 Profit is an *estimate*: sales net of tax − product cost − expenses. It does not include consumables used
 for services, supplier dues, owner drawings or depreciation.
 
-## 10. Print cost calculator (Operator Tools)
-**Accounts → Print cost calculator**: the administrator creates cost profiles (paper per sheet, ink/toner,
-maintenance, other per page). Enter pages, copies, sides and an intended charge to see cost and margin.
-It is a calculator only; it never records anything.
+## 10. Operator Tools
+**Help & tools → Operator Tools** (Ctrl+K also finds each tool by name). Every tool except the two calculators
+works entirely inside the browser: customer files are never uploaded, stored or logged.
+
+- **Photo Print Studio**: passport, 2×2 inch and custom photos packed on exact A4 sheets; print at 100% size.
+- **Document & ID Card Print**: straighten a phone photo of a document or ID card, enhance it and arrange copies on A4.
+- **Image Toolkit**: resize, crop, convert and compress photos or signatures to a portal's pixel/KB rules.
+- **PDF Toolkit**: merge PDFs and images, pick pages, rotate, reorder, split.
+- **PDF Compressor**: shrink a scan or form under a portal upload limit (100 KB, 200 KB, 500 KB, 1 MB or custom).
+  Choose the limit, optionally black & white, press *Compress* and download. Pages become images, so use it after
+  the final edit. Password-protected PDFs must be unlocked by the customer first.
+- **QR & Barcode Studio**: QR codes (UPI, Wi-Fi, WhatsApp, vCard), validated barcodes, A4 label sheets.
+- **Print cost calculator**: the administrator creates cost profiles (paper per sheet, ink/toner, maintenance,
+  other per page); enter pages, copies, sides and the intended charge to see cost and margin. Estimate only.
+- **Cash drawer counter**: at closing or shift handover, enter how many of each note and coin are in the drawer.
+  Users with the Reports permission also see what *should* be there for that day (opening float + cash receipts −
+  cash expenses − cash supplier payments from the cashbook) and the excess or shortage. *Print slip* prints a
+  narrow signed slip for the owner. Nothing is saved; the cashbook stays the record.
+- **Age & date calculator**: age as on a date (with the next voter qualifying date one tap away), days between
+  dates, add or subtract years/months/days for expiry dates, and the latest date of birth for a minimum age.
+- **Rate card**: every price in one searchable list with a printable A4 card.
 
 ## 11. Website and enquiries
 The public website shows the services, contact details, opening hours and map link from **Business details**

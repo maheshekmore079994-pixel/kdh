@@ -123,4 +123,9 @@ Delivery order (one item at a time, tests after each):
    ration card, PM-KISAN, Jeevan Pramaan, CRS birth/death, NSP, ITR, MSEDCL, DigiLocker, Gumasta, PM Vishwakarma);
    portals re-fetched 2026-12-25, 5 seeded as *Needs review* because their servers could not be reached; fees only
    where an official page prints them. Run `php artisan db:seed --class=ServiceGuideSeeder --force` on production.
-4. ☐ Operator Tools: audit, missing tests, new tools
+4. ☑ Operator Tools: audit + tests for PDF Toolkit and Print cost calculator (permission, money rounding, audit);
+   three new tools: **PDF Compressor** (pdf.js render → JPEG → pdf-lib, bisection on quality per DPI step, target
+   presets for portal limits, grayscale), **Cash drawer counter** (denomination tally, expected cash from the
+   day's cashbook for Reports users, printable slip, records nothing), **Age & date calculator** (age as on, days
+   between, add/subtract, minimum-age cut-off, ECI qualifying dates). Node unit tests + feature tests; tools index
+   and command palette updated; manual §10 rewritten.

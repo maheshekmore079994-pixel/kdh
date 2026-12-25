@@ -57,6 +57,33 @@
             <flux:text class="mt-1">{{ __('Work out the cost and margin of a print job before quoting.') }}</flux:text>
         </a>
 
+        <a x-show="'pdf compressor compress reduce size kb upload limit portal grayscale'.includes(query.toLowerCase())" href="{{ route('tools.pdf-compressor') }}" wire:navigate class="group rounded-xl border border-emerald-200 bg-white p-5 transition hover:border-emerald-400 hover:shadow-sm dark:border-emerald-800 dark:bg-zinc-800">
+            <div class="mb-4 flex items-start justify-between gap-3">
+                <span class="rounded-lg bg-emerald-100 p-2 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"><flux:icon.arrow-down-on-square-stack class="size-6" /></span>
+                <span class="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">{{ __('Ready') }}</span>
+            </div>
+            <flux:heading size="lg">{{ __('PDF Compressor') }}</flux:heading>
+            <flux:text class="mt-1">{{ __('Shrink a scan or form under a portal upload limit (100 KB, 200 KB, 1 MB…) without leaving the browser.') }}</flux:text>
+        </a>
+
+        <a x-show="'cash drawer counter closing tally notes coins denomination float'.includes(query.toLowerCase())" href="{{ route('tools.cash-counter') }}" wire:navigate class="group rounded-xl border border-emerald-200 bg-white p-5 transition hover:border-emerald-400 hover:shadow-sm dark:border-emerald-800 dark:bg-zinc-800">
+            <div class="mb-4 flex items-start justify-between gap-3">
+                <span class="rounded-lg bg-emerald-100 p-2 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"><flux:icon.banknotes class="size-6" /></span>
+                <span class="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">{{ __('Ready') }}</span>
+            </div>
+            <flux:heading size="lg">{{ __('Cash drawer counter') }}</flux:heading>
+            <flux:text class="mt-1">{{ __('Count notes and coins, compare with the day’s cashbook and print a closing slip.') }}</flux:text>
+        </a>
+
+        <a x-show="'age date calculator days between dob as on deadline expiry eligibility'.includes(query.toLowerCase())" href="{{ route('tools.date-calculator') }}" wire:navigate class="group rounded-xl border border-emerald-200 bg-white p-5 transition hover:border-emerald-400 hover:shadow-sm dark:border-emerald-800 dark:bg-zinc-800">
+            <div class="mb-4 flex items-start justify-between gap-3">
+                <span class="rounded-lg bg-emerald-100 p-2 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"><flux:icon.calendar-days class="size-6" /></span>
+                <span class="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">{{ __('Ready') }}</span>
+            </div>
+            <flux:heading size="lg">{{ __('Age & date calculator') }}</flux:heading>
+            <flux:text class="mt-1">{{ __('Age as on a date, days between dates, expiry dates and minimum-age cut-offs for forms.') }}</flux:text>
+        </a>
+
         <a x-show="'rate card prices quote'.includes(query.toLowerCase())" href="{{ route('rate-card') }}" wire:navigate class="group rounded-xl border border-emerald-200 bg-white p-5 transition hover:border-emerald-400 hover:shadow-sm dark:border-emerald-800 dark:bg-zinc-800">
             <div class="mb-4 flex items-start justify-between gap-3">
                 <span class="rounded-lg bg-emerald-100 p-2 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"><flux:icon.currency-rupee class="size-6" /></span>

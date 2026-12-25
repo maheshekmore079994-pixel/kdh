@@ -10,11 +10,14 @@
         "test:image-toolkit": "node resources/js/image-toolkit/processing.test.js",
         "test:document-studio-browser": "node tests/browser/document-studio-smoke.mjs",
         "test:image-toolkit-browser": "node tests/browser/image-toolkit-smoke.mjs",
+        "test:pdf-compressor-browser": "node tests/browser/pdf-compressor-smoke.mjs",
         "test:pdf-toolkit": "node resources/js/pdf-toolkit/processing.test.js",
+        "test:pdf-compressor": "node resources/js/pdf-compressor/processing.test.js",
+        "test:date-tools": "node resources/js/date-tools/calc.test.js",
         "test:scan-print-browser": "node tests/browser/scan-print-smoke.mjs",
         "test:qr-barcode": "node resources/js/qr-barcode/logic.test.js && node resources/js/qr-barcode/decode.test.js",
         "test:qr-barcode-browser": "node tests/browser/qr-barcode-smoke.mjs",
-        "test:operator-tools": "npm run test:photo-studio && npm run test:document-studio && npm run test:image-toolkit && npm run test:pdf-toolkit && npm run test:qr-barcode && node resources/js/scan-print-layout.test.js"
+        "test:operator-tools": "npm run test:photo-studio && npm run test:document-studio && npm run test:image-toolkit && npm run test:pdf-toolkit && npm run test:pdf-compressor && npm run test:date-tools && npm run test:qr-barcode && node resources/js/scan-print-layout.test.js"
     },
     "dependencies": {
         "@tailwindcss/vite": "^4.1.11",
@@ -22,6 +25,7 @@
         "jsbarcode": "3.12.3",
         "laravel-vite-plugin": "^3.1",
         "pdf-lib": "1.17.1",
+        "pdfjs-dist": "^6.5.438",
         "qrcode": "1.5.4",
         "tailwindcss": "^4.0.7",
         "vite": "8.4.1"

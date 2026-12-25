@@ -16,9 +16,12 @@ use App\Livewire\Inventory\Stock;
 use App\Livewire\Jobs\Form;
 use App\Livewire\Purchases\Suppliers;
 use App\Livewire\ScanPrint\Queue;
+use App\Livewire\Tools\CashCounter;
+use App\Livewire\Tools\DateCalculator;
 use App\Livewire\Tools\DocumentStudio;
 use App\Livewire\Tools\ImageToolkit;
 use App\Livewire\Tools\Index as ToolsIndex;
+use App\Livewire\Tools\PdfCompressor;
 use App\Livewire\Tools\PdfToolkit;
 use App\Livewire\Tools\PhotoStudio;
 use App\Livewire\Tools\PrintCalculator;
@@ -79,6 +82,9 @@ Route::get('tools/image-toolkit', ImageToolkit::class)->name('tools.image-toolki
 
 Route::get('tools/pdf-toolkit', PdfToolkit::class)->name('tools.pdf-toolkit');
 Route::get('tools/qr-barcode-studio', QrBarcodeStudio::class)->name('tools.qr-barcode-studio');
+Route::get('tools/pdf-compressor', PdfCompressor::class)->name('tools.pdf-compressor');
+Route::get('tools/cash-counter', CashCounter::class)->name('tools.cash-counter');
+Route::get('tools/date-calculator', DateCalculator::class)->name('tools.date-calculator');
 
 // Website management
 Route::get('enquiries', Enquiries::class)->name('enquiries.index');
