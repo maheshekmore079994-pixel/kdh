@@ -68,7 +68,7 @@
                 <div class="mt-3 grid gap-3">
                     <label class="grid gap-1 text-sm font-medium">{{ __('Your name (optional)') }}<input data-pickup maxlength="40" autocomplete="given-name" class="rounded-xl border border-zinc-300 p-3"></label>
                     <label class="grid gap-1 text-sm font-medium">{{ __('Payment') }}
-                        <select data-payment class="rounded-xl border border-zinc-300 bg-white p-3"><option value="cash">{{ __('Cash at counter') }}</option>@if ($upiAvailable)<option value="upi">{{ __('UPI') }}</option>@endif</select>
+                        <select data-payment class="rounded-xl border border-zinc-300 bg-white p-3">@foreach ($paymentOptions as $option)<option value="{{ $option }}">{{ ['online' => __('Pay online (UPI, cards, net banking)'), 'cash' => __('Cash at counter'), 'upi' => __('UPI to the shop')][$option] }}</option>@endforeach</select>
                     </label>
                     <label class="flex items-start gap-3 text-sm"><input type="checkbox" data-approved class="mt-0.5 rounded border-zinc-300 text-gold-500"> <span>{{ __('I checked the preview and approve this print order.') }}</span></label>
                     <button type="button" data-confirm-button disabled class="w-full rounded-2xl bg-ink px-4 py-4 font-display text-lg font-extrabold text-white disabled:opacity-50">{{ __('Send for printing') }}</button>

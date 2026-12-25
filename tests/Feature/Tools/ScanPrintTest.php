@@ -9,6 +9,7 @@ use App\Models\ScanPrintOrder;
 use App\Models\Service;
 use App\Models\ServiceCategory;
 use App\Models\User;
+use App\Services\SettingsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -27,6 +28,8 @@ class ScanPrintTest extends TestCase
             'scan-print.upi_id' => 'shop@example',
         ]);
         Storage::fake('private');
+        // These tests exercise the counter flow (cash / manual UPI), which is off by default.
+        app(SettingsService::class)->set('scan_print.counter_payment', true);
         PaymentMethod::factory()->cash()->create();
         PaymentMethod::factory()->upi()->create();
         $category = ServiceCategory::factory()->create(['slug' => 'xerox-printing']);

@@ -1,5 +1,5 @@
 <div wire:poll.15s>
-    <x-page-header :title="__('Scan & Print')" :subtitle="__('Customers upload from their phone; you confirm the money, print, and hand it over against the order number.')">
+    <x-page-header :title="__('Scan & Print')" :subtitle="__('Customers upload and pay from their phone; you print and hand it over against the order number.')">
         <flux:button :href="route('scan-print.qr')" size="sm" icon="qr-code" target="_blank">{{ __('Shop QR & rates') }}</flux:button>
         <flux:button :href="route('scan-print.customer')" size="sm" variant="ghost" icon="arrow-top-right-on-square" target="_blank" rel="noopener">{{ __('Customer page') }}</flux:button>
         @can('settings')
@@ -53,11 +53,11 @@
                                 <span class="font-display text-lg font-extrabold">#{{ $order->id }}</span>
                                 @if($order->available() && $order->pickup_name)<span class="font-semibold">{{ $order->pickup_name }}</span>@endif
                                 @switch($stage)
-                                    @case('collect')<flux:badge size="sm" color="amber">{{ __('Collect :amount :method', ['amount' => $amount, 'method' => strtoupper($order->payment_method)]) }}</flux:badge>@break
+                                    @case('collect')<flux:badge size="sm" color="amber">{{ $order->payment_method === 'online' ? __('Awaiting online payment') : __('Collect :amount :method', ['amount' => $amount, 'method' => strtoupper($order->payment_method)]) }}</flux:badge>@break
                                     @case('print')<flux:badge size="sm" color="sky">{{ $order->print_status === 'failed' ? __('Paid · retry print') : __('Paid · print now') }}</flux:badge>@break
                                     @case('printing')<flux:badge size="sm" color="blue">{{ $mine ? __('You are printing') : __('Printing (other operator)') }}</flux:badge>@break
                                     @case('done')<flux:badge size="sm" color="green">{{ __('Printed') }}</flux:badge>@break
-                                    @case('cancelled')<flux:badge size="sm" color="zinc">{{ __('Cancelled') }}</flux:badge>@break
+                                    @case('cancelled')<flux:badge size="sm" color="zinc">{{ $order->payment_status === 'refunded' ? __('Refunded · cancelled') : __('Cancelled') }}</flux:badge>@break
                                     @default<flux:badge size="sm" color="zinc">{{ __('Expired') }}</flux:badge>
                                 @endswitch
                             </div>
@@ -73,7 +73,9 @@
                                 <span>{{ $order->created_at->format('d M, h:i A') }}</span>
                                 @if($order->available() && $order->guest_reference)<span>{{ __('Guest') }} {{ $order->guest_reference }}</span>@endif
                                 @if($order->invoice)<a href="{{ route('invoices.show', $order->invoice) }}" wire:navigate class="underline">{{ $order->invoice->invoice_number }}</a>@endif
+                                @if($order->payment_method === 'online' && $order->payment_status !== 'pending')<span class="font-semibold text-leaf">{{ __('Paid online') }}</span>@endif
                                 @if($order->payment_reference)<span>{{ __('Ref') }} {{ $order->payment_reference }}</span>@endif
+                                @if($order->refund_reference)<span>{{ __('Refund') }} {{ $order->refund_reference }}</span>@endif
                                 @if($order->print_attempts > 1)<span>{{ __('Attempts: :n', ['n' => $order->print_attempts]) }}</span>@endif
                                 @if($order->available())<span>{{ __('File expires :t', ['t' => $order->expires_at->diffForHumans()]) }}</span>@endif
                             </div>
@@ -86,7 +88,11 @@
                             <flux:button wire:click="preview({{ $order->id }})" size="sm" variant="ghost" icon="eye">{{ __('Preview') }}</flux:button>
                         @endif
 
-                        @if($stage === 'collect')
+                        @if($stage === 'collect' && $order->payment_method === 'online')
+                            <span class="text-xs text-zinc-500">{{ __('Customer pays on their phone; this card updates itself.') }}</span>
+                            <flux:button wire:click="check({{ $order->id }})" size="sm" variant="ghost" icon="arrow-path">{{ __('Check payment') }}</flux:button>
+                            <flux:button wire:click="act({{ $order->id }}, 'cancel')" size="sm" variant="ghost" class="text-red-600" wire:confirm="{{ __('Cancel unpaid order #:id?', ['id' => $order->id]) }}">{{ __('Cancel') }}</flux:button>
+                        @elseif($stage === 'collect')
                             @can('billing')
                                 <flux:button wire:click="startPay({{ $order->id }})" size="sm" variant="primary" icon="banknotes" wire:confirm="{{ $order->payment_method === 'cash' ? __('Confirm :amount received in cash? This creates a paid bill.', ['amount' => $amount]) : null }}">{{ __('Received :amount', ['amount' => $amount]) }}</flux:button>
                             @else
@@ -140,12 +146,30 @@
                         @if($stage === 'done')
                             <span class="text-xs text-zinc-500">{{ __('Hand over against order #:id', ['id' => $order->id]) }}{{ $order->pickup_name ? ' · '.$order->pickup_name : '' }}</span>
                         @endif
+
+                        @if($order->payment_method === 'online' && $order->payment_status === 'paid' && in_array($order->print_status, ['queued', 'failed'], true))
+                            @can('billing')
+                                <flux:button wire:click="startRefund({{ $order->id }})" size="sm" variant="ghost" class="ms-auto text-red-600" icon="arrow-uturn-left">{{ __('Refund') }}</flux:button>
+                            @endcan
+                        @endif
                     </div>
                 </article>
             @endforeach
         </div>
         <div class="mt-4">{{ $orders->links() }}</div>
     @endif
+
+    <flux:modal name="scan-print-refund" class="w-full max-w-md">
+        <form wire:submit="confirmRefund" class="space-y-4">
+            <flux:heading size="lg">{{ __('Refund online payment') }}</flux:heading>
+            <flux:text>{{ __('The full amount goes back to the customer through Razorpay (usually 5–7 working days). The KDH receipt is reversed and the bill cancelled with your reason. The order cannot be printed afterwards.') }}</flux:text>
+            <flux:textarea wire:model="refundReason" :label="__('Reason')" rows="2" required :placeholder="__('e.g. Printer out of toner, customer could not wait')" />
+            <div class="flex justify-end gap-2">
+                <flux:modal.close><flux:button variant="ghost">{{ __('Keep') }}</flux:button></flux:modal.close>
+                <flux:button type="submit" variant="danger">{{ __('Refund now') }}</flux:button>
+            </div>
+        </form>
+    </flux:modal>
 
     <flux:modal name="scan-print-pay" class="w-full max-w-md">
         <form wire:submit="confirmPay" class="space-y-4">

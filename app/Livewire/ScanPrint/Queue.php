@@ -2,6 +2,7 @@
 
 namespace App\Livewire\ScanPrint;
 
+use App\Exceptions\DomainException;
 use App\Models\ScanPrintOrder;
 use App\Services\ScanPrintPricing;
 use App\Services\ScanPrintWorkflow;
@@ -84,6 +85,55 @@ class Queue extends Component
             $this->reset(['payingId', 'reference']);
             Flux::toast(variant: 'success', text: __('Payment recorded and billed. The order can be printed now.'));
         }
+    }
+
+    public ?int $refundingId = null;
+
+    public string $refundReason = '';
+
+    /** Ask Razorpay whether an online order was paid (closed browser, lost webhook). */
+    public function check(int $id): void
+    {
+        Gate::authorize('jobs');
+        $order = ScanPrintOrder::query()->findOrFail($id);
+
+        try {
+            $paid = app(ScanPrintWorkflow::class)->reconcileOnline($order);
+        } catch (DomainException $e) {
+            Flux::toast(variant: 'danger', text: $e->getMessage());
+
+            return;
+        }
+
+        Flux::toast(variant: $paid ? 'success' : 'warning', text: $paid ? __('Payment received and billed. The order can be printed now.') : __('No payment found at Razorpay yet.'));
+    }
+
+    public function startRefund(int $id): void
+    {
+        Gate::authorize('billing');
+        $this->refundingId = ScanPrintOrder::query()->findOrFail($id)->id;
+        $this->refundReason = '';
+        $this->resetValidation();
+        Flux::modal('scan-print-refund')->show();
+    }
+
+    public function confirmRefund(): void
+    {
+        Gate::authorize('billing');
+        $order = ScanPrintOrder::query()->findOrFail($this->refundingId);
+        $this->validate(['refundReason' => ['required', 'string', 'min:5', 'max:200']], [], ['refundReason' => __('reason')]);
+
+        try {
+            app(ScanPrintWorkflow::class)->refundOnline($order, auth()->user(), $this->refundReason);
+        } catch (ValidationException $e) {
+            Flux::toast(variant: 'danger', text: collect($e->errors())->flatten()->first() ?? __('Refund failed.'));
+
+            return;
+        }
+
+        Flux::modal('scan-print-refund')->close();
+        $this->reset(['refundingId', 'refundReason']);
+        Flux::toast(variant: 'success', text: __('Refund issued and the bill reversed.'));
     }
 
     public function act(int $id, string $action, ?int $partId = null): void

@@ -1,8 +1,10 @@
 # Scan & Print
 
-Customers scan the shop QR, upload one PDF/JPEG/PNG from their phone, choose pages, copies and colour, and collect
-the print at the counter. Money is confirmed by an operator; nothing is charged automatically. No gateway, webhook,
-payment initiation API or automatic printer agent is included (print agent: see `PRINT_AGENT.md`).
+Customers scan the shop QR, upload one PDF/JPEG/PNG (or prepare several in the editor) from their phone, **pay
+online on the phone (Razorpay: UPI, cards, net banking, wallets)** and collect the print at the counter. Paying at
+the counter (cash or manual UPI confirmed by an operator) is an optional extra that is off by default. The shop
+never initiates a payment and never sees card or UPI credentials; Razorpay Checkout runs on the customer's phone.
+Automatic printing through the shop print agent: see `PRINT_AGENT.md`.
 
 ## Switching it on (admin)
 
@@ -14,9 +16,12 @@ payment initiation API or automatic printer agent is included (print agent: see 
    **Black & white printing** (code `KDH-RC-004` when present, otherwise the unique exact name) and
    **Colour printing**, both with unit `page`, active, and a price between ₹0.01 and ₹1,000. A missing, inactive,
    ambiguous or invalid entry disables that option; Xerox is never used as a fallback. Prices are snapshotted per order.
-3. Open **Settings → Scan & Print**, switch on *Accept customer uploads*, optionally enter the shop UPI ID (VPA).
-   The UPI button is offered to customers only when a syntactically valid VPA is saved. Settings override the
-   `.env` keys below, which remain as defaults for fresh installs:
+3. Open **Settings → Scan & Print**, switch on *Accept customer uploads* and paste the **Razorpay Key ID + Key
+   Secret** (test pair `rzp_test_…` until the shop's own account is approved, then the live pair; no deploy needed).
+   Add a webhook in the Razorpay dashboard with the URL shown on that page, events `payment.captured` and
+   `order.paid`, and paste its secret too. *Test keys* checks the credentials. Secrets are stored encrypted and
+   never written to the audit log. Optionally switch on *Pay at the counter* (cash / manual UPI with the shop VPA).
+   Settings override the `.env` keys below, which remain as defaults for fresh installs:
 
 ```dotenv
 SCAN_PRINT_ENABLED=false
@@ -36,30 +41,58 @@ The queue is a Livewire page that refreshes every 15 seconds and lists orders wi
 *Printed*, *All* plus search by order number, pickup name or reference. Each card shows the order number, pickup
 name, pages × copies, colour, amount, file expiry and the linked invoice once paid.
 
-- **Collect** (amber): press *Received ₹x* (Billing permission). Cash asks for confirmation; UPI opens a modal for the
-  transaction reference, which must be unique. Check the money actually arrived in the shop UPI app/bank first.
+- **Awaiting online payment** (amber): nothing to do; the card turns to *Paid · print now* by itself when Razorpay
+  confirms (checkout signature, webhook or the 15-second refresh). *Check payment* asks Razorpay directly when a
+  customer says they paid but the browser closed. Online orders can never be marked paid by hand.
+- **Collect ₹x CASH/UPI** (amber, only when counter payment is on): press *Received ₹x* (Billing permission). Cash
+  asks for confirmation; UPI opens a modal for the transaction reference, which must be unique. Check the money
+  actually arrived in the shop UPI app/bank first.
 - **Paid · print now** (sky): *Print now* claims the order for you (one operator at a time), then *Open print file*
   downloads the file with the settings to use (A4, single-sided, page range, copies, colour). Press *Printed OK*
   after checking the physical output, or *Failed* to release it for a retry without another payment.
 - **Preview** opens any page of the document in a modal without claiming it.
-- Unpaid orders can be *Cancelled*. Paid orders are not refunded here: reverse the receipt on the linked invoice
-  (Payments → reverse with reason) and resolve at the counter.
+- Unpaid orders can be *Cancelled*. A paid **online** order that has not been printed can be **Refunded** (Billing
+  permission, reason required): the full amount goes back through Razorpay, the receipt is reversed, the bill is
+  cancelled with the reason and the order is closed. Paid counter orders are refunded by reversing the receipt on
+  the linked invoice (Payments → reverse with reason) and returning the cash.
+
+## Online payment (Razorpay, D-25)
+
+- **Order**: when the customer opens the status page of an unpaid online order, the server creates a Razorpay
+  order for the exact paise amount (`receipt` `SP-<id>`, auto-capture) once and stores `gateway_order_id`.
+  A gateway outage shows a retryable message; the upload itself never depends on Razorpay.
+- **Checkout**: the page loads `checkout.razorpay.com/v1/checkout.js` and opens it with the shop key, order id and
+  amount. The success handler posts payment id, order id and signature to `/scan-print/payment/verify`; the server
+  recomputes HMAC-SHA256(`order_id|payment_id`, key secret) and only then records the payment.
+- **Webhook** `/scan-print/webhooks/razorpay` (CSRF-exempt, signature over the raw body with the webhook secret)
+  records `payment.captured` / `order.paid` the same way, so a closed browser still ends in a paid order.
+- **Reconciliation**: *Check payment* (operator) and *Paid already? Check payment* (customer) list the order's
+  payments at Razorpay and record a captured one. All three paths call the same idempotent
+  `ScanPrintWorkflow::confirmOnlinePayment()`; a payment id is billed once, a second payment for an already paid
+  order is only logged (`scan-print.duplicate_payment`) for a manual refund.
+- **Actor**: automatic entries are owned by the inactive, non-login user *Razorpay (automatic)*
+  (`App\Support\SystemActor`), so every invoice, receipt and audit row still names who did it.
+- **Refund**: `POST /payments/{id}/refund` for the full amount, then receipt reversal + invoice cancellation in one
+  transaction; the order becomes `payment_status=refunded`, `print_status=cancelled`.
+- **Modes**: the key prefix decides. `rzp_test_` shows a *Test mode* banner to customers and operators and moves no
+  money; `rzp_live_` is production. Switching is a settings change.
 
 ## Accounting integration (D-23)
 
 Confirming a payment creates, in one transaction, a **paid walk-in invoice** (one service line "Black & white
 printing (Scan & Print #id)" or "Colour printing (…)", quantity = pages × copies, unit `page`, unit price from the
-order snapshot, no tax) and a **receipt** with the chosen payment method (cash/upi must be active in Lists &
-categories) and the UPI reference. The order stores `invoice_id`. Sales, receipts, the daily cashbook and the
+order snapshot, no tax) and a **receipt** with the chosen payment method (`online` for Razorpay, created by the migration; cash/upi must
+be active in Lists & categories) and the gateway payment id or UPI reference. The order stores `invoice_id`. Sales, receipts, the daily cashbook and the
 profit estimate therefore include Scan & Print automatically; there is no separate Scan & Print total to reconcile.
 The invoice total is asserted equal to the order amount; any mismatch aborts the confirmation.
 
 ## Customer flow (`/scan-print`, public)
 
 Branded mobile-first page: file picker, B&W/colour choice with per-page rates, copies, optional page range, optional
-name, cash/UPI choice and a live estimate (final total is computed server-side after the page count is verified with
-pdfinfo). The status page shows a large order number, the three steps (pay → print → collect), a UPI intent button
-with the exact amount when applicable, and refreshes itself every 15 s while active. Orders from one browser session
+name, payment choice (online first; cash/UPI only when enabled) and a live estimate (final total is computed server-side after the page count is verified with
+pdfinfo). The status page shows a large order number, the three steps (pay → print → collect), the *Pay ₹x securely*
+Razorpay button (or a UPI intent button / "pay at the counter" for counter orders), and refreshes itself every 15 s
+while waiting for the print. Orders from one browser session
 are grouped by a short guest reference. Files are private and are deleted after 24 hours; order and payment metadata
 are kept for reconciliation. Backups exclude uploaded files (DB-only backup).
 

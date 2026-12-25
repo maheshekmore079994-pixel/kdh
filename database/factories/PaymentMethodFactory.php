@@ -24,4 +24,9 @@ class PaymentMethodFactory extends Factory
     {
         return $this->state(fn () => ['name' => 'UPI', 'code' => 'upi', 'type' => 'upi']);
     }
+
+    public function online(): static
+    {
+        return $this->state(fn () => ['name' => 'Online (Razorpay)', 'code' => 'online', 'type' => 'online']);
+    }
 }

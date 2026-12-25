@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\DomainException;
 use App\Models\ScanPrintDraft;
 use App\Models\ScanPrintOrder;
 use App\Models\User;
+use App\Services\Payments\RazorpayGateway;
 use App\Services\ScanPrintBatch;
 use App\Services\ScanPrintDocument;
 use App\Services\ScanPrintPricing;
@@ -49,6 +51,8 @@ class ScanPrintController extends Controller
             'rates' => $pricing->rates(),
             'existingOrder' => ScanPrintOrder::query()->where('public_token', $token)->exists(),
             'upiAvailable' => $this->upiAvailable(),
+            'paymentOptions' => $this->settings->scanPrintPaymentOptions(),
+            'testMode' => $this->settings->scanPrintGateway()['mode'] === 'test',
             'business' => $this->settings->group('business'),
         ]);
     }
@@ -68,6 +72,8 @@ class ScanPrintController extends Controller
             'rates' => $pricing->rates(),
             'existingOrder' => ScanPrintOrder::query()->where('public_token', $token)->exists(),
             'upiAvailable' => $this->upiAvailable(),
+            'paymentOptions' => $this->settings->scanPrintPaymentOptions(),
+            'testMode' => $this->settings->scanPrintGateway()['mode'] === 'test',
             'business' => $this->settings->group('business'),
         ]);
     }
@@ -207,15 +213,11 @@ class ScanPrintController extends Controller
             'token' => ['required', 'uuid'],
             'draft_id' => ['required', 'uuid'],
             'pickup_name' => ['nullable', 'string', 'max:40'],
-            'payment_method' => ['required', Rule::in(['cash', 'upi'])],
+            'payment_method' => ['required', Rule::in($this->settings->scanPrintPaymentOptions())],
             'approved' => ['accepted'],
         ]);
         $token = (string) $data['token'];
         abort_unless(hash_equals((string) $request->session()->get('scan_print_token', ''), $token), 419);
-
-        if ($data['payment_method'] === 'upi' && ! $this->upiAvailable()) {
-            throw ValidationException::withMessages(['payment_method' => 'UPI is not currently available.']);
-        }
 
         try {
             DB::transaction(function () use ($data, $token, $request, $pricing, $batch): void {
@@ -284,7 +286,7 @@ class ScanPrintController extends Controller
             'first_page' => ['nullable', 'integer', 'min:1', 'max:200'],
             'last_page' => ['nullable', 'integer', 'min:1', 'max:200'],
             'copies' => ['required', 'integer', 'min:1', 'max:20'],
-            'payment_method' => ['required', Rule::in(['cash', 'upi'])],
+            'payment_method' => ['required', Rule::in($this->settings->scanPrintPaymentOptions())],
             'consent' => ['accepted'],
         ]);
         $token = (string) $data['token'];
@@ -311,10 +313,6 @@ class ScanPrintController extends Controller
 
         if ($rate === null) {
             throw ValidationException::withMessages(['colour' => 'This print type is not currently available. Please ask the operator.']);
-        }
-
-        if ($data['payment_method'] === 'upi' && ! $this->upiAvailable()) {
-            throw ValidationException::withMessages(['payment_method' => 'This print option is not currently available.']);
         }
 
         $path = 'scan-print/'.Str::uuid().'.'.match ($mime) {
@@ -358,12 +356,77 @@ class ScanPrintController extends Controller
         return redirect()->route('scan-print.status', $token);
     }
 
-    public function status(string $token): Response
+    public function status(string $token, ScanPrintWorkflow $workflow, RazorpayGateway $gateway): Response
+    {
+        $order = ScanPrintOrder::query()->where('public_token', $token)->firstOrFail();
+        $business = $this->settings->group('business');
+        $checkout = null;
+        $checkoutError = null;
+
+        if ($order->payment_method === 'online' && $order->payment_status === 'pending' && $order->available() && $order->print_status !== 'cancelled') {
+            try {
+                $checkout = [
+                    'key' => $gateway->keyId(),
+                    'order_id' => $workflow->ensureGatewayOrder($order),
+                    'amount' => $order->amount_paise,
+                    'name' => ($business['name'] ?? '') ?: config('app.name'),
+                    'description' => 'Print order #'.$order->id,
+                    'prefill_name' => (string) ($order->pickup_name ?? ''),
+                    'test_mode' => $gateway->mode() === 'test',
+                    'verify_url' => route('scan-print.payment.verify'),
+                    'token' => $order->public_token,
+                ];
+            } catch (DomainException $e) {
+                $checkoutError = $e->getMessage();
+            }
+        }
+
+        return response()->view('scan-print.status', [
+            'order' => $order,
+            'upiAvailable' => $this->upiAvailable(),
+            'upiId' => $this->settings->scanPrintUpiId(),
+            'business' => $business,
+            'checkout' => $checkout,
+            'checkoutError' => $checkoutError,
+        ])->header('Cache-Control', 'no-store')->header('Referrer-Policy', 'no-referrer');
+    }
+
+    /**
+     * Razorpay Checkout success handler: verify the signature server-side and record the payment. The token is
+     * the customer's private order secret, so only the paying browser can call this for its own order.
+     */
+    public function verifyPayment(Request $request, ScanPrintWorkflow $workflow, RazorpayGateway $gateway): JsonResponse
+    {
+        $data = $request->validate([
+            'token' => ['required', 'uuid'],
+            'razorpay_payment_id' => ['required', 'string', 'max:64', 'regex:/^pay_[A-Za-z0-9]+$/'],
+            'razorpay_order_id' => ['required', 'string', 'max:64', 'regex:/^order_[A-Za-z0-9]+$/'],
+            'razorpay_signature' => ['required', 'string', 'max:128'],
+        ]);
+
+        $order = ScanPrintOrder::query()->where('public_token', (string) $data['token'])->firstOrFail();
+
+        if (! $gateway->verifyCheckoutSignature((string) $data['razorpay_order_id'], (string) $data['razorpay_payment_id'], (string) $data['razorpay_signature'])) {
+            throw ValidationException::withMessages(['razorpay_signature' => 'Payment could not be verified. If money was deducted it will show here within a few minutes.']);
+        }
+
+        $result = $workflow->confirmOnlinePayment($order, (string) $data['razorpay_payment_id'], (string) $data['razorpay_order_id'], $order->amount_paise, 'checkout');
+
+        return response()->json(['status' => $result, 'status_url' => route('scan-print.status', $order->public_token)])->header('Cache-Control', 'no-store');
+    }
+
+    /** "I paid but it still says pending": ask Razorpay directly. */
+    public function checkPayment(string $token, ScanPrintWorkflow $workflow): RedirectResponse
     {
         $order = ScanPrintOrder::query()->where('public_token', $token)->firstOrFail();
 
-        return response()->view('scan-print.status', ['order' => $order, 'upiAvailable' => $this->upiAvailable(), 'upiId' => $this->settings->scanPrintUpiId(), 'business' => $this->settings->group('business')])
-            ->header('Cache-Control', 'no-store')->header('Referrer-Policy', 'no-referrer');
+        try {
+            $paid = $workflow->reconcileOnline($order);
+        } catch (DomainException $e) {
+            return redirect()->route('scan-print.status', $token)->with('scan-print-notice', $e->getMessage());
+        }
+
+        return redirect()->route('scan-print.status', $token)->with('scan-print-notice', $paid ? __('Payment received, thank you.') : __('No payment found yet. If money was deducted, it usually shows within a few minutes; otherwise pay again below.'));
     }
 
     public function newOrder(Request $request): RedirectResponse

@@ -106,15 +106,21 @@ configured retention period, if one is set.
 
 ## 15. Scan & Print (customers print from their phone)
 
-1. Admin: **Settings → Scan & Print** → switch on *Accept customer uploads*, enter the shop UPI ID if you take UPI.
-   Set per-page prices for *Black & white printing* and *Colour printing* (unit: page) in Services & prices.
+1. Admin: **Settings → Scan & Print** → switch on *Accept customer uploads* and paste the Razorpay **Key ID**, **Key
+   Secret** and **Webhook Secret** (from the Razorpay dashboard; test keys first, live keys when the shop account is
+   approved). Press *Test keys*. Set per-page prices for *Black & white printing* and *Colour printing* (unit: page)
+   in Services & prices. Switch on *Pay at the counter* only if you also want to accept cash for uploads.
 2. Print the poster from **Scan & Print → Shop QR & rates** and keep it on the counter.
-3. The customer scans, uploads, and shows you the **order number** on their phone.
-4. In **Scan & Print** find the order (it appears within seconds): take the money, press **Received ₹x**
-   (UPI: type the transaction reference after checking the money arrived). A paid bill is created automatically.
+3. The customer scans, uploads, **pays on their phone** (UPI, card, net banking) and shows you the **order number**.
+4. In **Scan & Print** the order appears within seconds as *Awaiting online payment* and switches to
+   *Paid · print now* on its own. A paid bill with an "Online (Razorpay)" receipt is created automatically. If a
+   customer says they paid but the card still waits, press **Check payment**. Online orders can never be marked
+   paid by hand; counter orders (if enabled) use **Received ₹x** as before.
 5. Press **Print now → Open print file**, print with the settings shown, then **Printed OK**. Hand over against
    the order number. Use **Failed** if the printer jammed; the customer does not pay again.
-6. Files disappear after 24 hours. Refunds are done by reversing the receipt on the linked bill.
+6. Cannot print at all? Press **Refund** on a paid online order (reason required): the money goes back through
+   Razorpay in a few working days and the bill is cancelled. Files disappear after 24 hours.
+7. *Test mode* (amber badge) means the Razorpay test keys are in use: customers see a notice and no real money moves.
 
 ## 16. Rate card
 

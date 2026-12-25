@@ -16,6 +16,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'active' => EnsureUserIsActive::class,
         ]);
+        // Razorpay signs its webhooks with its own secret (verified in the controller); it cannot carry a CSRF token.
+        $middleware->validateCsrfTokens(except: ['scan-print/webhooks/razorpay']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

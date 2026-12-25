@@ -37,6 +37,7 @@ class ScanPrintAccountingTest extends TestCase
         parent::setUp();
         config(['scan-print.enabled' => true, 'scan-print.upi_id' => '']);
         Storage::fake('private');
+        app(SettingsService::class)->set('scan_print.counter_payment', true);
         PaymentMethod::factory()->cash()->create();
         PaymentMethod::factory()->upi()->create();
         $category = ServiceCategory::factory()->create(['slug' => 'xerox-printing']);

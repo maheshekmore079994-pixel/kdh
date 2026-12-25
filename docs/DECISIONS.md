@@ -26,6 +26,8 @@
 | D-22 | Exclude CSC branding and CSC-specific service claims until the owner confirms an independent licence | Avoids representing the business as a licensed CSC prematurely. | Yes |
 | D-23 | Scan & Print payment confirmation creates a paid walk-in invoice + receipt (`invoice_id` on the order) | Rule 6/7: customer-upload money must appear in sales, receipts and the cashbook like counter money; no parallel ledger. | No |
 | D-24 | Scan & Print enable flag and UPI ID live in `settings` (`scan_print.*`) and override `.env` defaults | The owner switches the service on/off and changes the VPA without a deploy; env keys stay as install defaults. | No |
+| D-25 | Scan & Print is paid online through Razorpay (Orders API + Checkout + webhook); counter payment is an optional switch, off by default | Owner decision 2026-12-25: no "pay at counter" as the normal flow. Keys live encrypted in settings so the test account can be swapped for the shop's live account without a deploy; the server verifies both signatures and reconciles via the API, never trusting the browser. | No |
+| D-26 | Automatic financial entries (gateway payments) are owned by an inactive non-login "Razorpay (automatic)" user | Every payment/invoice/audit row keeps a real actor (rule 7) without pretending an operator confirmed money they never saw. | No |
 
 ## Assumptions to confirm with the owner
 - Single shop, single currency, no multi-branch.

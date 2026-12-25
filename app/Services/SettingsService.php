@@ -3,7 +3,9 @@
 namespace App\Services;
 
 use App\Models\Setting;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 
 class SettingsService
 {
@@ -74,6 +76,10 @@ class SettingsService
             'scan_print' => [
                 'enabled' => null,
                 'upi_id' => '',
+                'counter_payment' => false,
+                'razorpay_key_id' => '',
+                'razorpay_key_secret' => '',
+                'razorpay_webhook_secret' => '',
             ],
         ];
     }
@@ -167,9 +173,83 @@ class SettingsService
         return $value !== '' ? $value : trim((string) config('scan-print.upi_id'));
     }
 
+    /** Manual UPI (customer pays the shop UPI ID, operator verifies) is a counter payment option. */
     public function scanPrintUpiAvailable(): bool
     {
-        return preg_match('/^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+$/D', $this->scanPrintUpiId()) === 1;
+        return $this->scanPrintCounterPayment() && preg_match('/^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+$/D', $this->scanPrintUpiId()) === 1;
+    }
+
+    /** Whether customers may choose to pay at the counter (cash, or UPI verified by the operator). Off by default. */
+    public function scanPrintCounterPayment(): bool
+    {
+        return (bool) $this->get('scan_print.counter_payment', false);
+    }
+
+    /**
+     * Razorpay credentials. Secrets are stored encrypted; a value that fails to decrypt (APP_KEY rotated) is
+     * treated as missing rather than crashing the public page.
+     *
+     * @return array{key_id: string, key_secret: string, webhook_secret: string, mode: string}
+     */
+    public function scanPrintGateway(): array
+    {
+        $keyId = trim((string) $this->get('scan_print.razorpay_key_id', ''));
+
+        return [
+            'key_id' => $keyId,
+            'key_secret' => $this->secret('scan_print.razorpay_key_secret'),
+            'webhook_secret' => $this->secret('scan_print.razorpay_webhook_secret'),
+            'mode' => str_starts_with($keyId, 'rzp_live_') ? 'live' : (str_starts_with($keyId, 'rzp_test_') ? 'test' : ''),
+        ];
+    }
+
+    public function scanPrintOnlineAvailable(): bool
+    {
+        $gateway = $this->scanPrintGateway();
+
+        return $gateway['key_id'] !== '' && $gateway['key_secret'] !== '';
+    }
+
+    /**
+     * Payment choices offered to customers, in display order. Online first when configured; counter options
+     * only when the owner switched them on.
+     *
+     * @return list<string>
+     */
+    public function scanPrintPaymentOptions(): array
+    {
+        $options = [];
+        if ($this->scanPrintOnlineAvailable()) {
+            $options[] = 'online';
+        }
+        if ($this->scanPrintCounterPayment()) {
+            $options[] = 'cash';
+            if ($this->scanPrintUpiAvailable()) {
+                $options[] = 'upi';
+            }
+        }
+
+        return $options;
+    }
+
+    /** Store a secret encrypted; an empty value clears it. */
+    public function setSecret(string $key, string $value): void
+    {
+        $this->set($key, $value === '' ? '' : Crypt::encryptString($value));
+    }
+
+    private function secret(string $key): string
+    {
+        $stored = (string) $this->get($key, '');
+        if ($stored === '') {
+            return '';
+        }
+
+        try {
+            return Crypt::decryptString($stored);
+        } catch (DecryptException) {
+            return '';
+        }
     }
 
     public function taxEnabled(): bool

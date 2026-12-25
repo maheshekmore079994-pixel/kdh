@@ -97,16 +97,20 @@
             <label class="mt-2 block text-sm font-medium">{{ __('Your name (optional)') }}
                 <input type="text" name="pickup_name" maxlength="40" autocomplete="given-name" value="{{ old('pickup_name') }}" placeholder="{{ __('So we can call you when it is ready') }}" class="mt-1 w-full rounded-xl border border-zinc-300 bg-white p-3">
             </label>
-            <div class="mt-3 grid gap-2 {{ $upiAvailable ? 'grid-cols-2' : '' }}" x-data="{ method: '{{ old('payment_method', 'cash') }}' }">
-                <label class="cursor-pointer rounded-xl border-2 p-3 text-center text-sm font-semibold" :class="method === 'cash' ? 'border-ink' : 'border-zinc-200'">
-                    <input type="radio" name="payment_method" value="cash" class="sr-only" x-model="method">{{ __('Cash at counter') }}
-                </label>
-                @if ($upiAvailable)
-                    <label class="cursor-pointer rounded-xl border-2 p-3 text-center text-sm font-semibold" :class="method === 'upi' ? 'border-ink' : 'border-zinc-200'">
-                        <input type="radio" name="payment_method" value="upi" class="sr-only" x-model="method">{{ __('UPI') }}
-                    </label>
-                @endif
-            </div>
+            @php($paymentLabels = ['online' => [__('Pay online'), __('UPI · cards · net banking')], 'cash' => [__('Cash at counter'), __('Pay when you collect')], 'upi' => [__('UPI to the shop'), __('Operator checks the money')]])
+            @if ($paymentOptions === [])
+                <p role="alert" class="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm">{{ __('Online payment is being set up. Please ask at the counter before uploading.') }}</p>
+            @else
+                <div class="mt-3 grid gap-2 {{ count($paymentOptions) > 1 ? 'grid-cols-2' : '' }}" x-data="{ method: '{{ old('payment_method', $paymentOptions[0]) }}' }">
+                    @foreach ($paymentOptions as $option)
+                        <label class="cursor-pointer rounded-xl border-2 p-3 text-center text-sm font-semibold" :class="method === '{{ $option }}' ? 'border-ink' : 'border-zinc-200'">
+                            <input type="radio" name="payment_method" value="{{ $option }}" class="sr-only" x-model="method">{{ $paymentLabels[$option][0] }}
+                            <span class="mt-0.5 block text-[11px] font-normal text-zinc-500">{{ $paymentLabels[$option][1] }}</span>
+                        </label>
+                    @endforeach
+                </div>
+                @if ($testMode && in_array('online', $paymentOptions, true))<p class="mt-2 text-xs font-semibold text-amber-700">{{ __('Test mode: online payments use the Razorpay sandbox and move no real money.') }}</p>@endif
+            @endif
         </section>
 
         <div class="rounded-2xl bg-ink p-4 text-white">

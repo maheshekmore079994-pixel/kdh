@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\RazorpayWebhookController;
 use App\Http\Controllers\ScanPrintController;
 use App\Http\Controllers\SetupController;
 use App\Http\Controllers\Site\EnquiryController;
@@ -46,4 +47,7 @@ Route::prefix('scan-print')->name('scan-print.')->group(function () {
     Route::post('/confirm', [ScanPrintController::class, 'confirmDraft'])->middleware('throttle:10,1,scan-print-confirm:')->name('confirm-draft');
     Route::post('/new', [ScanPrintController::class, 'newOrder'])->name('new');
     Route::get('/status/{token}', [ScanPrintController::class, 'status'])->whereUuid('token')->middleware('throttle:60,1,scan-print-status:')->name('status');
+    Route::post('/status/{token}/check', [ScanPrintController::class, 'checkPayment'])->whereUuid('token')->middleware('throttle:6,1,scan-print-check:')->name('payment.check');
+    Route::post('/payment/verify', [ScanPrintController::class, 'verifyPayment'])->middleware('throttle:20,1,scan-print-verify:')->name('payment.verify');
+    Route::post('/webhooks/razorpay', RazorpayWebhookController::class)->middleware('throttle:120,1')->name('webhooks.razorpay');
 });
