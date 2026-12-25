@@ -129,3 +129,11 @@ Delivery order (one item at a time, tests after each):
    day's cashbook for Reports users, printable slip, records nothing), **Age & date calculator** (age as on, days
    between, add/subtract, minimum-age cut-off, ECI qualifying dates). Node unit tests + feature tests; tools index
    and command palette updated; manual §10 rewritten.
+5. ☑ QA + release — 2026-12-25: PHPUnit 193 tests / 1,4xx assertions, Pint, PHPStan, Node unit tests (incl. new
+   pdf-compressor and date-tools suites), PDF Compressor browser smoke (headless Chrome), screenshots of Settings →
+   Scan & Print, queue, Service Help and the new tools; docs updated; merged to main and deployed to
+   kdh.trimoragroup.com (DB backup first; migration 2026_12_26_000001 + gateway migrations; ServiceGuideSeeder run).
+   **Owner actions after this release:** paste the Razorpay *test* key pair + webhook secret in Settings → Scan &
+   Print and register the webhook URL shown there; pair the shop PC from Settings → Scan & Print → Shop printer
+   (one PowerShell command), run the printer wizard, then press *Turn on automatic printing*; review the five Service
+   Help guides marked *Needs review*. Still open: physical shop printer test, desktop rebuild with KDH_SERVER_URL.
