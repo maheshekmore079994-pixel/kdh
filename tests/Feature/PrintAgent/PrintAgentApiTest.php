@@ -395,6 +395,9 @@ class PrintAgentApiTest extends TestCase
         $this->assertStringContainsString("-ArgumentList @('setup', '--server', \$Server, '--code', \$Code", $body);
         $this->assertStringContainsString((string) config('print-agent.webview2_bootstrapper'), $body);
         $this->assertStringContainsString("'KDH Desktop.lnk'", $body);
+        // Shop PCs run with the Restricted execution policy: script files must be run via a per-process bypass.
+        $this->assertStringContainsString('-ExecutionPolicy Bypass -File $installer', $body);
+        $this->assertStringNotContainsString('& $installer', $body);
         $this->assertStringNotContainsString('rzp_', $body);
         $this->assertStringNotContainsString('{{', $body);
 

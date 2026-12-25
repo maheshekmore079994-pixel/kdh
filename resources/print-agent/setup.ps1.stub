@@ -70,7 +70,11 @@ if (-not $RuntimeDir) {
     Write-Host "Not found; installing for this user into $UserDotnet (about 60 MB, no admin)."
     $installer = Join-Path $Temp 'dotnet-install.ps1'
     Invoke-WebRequest -UseBasicParsing -Uri $DotnetInstall -OutFile $installer
-    & $installer -Channel $DotnetChannel -Runtime windowsdesktop -InstallDir $UserDotnet -NoPath
+    # Run in a child PowerShell with a per-process bypass: the shop PC's default execution policy (Restricted)
+    # refuses script files, although this installer itself runs in memory through `irm | iex`. Nothing is changed
+    # machine-wide.
+    & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $installer -Channel $DotnetChannel -Runtime windowsdesktop -InstallDir $UserDotnet -NoPath
+    if ($LASTEXITCODE -ne 0) { throw "dotnet-install.ps1 exited with code $LASTEXITCODE." }
     $RuntimeDir = Find-DesktopRuntime
     if (-not $RuntimeDir) { throw 'The .NET Desktop Runtime could not be installed. Install it from https://dotnet.microsoft.com and run this again.' }
 }
