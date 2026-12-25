@@ -10,7 +10,7 @@
 | PDF | barryvdh/laravel-dompdf |
 | Spreadsheets | openspout/openspout (CSV/XLSX streaming) |
 | Backups | spatie/laravel-backup |
-| Desktop | NativePHP Desktop 2.x (Electron) — Milestone 8 |
+| Desktop | **KDH Desktop** = `kdh-print-agent` (.NET 10 WinForms, WebView2 window on the hosted app + print worker, D-28). NativePHP Desktop 2.x (Electron) shell from Milestone 8 is parked, not shipped |
 
 ## Layout
 ```

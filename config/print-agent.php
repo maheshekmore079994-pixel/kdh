@@ -33,4 +33,8 @@ return [
 
     // .NET Desktop Runtime installed per-user by the installer when missing (official dotnet-install script).
     'dotnet' => ['channel' => '10.0', 'install_script' => 'https://dot.net/v1/dotnet-install.ps1'],
+
+    // Microsoft Edge WebView2 Evergreen bootstrapper (official fwlink). KDH Desktop shows the website through it;
+    // the installer verifies the Microsoft Authenticode signature before running it.
+    'webview2_bootstrapper' => 'https://go.microsoft.com/fwlink/p/?LinkId=2124703',
 ];

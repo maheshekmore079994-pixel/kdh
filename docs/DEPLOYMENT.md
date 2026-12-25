@@ -94,7 +94,13 @@ attached document files. Sessions, caches, queue tables and Scan & Print upload 
 - Audit log for financial edits, reversals, cancellations, settings, users and logins; passwords/tokens never logged.
 - `DB::prohibitDestructiveCommands` in production; strong password rule in production.
 
-## Windows desktop app (NativePHP Desktop 2.x)
+## KDH Desktop (shipped Windows app)
+The shop PC installs **KDH Desktop** with the one-line command from Settings → Scan & Print → Shop printer (see
+SCAN_PRINT.md → Automatic printing). The package is `resources/print-agent/KdhPrintAgent-win-x64.zip` built from
+the separate `kdh-print-agent` repository (`tools\publish.ps1 -FrameworkDependent`); bump `resources/print-agent/VERSION`
+with it. Re-running the one-line command upgrades an installed PC. No DB credentials or secrets ship in the package.
+
+## Windows desktop app (NativePHP Desktop 2.x) — parked
 Status: `nativephp/desktop` 2.4 installed, `native:install` completed (Electron runtime + bundled PHP 8.4 under
 `nativephp/binaries`, git-ignored), `config/nativephp.php` and `app/Providers/NativeAppServiceProvider.php`
 configured. Build result: see DEVELOPMENT_PLAN.md Milestone 8.

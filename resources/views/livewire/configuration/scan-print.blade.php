@@ -71,7 +71,7 @@
         </div>
 
         <div class="space-y-5 lg:col-span-2">
-            <x-panel :title="__('Shop printer (automatic printing)')" :subtitle="__('The shop PC prints paid uploads by itself. One-command setup, no manual configuration.')" icon="printer">
+            <x-panel :title="__('Shop printer (automatic printing)')" :subtitle="__('One command installs KDH Desktop on the shop PC: the KDH app in its own window plus automatic printing of paid uploads.')" icon="printer">
                 <div class="space-y-5">
                     @if($devices->isEmpty())
                         <p class="text-sm text-zinc-600 dark:text-zinc-300">{{ __('No shop PC is paired yet. Orders are printed manually from the queue until one is.') }}</p>
@@ -116,7 +116,7 @@
                         <ol class="mt-1 list-decimal space-y-0.5 ps-5 text-sm text-zinc-600 dark:text-zinc-300">
                             <li>{{ __('Give the PC a name and press “Create setup command”. The code works once and expires in :m minutes.', ['m' => config('print-agent.pairing_ttl_minutes')]) }}</li>
                             <li>{{ __('On the shop PC open Windows PowerShell (Start → type PowerShell) as the user who stays logged in, paste the command, press Enter.') }}</li>
-                            <li>{{ __('The installer downloads everything, pairs the PC and opens the printer wizard: pick the printer, print the test page, confirm it.') }}</li>
+                            <li>{{ __('The installer downloads everything, pairs the PC, opens the printer wizard (pick the printer, print the test page, confirm it) and puts a “KDH Desktop” shortcut on the desktop.') }}</li>
                             <li>{{ __('Come back here and press “Turn on automatic printing”.') }}</li>
                         </ol>
                         @if(! $package['available'])

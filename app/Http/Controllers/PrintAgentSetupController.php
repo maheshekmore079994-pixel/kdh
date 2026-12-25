@@ -30,6 +30,7 @@ class PrintAgentSetupController extends Controller
             '{{SUMATRA_VERSION}}' => (string) $sumatra['version'],
             '{{DOTNET_CHANNEL}}' => (string) $dotnet['channel'],
             '{{DOTNET_INSTALL}}' => (string) $dotnet['install_script'],
+            '{{WEBVIEW2_BOOTSTRAPPER}}' => (string) config('print-agent.webview2_bootstrapper'),
         ]);
 
         return response($script, 200, [

@@ -1,6 +1,6 @@
 # KDH Print Agent — implementation handoff (v1 draft)
 
-Status (2026-12-25): the device API is **implemented in Laravel** (`routes/print-agent.php`, `PrintAgentService`, see SCAN_PRINT.md → Automatic printing) and the agent 0.2.0 ships a `setup` command plus a first-run printer wizard driven by the one-line installer. The shop hardware test is still pending. The canonical wire format is [print-agent-v1.openapi.json](print-agent-v1.openapi.json). Changes to this contract require coordination between the Laravel and Windows projects; do not invent production endpoints.
+Status (2026-12-25): the device API is **implemented in Laravel** (`routes/print-agent.php`, `PrintAgentService`, see SCAN_PRINT.md → Automatic printing) and the agent 0.3.0 ships a `setup` command, a first-run printer wizard driven by the one-line installer and the KDH Desktop WebView2 window (KDH_DESKTOP.md, D-28). The shop hardware test is still pending. The canonical wire format is [print-agent-v1.openapi.json](print-agent-v1.openapi.json). Changes to this contract require coordination between the Laravel and Windows projects; do not invent production endpoints.
 
 ## Verified baseline
 

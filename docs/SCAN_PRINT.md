@@ -68,7 +68,7 @@ printer without anyone touching the queue. The server side lives at `/api/print-
 `print_pairing_codes`, `print_attempts`, `print_attempt_events`, `print_idempotency_keys` and
 `scan_print_parts.print_attempt_id`.
 
-**Setting up the shop PC (one command, no admin rights):**
+**Setting up the shop PC (one command; the same package is KDH Desktop, D-28):**
 
 1. **Settings → Scan & Print → Shop printer** → name the PC → *Create setup command*. A single-use pairing code
    (`KDH-XXXX-XXXX-XXXX-XXXX`, 20-minute expiry, stored hashed) is embedded in a PowerShell one-liner:
@@ -80,12 +80,16 @@ printer without anyone touching the queue. The server side lives at `/api/print-
    (`/scan-print/agent/package`, SHA-256 from `/scan-print/agent/manifest`), downloads the pinned SumatraPDF
    release from its official site and verifies the zip and exe hashes in `config/print-agent.php`, runs
    `KdhPrintAgent.exe setup --server … --code … --sumatra … --sumatra-sha … --autostart` (enrols, pins the engine,
-   registers start-with-Windows) and starts the agent.
+   registers start-with-Windows), installs the Microsoft Edge WebView2 Evergreen runtime if the PC has none
+   (Microsoft-signed bootstrapper; the only step that may show a Windows permission prompt), creates "KDH Desktop"
+   shortcuts (Start menu + desktop) and starts the app. `config/print-agent.php` pins the SumatraPDF hashes, the
+   dotnet channel and the bootstrapper URL.
 3. The agent opens the **printer wizard**: choose the black & white printer (best candidate pre-selected), print the
    watermarked test page, confirm it came out right; repeat or skip for colour. Only a passed test print makes a
    mode ready; virtual, receipt and dual-alias queues are refused.
 4. Back in Settings the device shows *Online* with its tested modes; press **Turn on automatic printing**
-   (admin, audited). Heartbeats alone can never enable it.
+   (admin, audited). Heartbeats alone can never enable it. The KDH Desktop window (hosted site in WebView2, see
+   KDH_DESKTOP.md) opens after the wizard; the worker keeps printing whether or not the window is open.
 
 **How a document gets printed:** the agent heartbeats every few seconds and claims the next eligible artifact
 (order paid, unexpired, not purged; part has a finalized A4 PDF, is `queued`, matches a ready mode and every

@@ -136,4 +136,9 @@ Delivery order (one item at a time, tests after each):
    **Owner actions after this release:** paste the Razorpay *test* key pair + webhook secret in Settings → Scan &
    Print and register the webhook URL shown there; pair the shop PC from Settings → Scan & Print → Shop printer
    (one PowerShell command), run the printer wizard, then press *Turn on automatic printing*; review the five Service
-   Help guides marked *Needs review*. Still open: physical shop printer test, desktop rebuild with KDH_SERVER_URL.
+   Help guides marked *Needs review*. Still open: physical shop printer test.
+6. ☑ KDH Desktop shell (D-28) — 2026-12-25: agent 0.3.0 adds a WebView2 window with the hosted KDH app
+   (`NavigationPolicy` + `DesktopForm`, 94 agent tests), tray "Open KDH Desktop", single-instance hand-off; installer
+   now also installs WebView2 when missing and creates "KDH Desktop" shortcuts; manifest serves 0.3.0. The pairing
+   command is unchanged. Replaces the "desktop rebuild with KDH_SERVER_URL" item: the NativePHP shell stays parked.
+   Still open: run the one-line setup on the shop PC, physical print test, hardware evidence (KDH_DESKTOP.md phases 4–5).

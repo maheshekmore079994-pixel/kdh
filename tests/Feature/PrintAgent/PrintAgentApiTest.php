@@ -393,6 +393,8 @@ class PrintAgentApiTest extends TestCase
         $this->assertStringContainsString((string) config('print-agent.sumatra.zip_sha256'), $body);
         $this->assertStringContainsString((string) config('print-agent.sumatra.exe_sha256'), $body);
         $this->assertStringContainsString("-ArgumentList @('setup', '--server', \$Server, '--code', \$Code", $body);
+        $this->assertStringContainsString((string) config('print-agent.webview2_bootstrapper'), $body);
+        $this->assertStringContainsString("'KDH Desktop.lnk'", $body);
         $this->assertStringNotContainsString('rzp_', $body);
         $this->assertStringNotContainsString('{{', $body);
 

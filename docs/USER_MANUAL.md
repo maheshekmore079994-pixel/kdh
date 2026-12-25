@@ -143,12 +143,20 @@ configured retention period, if one is set.
 6. Cannot print at all? Press **Refund** on a paid online order (reason required): the money goes back through
    Razorpay in a few working days and the bill is cancelled. Files disappear after 24 hours.
 7. *Test mode* (amber badge) means the Razorpay test keys are in use: customers see a notice and no real money moves.
-8. **Pairing the shop PC (admin, once):** Settings → Scan & Print → *Shop printer* → name the PC → *Create setup
-   command* → *Copy*. On the shop PC open Windows PowerShell (Start → type PowerShell), paste, Enter. Wait for
-   "Done". In the small KDH Print Agent window pick the black & white printer → *Print test page* → *Yes, it printed
-   correctly*; repeat or skip for colour. Back in Settings press **Turn on automatic printing**. The agent sits in the
-   notification area (tray icon: green = ready, blue = printing, red = printer problem, grey = paused). Use
-   **Revoke** (reason required) if the PC is replaced or lost.
+8. **Installing KDH Desktop on the shop PC (admin, once):** Settings → Scan & Print → *Shop printer* → name the PC →
+   *Create setup command* → *Copy*. On the shop PC open Windows PowerShell (Start → type PowerShell), paste, Enter.
+   Wait for "Done" (first time it may download the .NET runtime and Microsoft's WebView2; a Windows permission
+   prompt for WebView2 is normal). In the printer wizard pick the black & white printer → *Print test page* → *Yes,
+   it printed correctly*; repeat or skip for colour. KDH Desktop then opens on the login page. Back in Settings press
+   **Turn on automatic printing**. Use **Revoke** (reason required) if the PC is replaced or lost.
+9. **Using KDH Desktop:** open it from the Start menu or desktop shortcut "KDH Desktop". It shows the same KDH as the
+   browser, with the printer helper running in the background. Closing the window only hides it; the tray icon stays
+   (green = ready, blue = printing, red = printer problem, grey = paused). Right-click it for *Open KDH Desktop*,
+   *Printer setup wizard*, *Pause automatic printing* or *Exit* (Exit stops automatic printing until the next start).
+   Links to other websites (government portals from Service Help, Razorpay) open in your normal browser. If the
+   window says *Cannot reach KDH*, check the Internet and press *Try again*; queued print jobs continue by
+   themselves once the connection is back. The pairing code is single-use and expires after 20 minutes; if it ran
+   out before you pasted it, create a new one.
 
 ## 16. Rate card
 

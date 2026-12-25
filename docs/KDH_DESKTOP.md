@@ -1,5 +1,7 @@
 # KDH Desktop — product direction and print-agent integration
 
+Status (25 Dec 2026): **phase 2 shell implemented** in `kdh-print-agent` 0.3.0 (D-28) and phase 3 done on the Laravel side (D-27). Phases 4–5 (shop hardware evidence, production sign-off) are still open. Details at the end of this file.
+
 Decision (20 Dec 2026): the Windows print agent is the first native capability of **KDH Desktop**, not a competing application or a print-only product. Eventually the shop operator should be able to use every authorized KDH web feature from one installed Windows application. Do not implement those features a second time.
 
 ## Architecture
@@ -39,6 +41,28 @@ Rollout phases:
 3. Laravel implements immutable multi-file A4 finalization, pricing/quote, paired device endpoints, persisted attempts, operator exception/retry resolution and tests. No live automatic dispatch before completion.
 4. Test existing HP Laser MFP 300 USB queue and Epson EcoTank L3350 (driver/queue still unverified); run simulator and real hardware, verify evidence/ambiguity, then staged real integration. Do not mark the desktop as production-ready just because local tests pass.
 5. Production activation only with supported OS, reviewed agent source, CI, full feature-parity acceptance, actual hardware print evidence, privacy checks, rollback/disable path and explicit operator/admin approval.
+
+## Implementation (25 Dec 2026, agent 0.3.0)
+
+- `KdhPrintAgent.Core/Desktop/NavigationPolicy.cs` (pure, 19 xUnit tests): origin = scheme+host+port of the configured
+  server; `StartUrl` = `/app/dashboard`; top-level navigation and new-window requests on the same https origin are
+  loaded, any other **https** URL (government portals linked from Service Help, Razorpay dashboard…) opens in the
+  default browser, everything else (http, file:, javascript:, data:, custom schemes, unparsable) is blocked. Frames may
+  be same-origin or https. http is accepted only for loopback in simulator mode (local dev server).
+- `KdhPrintAgent.Agent/DesktopForm.cs`: WinForms window "KDH Desktop" hosting WebView2 with its own user-data folder
+  `%LOCALAPPDATA%\KdhPrintAgent\webview`; `AreHostObjectsAllowed`, `IsWebMessageEnabled`, `AreDevToolsEnabled`,
+  password autosave and autofill are off; `ServerCertificateErrorDetected` → cancel; failed navigation → "Cannot reach
+  KDH" panel with *Try again* / *Open in browser instead*; missing runtime → notice with Microsoft's download link.
+  No JS bridge exists, so the DPAPI device credential cannot reach the page. Closing hides the window; tray → Exit quits.
+- Tray: "Open KDH Desktop" (bold, first item, double-click); the window opens on manual launch, not on the
+  `--minimized` Windows-login start; on first install the printer wizard comes first and the window follows it.
+  A second launch signals the running instance (named event) instead of starting twice.
+- Installer (`resources/print-agent/setup.ps1.stub`): installs the WebView2 Evergreen runtime when the registry
+  (`EdgeUpdate\Clients\{F3017226-…}` HKLM/WOW6432Node/HKCU) has none, after checking the bootstrapper's Microsoft
+  Authenticode signature; creates Start-menu and desktop shortcuts "KDH Desktop". Package served by the KDH server is
+  framework-dependent (~2 MB); .NET Desktop Runtime and WebView2 are installed by the script when missing.
+- Verified on the dev PC against a local dev server (login page rendered in the window, second launch handed off and
+  exited 0, data dir left untouched). Not yet run on the shop PC; the old NativePHP shell is unchanged.
 
 ## Local agent report (not independently verified)
 
