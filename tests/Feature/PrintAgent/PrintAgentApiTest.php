@@ -400,7 +400,8 @@ class PrintAgentApiTest extends TestCase
         $this->assertStringNotContainsString('& $installer', $body);
         // The Windows Desktop runtime alone has no host: both runtimes are installed and the host is checked for.
         $this->assertStringContainsString("@('dotnet', 'windowsdesktop')", $body);
-        $this->assertStringContainsString('host\\fxr', $body);
+        $this->assertStringContainsString("-ArgumentList '--list-runtimes'", $body);
+        $this->assertStringContainsString('$env:DOTNET_ROOT = $RuntimeDir', $body);
         $this->assertStringNotContainsString('rzp_', $body);
         $this->assertStringNotContainsString('{{', $body);
 

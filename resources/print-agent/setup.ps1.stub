@@ -55,36 +55,53 @@ Start-Sleep -Seconds 1
 
 Write-Step ".NET $DotnetChannel Desktop Runtime"
 $UserDotnet = Join-Path $env:LOCALAPPDATA 'Microsoft\dotnet'
-$Major = $DotnetChannel.Split('.')[0] + '.*'
-function Test-HasVersion([string]$dir) { (Test-Path $dir) -and ((Get-ChildItem -Path $dir -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -like $Major } | Measure-Object).Count -gt 0) }
+$Major = $DotnetChannel.Split('.')[0]
+function Test-UsableRuntime([string]$dir) {
+    # Ask the real host: dotnet.exe --list-runtimes only answers when host\fxr is present, and the two lines prove the
+    # base and the Windows Desktop runtime of this major version are installed. A folder with only one of them (what an
+    # earlier attempt of this script left behind) is rejected and completed below.
+    $dotnet = Join-Path $dir 'dotnet.exe'
+    if (-not (Test-Path $dotnet)) { return $false }
+    $out = Join-Path $Temp ('runtimes-' + [guid]::NewGuid().ToString('N') + '.txt')
+    $err = $out + '.err'
+    try {
+        $p = Start-Process -FilePath $dotnet -ArgumentList '--list-runtimes' -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out -RedirectStandardError $err
+        if ($p.ExitCode -ne 0) { return $false }
+        $lines = @(Get-Content -Path $out -ErrorAction SilentlyContinue)
+    } catch { return $false }
+    finally { Remove-Item -Force $out, $err -ErrorAction SilentlyContinue }
+    $hasBase = @($lines | Where-Object { $_ -like "Microsoft.NETCore.App $Major.*" }).Count -gt 0
+    $hasDesktop = @($lines | Where-Object { $_ -like "Microsoft.WindowsDesktop.App $Major.*" }).Count -gt 0
+    return ($hasBase -and $hasDesktop)
+}
 function Find-DesktopRuntime {
-    # A usable install needs all three: the host (host\fxr), the base runtime and the Windows Desktop runtime.
-    # dotnet-install -Runtime windowsdesktop alone lays down only the last one.
-    foreach ($dir in @((Join-Path $env:ProgramFiles 'dotnet'), $UserDotnet)) {
-        if ((Test-HasVersion (Join-Path $dir 'host\fxr')) -and (Test-HasVersion (Join-Path $dir 'shared\Microsoft.NETCore.App')) -and (Test-HasVersion (Join-Path $dir 'shared\Microsoft.WindowsDesktop.App'))) { return $dir }
-    }
+    foreach ($dir in @((Join-Path $env:ProgramFiles 'dotnet'), $UserDotnet)) { if (Test-UsableRuntime $dir) { return $dir } }
     return $null
 }
 $RuntimeDir = Find-DesktopRuntime
 if (-not $RuntimeDir) {
-    Write-Host "Not found; installing for this user into $UserDotnet (about 60 MB, no admin)."
+    Write-Host "No complete .NET $DotnetChannel Desktop Runtime found; installing for this user into $UserDotnet (about 70 MB, no admin)."
     $installer = Join-Path $Temp 'dotnet-install.ps1'
     Invoke-WebRequest -UseBasicParsing -Uri $DotnetInstall -OutFile $installer
     # Run in a child PowerShell with a per-process bypass: the shop PC's default execution policy (Restricted)
     # refuses script files, although this installer itself runs in memory through `irm | iex`. Nothing is changed
-    # machine-wide.
+    # machine-wide. 'dotnet' brings the host and base runtime, 'windowsdesktop' only the desktop framework; parts
+    # already present are skipped by dotnet-install.
     foreach ($runtime in @('dotnet', 'windowsdesktop')) {
         & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $installer -Channel $DotnetChannel -Runtime $runtime -InstallDir $UserDotnet -NoPath
         if ($LASTEXITCODE -ne 0) { throw "dotnet-install.ps1 ($runtime) exited with code $LASTEXITCODE." }
     }
-    $RuntimeDir = Find-DesktopRuntime
-    if (-not $RuntimeDir) { throw 'The .NET Desktop Runtime could not be installed. Install it from https://dotnet.microsoft.com and run this again.' }
+    if (-not (Test-UsableRuntime $UserDotnet)) { throw 'The .NET Desktop Runtime could not be installed. Install it from https://dotnet.microsoft.com and run this again.' }
+    $RuntimeDir = $UserDotnet
 }
-if ($RuntimeDir -eq $UserDotnet) {
-    [Environment]::SetEnvironmentVariable('DOTNET_ROOT', $UserDotnet, 'User')
-    $env:DOTNET_ROOT = $UserDotnet
-}
-Write-Host "Runtime: $RuntimeDir"
+# Pin the host to the verified folder for this run (the enrolment below), for the shortcuts and for start-with-Windows.
+# A DOTNET_ROOT left behind by an earlier attempt would otherwise send the app to an incomplete folder (host error
+# 0x80008083) even when a good runtime exists.
+$env:DOTNET_ROOT = $RuntimeDir
+$env:DOTNET_ROOT_X64 = $RuntimeDir
+[Environment]::SetEnvironmentVariable('DOTNET_ROOT', $RuntimeDir, 'User')
+if ([Environment]::GetEnvironmentVariable('DOTNET_ROOT_X64', 'User')) { [Environment]::SetEnvironmentVariable('DOTNET_ROOT_X64', $RuntimeDir, 'User') }
+Write-Host "Runtime: $RuntimeDir (dotnet --list-runtimes verified)"
 
 Write-Step 'Microsoft Edge WebView2 runtime (shows KDH inside KDH Desktop)'
 function Find-WebView2 {
