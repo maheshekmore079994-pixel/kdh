@@ -14,6 +14,7 @@ use App\Models\ScanPrintPart;
 use App\Models\User;
 use App\Services\PrintAgent\PrintAgentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -382,6 +383,18 @@ class PrintAgentApiTest extends TestCase
         $this->assertFalse($device->automatic_enabled);
         $this->assertSame('PC replaced', $device->revoke_reason);
         Livewire::actingAs(User::factory()->operator(['jobs'])->create())->test(Queue::class)->assertDontSee('Shop printer');
+    }
+
+    public function test_audit_log_subject_column_accepts_ulid_keys(): void
+    {
+        // Print devices and attempts use UUID string keys; MySQL truncates them in an integer column (production incident
+        // 2026-12-25), SQLite does not complain, so the column type itself is asserted.
+        $this->assertSame('varchar', Schema::getColumnType('audit_logs', 'auditable_id'));
+
+        $code = app(PrintAgentService::class)->issuePairingCode($this->admin, 'KDH-Counter-Test')['code'];
+        $deviceId = $this->postJson(self::BASE.'/enroll', ['pairing_code' => $code, 'agent_version' => '0.3.0'])->assertCreated()->json('device_id');
+        $this->assertSame(36, strlen((string) $deviceId));
+        $this->assertDatabaseHas('audit_logs', ['action' => 'print-agent.device_enrolled', 'auditable_id' => $deviceId]);
     }
 
     public function test_setup_script_and_manifest_are_public_and_secret_free(): void
