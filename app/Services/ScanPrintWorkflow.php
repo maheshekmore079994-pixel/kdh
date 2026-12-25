@@ -83,7 +83,7 @@ class ScanPrintWorkflow
             $valid = true;
         } elseif ($next instanceof ScanPrintPart && $partId === $next->id && $order->payment_status === 'paid') {
             if ($action === 'start' && $order->available() && in_array($next->print_status, ['queued', 'failed'], true)
-                && $next->path !== null && Storage::disk('private')->exists($next->path)) {
+                && $next->print_attempt_id === null && $next->path !== null && Storage::disk('private')->exists($next->path)) {
                 $next->update(['print_status' => 'printing', 'printing_by' => $operator->id, 'print_attempts' => $next->print_attempts + 1]);
                 $order->update(['print_status' => 'printing', 'printing_by' => $operator->id, 'print_attempts' => $order->print_attempts + 1]);
                 $valid = true;

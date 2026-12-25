@@ -3,7 +3,11 @@
 namespace App\Livewire\ScanPrint;
 
 use App\Exceptions\DomainException;
+use App\Models\PrintAttempt;
 use App\Models\ScanPrintOrder;
+use App\Models\ScanPrintPart;
+use App\Models\User;
+use App\Services\PrintAgent\PrintAgentService;
 use App\Services\ScanPrintPricing;
 use App\Services\ScanPrintWorkflow;
 use App\Services\SettingsService;
@@ -156,6 +160,43 @@ class Queue extends Component
 
     public ?int $previewPartId = null;
 
+    /** Operator settles an automatic print attempt after looking at the printer: 'completed' or 'retry'. */
+    public function resolveAttempt(string $attemptId, string $resolution, PrintAgentService $agent): void
+    {
+        Gate::authorize('jobs');
+        if (! in_array($resolution, ['completed', 'retry'], true)) {
+            return;
+        }
+        $attempt = PrintAttempt::query()->findOrFail($attemptId);
+        $user = auth()->user();
+        abort_unless($user instanceof User, 403);
+
+        try {
+            $agent->resolve($attempt, $user, $resolution);
+            Flux::toast(variant: 'success', text: $resolution === 'completed'
+                ? __('Marked as printed. Hand it over against the order number.')
+                : __('The document goes back to the shop printer for a fresh attempt.'));
+        } catch (DomainException $e) {
+            Flux::toast(variant: 'danger', text: $e->getMessage());
+        }
+    }
+
+    /** Send a document whose automatic print failed back to the shop printer (no new payment). */
+    public function requeue(int $partId, PrintAgentService $agent): void
+    {
+        Gate::authorize('jobs');
+        $part = ScanPrintPart::query()->findOrFail($partId);
+        $user = auth()->user();
+        abort_unless($user instanceof User, 403);
+
+        try {
+            $agent->requeue($part, $user);
+            Flux::toast(variant: 'success', text: __('Queued for the shop printer again.'));
+        } catch (DomainException $e) {
+            Flux::toast(variant: 'danger', text: $e->getMessage());
+        }
+    }
+
     public function preview(int $id, ?int $partId = null): void
     {
         $order = ScanPrintOrder::query()->findOrFail($id);
@@ -204,9 +245,9 @@ class Queue extends Component
         return false;
     }
 
-    public function render(SettingsService $settings, ScanPrintPricing $pricing): View
+    public function render(SettingsService $settings, ScanPrintPricing $pricing, PrintAgentService $agent): View
     {
-        $query = ScanPrintOrder::query()->with(['invoice', 'parts'])
+        $query = ScanPrintOrder::query()->with(['invoice', 'parts.activeAttempt', 'parts.latestAttempt'])
             ->when($this->tab === 'active', fn ($q) => $q->whereNull('purged_at')->where('expires_at', '>', now())->whereIn('print_status', ['queued', 'failed', 'printing']))
             ->when($this->tab === 'to_print', fn ($q) => $q->whereNull('purged_at')->where('expires_at', '>', now())->where('payment_status', 'paid')->whereIn('print_status', ['queued', 'failed', 'printing']))
             ->when($this->tab === 'done', fn ($q) => $q->where('print_status', 'completed'))
@@ -227,6 +268,8 @@ class Queue extends Component
             'enabled' => $settings->scanPrintEnabled(),
             'upiAvailable' => $settings->scanPrintUpiAvailable(),
             'rates' => $pricing->rates(),
+            'devices' => $agent->devices()->filter(fn ($d) => ! $d->isRevoked())->values(),
+            'automatic' => $agent->automaticAvailable(),
             'preview' => $preview && $preview->available() ? $preview : null,
             'previewRange' => $preview && $preview->available() ? $this->previewRange() : [1, 1],
             'counts' => [

@@ -1,5 +1,6 @@
 @php($businessName = ($business['name'] ?? '') ?: config('app.name'))
 <x-scan-print.layout :title="__('Scan & Print')" :business="$business">
+    <x-slot:head>@vite(['resources/js/scan-print-quick.js'])</x-slot:head>
     @if ($existingOrder)
         <a href="{{ route('scan-print.status', $token) }}" class="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-gold-300 bg-gold-50 px-4 py-3 text-sm font-semibold text-zinc-900">
             <span>{{ __('You already have an order from this phone. Tap to see its status.') }}</span>
@@ -34,7 +35,7 @@
         <p role="status" class="mt-6 rounded-2xl bg-white p-5 shadow-sm">{{ __('Online printing is currently unavailable. Please contact the shop operator.') }}</p>
     @else
     @php($defaultColour = old('colour', $rates['bw'] !== null ? 'bw' : 'colour'))
-    <form method="POST" enctype="multipart/form-data" action="{{ route('scan-print.store') }}" class="mt-6 space-y-5"
+    <form method="POST" enctype="multipart/form-data" action="{{ route('scan-print.store') }}" class="mt-6 space-y-5" data-quick-upload data-token="{{ $token }}" data-csrf="{{ csrf_token() }}" data-prepare="{{ route('scan-print.prepare-batch') }}" data-confirm="{{ route('scan-print.confirm-draft') }}"
           x-data="{
               rates: { bw: {{ $rates['bw'] ?? 'null' }}, colour: {{ $rates['colour'] ?? 'null' }} },
               colour: '{{ $defaultColour }}', copies: {{ (int) old('copies', 1) ?: 1 }}, first: '{{ old('first_page') }}', last: '{{ old('last_page') }}',
@@ -131,7 +132,8 @@
             <span>{{ __('I allow :shop to open this file to print it. The file and my name are deleted after 24 hours. I have the right to print this document.', ['shop' => $businessName]) }}</span>
         </label>
 
-        <button class="w-full rounded-2xl bg-gold-400 px-4 py-4 font-display text-lg font-extrabold text-ink shadow-sm hover:bg-gold-300">{{ __('Send for printing') }}</button>
+        <p data-quick-status hidden role="status" class="rounded-xl bg-white p-3 text-center text-sm font-semibold text-zinc-700 shadow-sm"></p>
+        <button data-quick-submit class="w-full rounded-2xl bg-gold-400 px-4 py-4 font-display text-lg font-extrabold text-ink shadow-sm hover:bg-gold-300 disabled:opacity-60">{{ __('Send for printing') }}</button>
     </form>
     @endif
 

@@ -116,11 +116,22 @@ configured retention period, if one is set.
    *Paid · print now* on its own. A paid bill with an "Online (Razorpay)" receipt is created automatically. If a
    customer says they paid but the card still waits, press **Check payment**. Online orders can never be marked
    paid by hand; counter orders (if enabled) use **Received ₹x** as before.
-5. Press **Print now → Open print file**, print with the settings shown, then **Printed OK**. Hand over against
-   the order number. Use **Failed** if the printer jammed; the customer does not pay again.
+5. **Shop printer paired?** Paid documents print by themselves; the card shows *Printing automatically* and then
+   *Printer reports printed*. Just hand over against the order number. If the card says *Automatic print failed*
+   (printer offline, out of paper…), fix the printer and press **Send to printer again**, or **Print manually**.
+   If it says *Outcome unknown · check the printer*, look at the output tray and the Windows print queue, then press
+   **It printed** or **Print again**. Nothing is ever charged twice.
+   **No shop printer paired?** Press **Print now → Open print file**, print with the settings shown, then
+   **Printed OK**. Use **Failed** if the printer jammed; the customer does not pay again.
 6. Cannot print at all? Press **Refund** on a paid online order (reason required): the money goes back through
    Razorpay in a few working days and the bill is cancelled. Files disappear after 24 hours.
 7. *Test mode* (amber badge) means the Razorpay test keys are in use: customers see a notice and no real money moves.
+8. **Pairing the shop PC (admin, once):** Settings → Scan & Print → *Shop printer* → name the PC → *Create setup
+   command* → *Copy*. On the shop PC open Windows PowerShell (Start → type PowerShell), paste, Enter. Wait for
+   "Done". In the small KDH Print Agent window pick the black & white printer → *Print test page* → *Yes, it printed
+   correctly*; repeat or skip for colour. Back in Settings press **Turn on automatic printing**. The agent sits in the
+   notification area (tray icon: green = ready, blue = printing, red = printer problem, grey = paused). Use
+   **Revoke** (reason required) if the PC is replaced or lost.
 
 ## 16. Rate card
 

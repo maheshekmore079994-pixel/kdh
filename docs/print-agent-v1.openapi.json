@@ -3,7 +3,7 @@
   "info": {
     "title": "KDH Print Agent API — simulator draft",
     "version": "1.0.0-draft",
-    "description": "Proposed integration only. No live endpoint exists. See PRINT_AGENT.md for security, state machine, idempotency and hardware gates. Simulator binds to loopback."
+    "description": "Implemented by the KDH Laravel app (routes/print-agent.php) since 2026-12-25. See PRINT_AGENT.md for security, state machine, idempotency and hardware gates. Simulator binds to loopback."
   },
   "servers": [
     {

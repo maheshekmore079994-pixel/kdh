@@ -69,5 +69,89 @@
                 <flux:button :href="route('scan-print.qr')" size="sm" icon="printer" class="mt-3" target="_blank">{{ __('Open QR poster') }}</flux:button>
             </x-panel>
         </div>
+
+        <div class="space-y-5 lg:col-span-2">
+            <x-panel :title="__('Shop printer (automatic printing)')" :subtitle="__('The shop PC prints paid uploads by itself. One-command setup, no manual configuration.')" icon="printer">
+                <div class="space-y-5">
+                    @if($devices->isEmpty())
+                        <p class="text-sm text-zinc-600 dark:text-zinc-300">{{ __('No shop PC is paired yet. Orders are printed manually from the queue until one is.') }}</p>
+                    @else
+                        <ul class="divide-y divide-zinc-100 dark:divide-zinc-700">
+                            @foreach($devices as $device)
+                                <li wire:key="device-{{ $device->id }}" class="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <span class="font-semibold">{{ $device->name }}</span>
+                                            @if($device->isRevoked())
+                                                <flux:badge size="sm" color="zinc">{{ __('Revoked') }}</flux:badge>
+                                            @elseif($device->isOnline())
+                                                <flux:badge size="sm" color="green">{{ __('Online') }}</flux:badge>
+                                            @else
+                                                <flux:badge size="sm" color="red">{{ __('Offline') }}</flux:badge>
+                                            @endif
+                                            @if(! $device->isRevoked())
+                                                <flux:badge size="sm" color="{{ $device->automatic_enabled ? 'green' : 'amber' }}">{{ $device->automatic_enabled ? __('Automatic printing ON') : __('Automatic printing OFF') }}</flux:badge>
+                                            @endif
+                                        </div>
+                                        <div class="mt-1 flex flex-wrap gap-x-3 text-xs text-zinc-500">
+                                            <span>{{ __('Printers tested') }}: {{ $device->readyModes() === [] ? __('none yet') : implode(', ', array_map(fn ($m) => $m === 'bw' ? __('Black & white') : __('Colour'), $device->readyModes())) }}</span>
+                                            @if($device->last_heartbeat_at)<span>{{ __('Last contact :t', ['t' => $device->last_heartbeat_at->diffForHumans()]) }}</span>@else<span>{{ __('Never connected') }}</span>@endif
+                                            @if($device->last_local_state)<span>{{ __('Agent: :s', ['s' => $device->last_local_state]) }}</span>@endif
+                                            @if($device->agent_version)<span>v{{ $device->agent_version }}</span>@endif
+                                            <span>{{ __('Paired :d', ['d' => $device->enrolled_at->format('d M Y')]) }}</span>
+                                            @if($device->isRevoked())<span>{{ __('Revoked: :r', ['r' => $device->revoke_reason]) }}</span>@endif
+                                        </div>
+                                    </div>
+                                    @unless($device->isRevoked())
+                                        <flux:button wire:click="toggleAutomatic('{{ $device->id }}')" size="sm" :variant="$device->automatic_enabled ? 'ghost' : 'primary'" icon="{{ $device->automatic_enabled ? 'pause' : 'play' }}">{{ $device->automatic_enabled ? __('Turn off') : __('Turn on automatic printing') }}</flux:button>
+                                        <flux:button wire:click="startRevoke('{{ $device->id }}')" size="sm" variant="ghost" class="text-red-600">{{ __('Revoke') }}</flux:button>
+                                    @endunless
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
+
+                    <div class="rounded-xl border border-dashed border-zinc-300 p-4 dark:border-zinc-600">
+                        <p class="font-semibold">{{ __('Pair a shop PC') }}</p>
+                        <ol class="mt-1 list-decimal space-y-0.5 ps-5 text-sm text-zinc-600 dark:text-zinc-300">
+                            <li>{{ __('Give the PC a name and press “Create setup command”. The code works once and expires in :m minutes.', ['m' => config('print-agent.pairing_ttl_minutes')]) }}</li>
+                            <li>{{ __('On the shop PC open Windows PowerShell (Start → type PowerShell) as the user who stays logged in, paste the command, press Enter.') }}</li>
+                            <li>{{ __('The installer downloads everything, pairs the PC and opens the printer wizard: pick the printer, print the test page, confirm it.') }}</li>
+                            <li>{{ __('Come back here and press “Turn on automatic printing”.') }}</li>
+                        </ol>
+                        @if(! $package['available'])
+                            <flux:callout variant="warning" icon="exclamation-triangle" class="mt-3"><flux:callout.text>{{ __('The agent package is not deployed on this server yet (resources/print-agent). The setup command will stop at step 2.') }}</flux:callout.text></flux:callout>
+                        @endif
+                        <div class="mt-3 flex flex-wrap items-end gap-2">
+                            <div class="w-56"><flux:input wire:model="newDeviceName" :label="__('PC name')" maxlength="60" /></div>
+                            <flux:button wire:click="pairDevice" variant="primary" size="sm" icon="key">{{ __('Create setup command') }}</flux:button>
+                        </div>
+                        @if($pairingCommand)
+                            <div class="mt-3 rounded-lg bg-zinc-900 p-3 text-xs text-zinc-100" x-data="{ copied: false, copy() { navigator.clipboard?.writeText($refs.cmd.textContent).then(() => { this.copied = true; setTimeout(() => this.copied = false, 2000); }); } }">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-zinc-400">{{ __('Paste into Windows PowerShell on the shop PC · valid until :t', ['t' => $pairingExpires]) }}</span>
+                                    <button type="button" x-on:click="copy()" class="rounded bg-zinc-700 px-2 py-1 font-semibold hover:bg-zinc-600" x-text="copied ? '{{ __('Copied') }}' : '{{ __('Copy') }}'"></button>
+                                </div>
+                                <code x-ref="cmd" class="mt-2 block select-all break-all font-mono leading-relaxed">{{ $pairingCommand }}</code>
+                            </div>
+                            <p class="mt-2 text-xs text-zinc-500">{{ __('The code is shown only now. Issuing another one cancels this one.') }}</p>
+                        @endif
+                    </div>
+                    <p class="text-xs text-zinc-500">{{ __('The agent can only fetch paid, unexpired print files one at a time and report what the Windows print queue said. It can never see customer details, confirm payments or print twice. Revoke a PC you no longer use.') }}</p>
+                </div>
+            </x-panel>
+        </div>
     </div>
+
+    <flux:modal name="revoke-device" class="w-full max-w-md">
+        <form wire:submit="confirmRevoke" class="space-y-4">
+            <flux:heading size="lg">{{ __('Revoke this shop PC?') }}</flux:heading>
+            <flux:text>{{ __('The PC stops printing immediately and its credential is useless. Documents already handed to the printer are not recalled. You can pair the PC again with a new code.') }}</flux:text>
+            <flux:textarea wire:model="revokeReason" :label="__('Reason')" rows="2" required :placeholder="__('e.g. PC replaced, credential may have leaked')" />
+            <div class="flex justify-end gap-2">
+                <flux:modal.close><flux:button variant="ghost">{{ __('Keep') }}</flux:button></flux:modal.close>
+                <flux:button type="submit" variant="danger">{{ __('Revoke') }}</flux:button>
+            </div>
+        </form>
+    </flux:modal>
 </div>

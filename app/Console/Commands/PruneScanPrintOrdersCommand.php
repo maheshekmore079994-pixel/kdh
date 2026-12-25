@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\ScanPrintDraft;
 use App\Models\ScanPrintOrder;
 use App\Models\ScanPrintPart;
+use App\Services\PrintAgent\PrintAgentService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -14,11 +15,18 @@ class PruneScanPrintOrdersCommand extends Command
 {
     protected $signature = 'scan-print:prune';
 
-    protected $description = 'Remove expired Scan & Print documents from private storage';
+    protected $description = 'Remove expired Scan & Print documents from private storage and release stale print-agent claims';
 
-    public function handle(): int
+    public function handle(PrintAgentService $agent): int
     {
         $failed = false;
+        // Claims that never reached begin cannot have printed anything: hand the document back to the queue.
+        try {
+            $agent->releaseStale();
+        } catch (Throwable) {
+            $failed = true;
+            $this->error('Could not release stale print-agent claims.');
+        }
         ScanPrintOrder::query()->whereNull('purged_at')->where('expires_at', '<=', now())
             ->chunkById(100, function ($orders) use (&$failed): void {
                 foreach ($orders as $order) {

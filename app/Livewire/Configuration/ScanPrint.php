@@ -3,8 +3,12 @@
 namespace App\Livewire\Configuration;
 
 use App\Exceptions\DomainException;
+use App\Http\Controllers\PrintAgentSetupController;
+use App\Models\PrintDevice;
+use App\Models\User;
 use App\Services\AuditService;
 use App\Services\Payments\RazorpayGateway;
+use App\Services\PrintAgent\PrintAgentService;
 use App\Services\ScanPrintPricing;
 use App\Services\SettingsService;
 use Flux\Flux;
@@ -34,6 +38,17 @@ class ScanPrint extends Component
     public bool $hasKeySecret = false;
 
     public bool $hasWebhookSecret = false;
+
+    // Shop printer agent pairing
+    public string $newDeviceName = 'Shop PC';
+
+    public ?string $pairingCode = null;
+
+    public ?string $pairingExpires = null;
+
+    public ?string $revokingId = null;
+
+    public string $revokeReason = '';
 
     public function mount(SettingsService $settings): void
     {
@@ -117,7 +132,67 @@ class ScanPrint extends Component
         }
     }
 
-    public function render(ScanPrintPricing $pricing, SettingsService $settings): View
+    public function pairDevice(PrintAgentService $agent): void
+    {
+        Gate::authorize('settings');
+        $this->validate(['newDeviceName' => ['required', 'string', 'min:2', 'max:60']], [], ['newDeviceName' => __('PC name')]);
+        $user = auth()->user();
+        abort_unless($user instanceof User, 403);
+        $issued = $agent->issuePairingCode($user, trim($this->newDeviceName));
+        // Shown once; only the hash is stored.
+        $this->pairingCode = $issued['code'];
+        $this->pairingExpires = $issued['expires_at']->format('h:i A');
+    }
+
+    public function toggleAutomatic(string $id, PrintAgentService $agent): void
+    {
+        Gate::authorize('settings');
+        $device = PrintDevice::query()->findOrFail($id);
+        $user = auth()->user();
+        abort_unless($user instanceof User, 403);
+
+        try {
+            $agent->setAutomatic($device, ! $device->automatic_enabled, $user);
+            Flux::toast(variant: 'success', text: $device->automatic_enabled
+                ? __('Automatic printing is ON for :name. Paid uploads print by themselves.', ['name' => $device->name])
+                : __('Automatic printing is OFF for :name. Orders wait for manual printing.', ['name' => $device->name]));
+        } catch (DomainException $e) {
+            Flux::toast(variant: 'danger', text: $e->getMessage());
+        }
+    }
+
+    public function startRevoke(string $id): void
+    {
+        Gate::authorize('settings');
+        $this->revokingId = PrintDevice::query()->findOrFail($id)->id;
+        $this->revokeReason = '';
+        $this->resetValidation();
+        Flux::modal('revoke-device')->show();
+    }
+
+    public function confirmRevoke(PrintAgentService $agent): void
+    {
+        Gate::authorize('settings');
+        $this->validate(['revokeReason' => ['required', 'string', 'min:3', 'max:200']], [], ['revokeReason' => __('reason')]);
+        $device = PrintDevice::query()->findOrFail((string) $this->revokingId);
+        $user = auth()->user();
+        abort_unless($user instanceof User, 403);
+        $agent->revoke($device, $user, trim($this->revokeReason));
+        Flux::modal('revoke-device')->close();
+        $this->reset(['revokingId', 'revokeReason']);
+        Flux::toast(variant: 'success', text: __('Device revoked. It can no longer print or download anything; pair the PC again if needed.'));
+    }
+
+    public function pairingCommand(): ?string
+    {
+        if ($this->pairingCode === null) {
+            return null;
+        }
+
+        return sprintf("\$env:KDH_PAIRING_CODE = '%s'; irm %s | iex", $this->pairingCode, route('scan-print.agent.setup'));
+    }
+
+    public function render(ScanPrintPricing $pricing, SettingsService $settings, PrintAgentService $agent): View
     {
         $gateway = $settings->scanPrintGateway();
 
@@ -126,6 +201,10 @@ class ScanPrint extends Component
             'mode' => $gateway['mode'],
             'onlineReady' => $gateway['key_id'] !== '' && $gateway['key_secret'] !== '',
             'webhookUrl' => route('scan-print.webhooks.razorpay'),
+            'devices' => $agent->devices(),
+            'package' => PrintAgentSetupController::packageInfo(),
+            'pairingCommand' => $this->pairingCommand(),
+            'offlineAfter' => (int) config('print-agent.offline_after_seconds'),
             'tools' => [
                 'pdfinfo' => $this->toolAvailable((string) config('scan-print.pdfinfo')),
                 'pdftoppm' => $this->toolAvailable((string) config('scan-print.pdftoppm')),

@@ -108,3 +108,15 @@ Delivery order (one item at a time, tests after each):
     (DB backup taken first; migrations 2026_12_20_000002…2026_12_24_000002 applied; /up, /, /scan-print,
     /scan-print/editor, /login all 200; Poppler and cron present). Still open: desktop rebuild with
     `KDH_SERVER_URL` when the owner confirms; owner to enter real print rates and the shop UPI ID in Settings
+
+## Phase 4 — Online payment, automatic printing, knowledge & tools (started 2026-12-25)
+1. ☑ Razorpay online payment for Scan & Print (D-25/D-26): Orders API + Checkout + webhook + reconcile + refunds,
+   counter payment optional, keys encrypted in Settings (test keys now, live keys later without a deploy)
+2. ☑ Print agent server + zero-touch setup (D-27): device API `/api/print-agent/v1` per the OpenAPI contract
+   (pairing codes, bearer devices, idempotent claims, serial dispatch, begin/evidence state machine, operator
+   resolution, stale-claim release), Settings → Shop printer panel (pair / automatic on-off / revoke), queue shows
+   automatic states, one-line PowerShell installer served by the app (runtime + agent package + pinned SumatraPDF),
+   agent 0.2.0 with `setup` command and first-run printer wizard, quick upload now produces an A4 artifact in the
+   browser so it is agent-printable. 12 feature tests + 75 agent tests. Still open: physical shop printer test.
+3. ☐ Service Help: more verified guides
+4. ☐ Operator Tools: audit, missing tests, new tools

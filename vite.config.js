@@ -11,6 +11,7 @@ export default defineConfig({
                 'resources/css/site.css',
                 'resources/js/app.js',
                 'resources/js/scan-print-editor.js',
+                'resources/js/scan-print-quick.js',
             ],
             refresh: true,
             fonts: [

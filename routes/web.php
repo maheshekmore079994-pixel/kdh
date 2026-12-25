@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\PrintAgentSetupController;
 use App\Http\Controllers\RazorpayWebhookController;
 use App\Http\Controllers\ScanPrintController;
 use App\Http\Controllers\SetupController;
@@ -50,4 +51,11 @@ Route::prefix('scan-print')->name('scan-print.')->group(function () {
     Route::post('/status/{token}/check', [ScanPrintController::class, 'checkPayment'])->whereUuid('token')->middleware('throttle:6,1,scan-print-check:')->name('payment.check');
     Route::post('/payment/verify', [ScanPrintController::class, 'verifyPayment'])->middleware('throttle:20,1,scan-print-verify:')->name('payment.verify');
     Route::post('/webhooks/razorpay', RazorpayWebhookController::class)->middleware('throttle:120,1')->name('webhooks.razorpay');
+
+    // Shop PC installer: script, package and checksum. No secrets; the pairing code never appears in a URL.
+    Route::prefix('agent')->name('agent.')->middleware('throttle:30,1,scan-print-agent:')->group(function (): void {
+        Route::get('/setup.ps1', [PrintAgentSetupController::class, 'script'])->name('setup');
+        Route::get('/manifest', [PrintAgentSetupController::class, 'manifest'])->name('manifest');
+        Route::get('/package', [PrintAgentSetupController::class, 'package'])->name('package');
+    });
 });

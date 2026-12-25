@@ -9,10 +9,13 @@ use App\Services\AttentionService;
 use App\Services\SettingsService;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -30,6 +33,14 @@ class AppServiceProvider extends ServiceProvider
         $this->configureDefaults();
         $this->configureGates();
         Event::listen(Login::class, RecordSuccessfulLogin::class);
+        $this->configureRateLimits();
+    }
+
+    /** Shop print agent: one device polls every few seconds; enrolment is rare and brute-force sensitive. */
+    protected function configureRateLimits(): void
+    {
+        RateLimiter::for('print-agent', fn (Request $request) => Limit::perMinute(300)->by($request->bearerToken() ? 'device:'.hash('sha256', (string) $request->bearerToken()) : 'ip:'.$request->ip()));
+        RateLimiter::for('print-agent-enroll', fn (Request $request) => Limit::perMinute(10)->by('ip:'.$request->ip()));
     }
 
     protected function configureDefaults(): void

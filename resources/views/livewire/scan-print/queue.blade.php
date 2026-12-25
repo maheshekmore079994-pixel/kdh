@@ -19,6 +19,22 @@
         </flux:callout>
     @endif
 
+    @if($devices->isNotEmpty())
+        <div class="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs dark:border-zinc-700 dark:bg-zinc-800">
+            <span class="inline-flex items-center gap-1.5 font-semibold"><flux:icon.printer class="size-4" /> {{ __('Shop printer') }}</span>
+            @foreach($devices as $device)
+                <span class="inline-flex flex-wrap items-center gap-1.5" wire:key="device-strip-{{ $device->id }}">
+                    <span class="size-2 rounded-full {{ $device->isOnline() ? 'bg-leaf' : 'bg-red-500' }}" aria-hidden="true"></span>
+                    <span>{{ $device->name }} · {{ $device->isOnline() ? __('online') : __('offline') }}</span>
+                    <span class="text-zinc-500">· {{ $device->readyModes() === [] ? __('no tested printer') : implode(' + ', array_map(fn ($m) => $m === 'bw' ? __('B&W') : __('Colour'), $device->readyModes())) }}</span>
+                    <flux:badge size="sm" color="{{ $device->automatic_enabled ? 'green' : 'amber' }}">{{ $device->automatic_enabled ? __('Automatic ON') : __('Automatic OFF') }}</flux:badge>
+                </span>
+            @endforeach
+            <span class="ms-auto text-zinc-500">{{ $automatic ? __('Paid uploads print by themselves; you only hand them over.') : __('Orders are printed manually until automatic printing is switched on.') }}</span>
+            @can('settings')<a href="{{ route('config.scan-print') }}" wire:navigate class="underline">{{ __('Settings') }}</a>@endcan
+        </div>
+    @endif
+
     <div class="mb-4 flex flex-wrap items-center gap-2">
         <div class="inline-flex rounded-lg border border-zinc-200 bg-white p-0.5 dark:border-zinc-700 dark:bg-zinc-800">
             @foreach(['active' => __('Waiting'), 'to_print' => __('Paid · to print'), 'done' => __('Printed'), 'all' => __('All')] as $key => $label)
@@ -55,7 +71,7 @@
                                 @switch($stage)
                                     @case('collect')<flux:badge size="sm" color="amber">{{ $order->payment_method === 'online' ? __('Awaiting online payment') : __('Collect :amount :method', ['amount' => $amount, 'method' => strtoupper($order->payment_method)]) }}</flux:badge>@break
                                     @case('print')<flux:badge size="sm" color="sky">{{ $order->print_status === 'failed' ? __('Paid · retry print') : __('Paid · print now') }}</flux:badge>@break
-                                    @case('printing')<flux:badge size="sm" color="blue">{{ $mine ? __('You are printing') : __('Printing (other operator)') }}</flux:badge>@break
+                                    @case('printing')<flux:badge size="sm" color="blue">{{ $mine ? __('You are printing') : ($order->printing_by === null ? __('Printing automatically') : __('Printing (other operator)')) }}</flux:badge>@break
                                     @case('done')<flux:badge size="sm" color="green">{{ __('Printed') }}</flux:badge>@break
                                     @case('cancelled')<flux:badge size="sm" color="zinc">{{ $order->payment_status === 'refunded' ? __('Refunded · cancelled') : __('Cancelled') }}</flux:badge>@break
                                     @default<flux:badge size="sm" color="zinc">{{ __('Expired') }}</flux:badge>
@@ -109,14 +125,37 @@
                                     <li class="flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm {{ $part->print_status === 'completed' ? 'border-zinc-100 text-zinc-400 dark:border-zinc-700' : ($next?->id === $part->id ? 'border-sky-300 dark:border-sky-800' : 'border-zinc-200 dark:border-zinc-700') }}">
                                         <span class="font-semibold">{{ __('Doc :n', ['n' => $part->position]) }}</span>
                                         <span>{{ $part->pages }} × {{ $part->copies }} · {{ $part->colour === 'bw' ? __('B&W') : __('Colour') }} · {{ $part->orientation }}</span>
+                                        @php($attempt = $part->activeAttempt)
+                                        @php($lastAuto = $part->print_status === 'failed' && $part->latestAttempt?->state === \App\Models\PrintAttempt::FAILED ? $part->latestAttempt : null)
                                         @if($part->print_status === 'completed')<flux:badge size="sm" color="green">{{ __('Printed') }}</flux:badge>@endif
-                                        @if($part->print_status === 'failed')<flux:badge size="sm" color="red">{{ __('Failed') }}</flux:badge>@endif
+                                        @if($attempt)
+                                            <flux:badge size="sm" color="{{ $attempt->state === \App\Models\PrintAttempt::AMBIGUOUS ? 'red' : 'blue' }}">{{ $attempt->label() }}</flux:badge>
+                                            @if($attempt->reasonLabel())<span class="text-xs text-red-600">{{ $attempt->reasonLabel() }}</span>@endif
+                                            @if($attempt->spooler_job_id)<span class="text-xs text-zinc-500">{{ __('Windows job :n', ['n' => $attempt->spooler_job_id]) }}</span>@endif
+                                        @elseif($lastAuto)
+                                            <flux:badge size="sm" color="red">{{ __('Automatic print failed') }}</flux:badge>
+                                            <span class="text-xs text-red-600">{{ $lastAuto->reasonLabel() }}</span>
+                                        @elseif($part->print_status === 'failed')<flux:badge size="sm" color="red">{{ __('Failed') }}</flux:badge>@endif
                                         <span class="ms-auto flex flex-wrap items-center gap-1.5">
                                             @if($order->available() && $part->path !== null)
                                                 <flux:button wire:click="preview({{ $order->id }}, {{ $part->id }})" size="xs" variant="ghost" icon="eye" />
                                             @endif
-                                            @if($next?->id === $part->id && in_array($part->print_status, ['queued', 'failed'], true))
-                                                <flux:button wire:click="act({{ $order->id }}, 'start', {{ $part->id }})" size="xs" variant="primary" icon="printer">{{ $part->print_status === 'failed' ? __('Retry') : __('Print now') }}</flux:button>
+                                            @if($attempt && (in_array($attempt->state, [\App\Models\PrintAttempt::AMBIGUOUS, \App\Models\PrintAttempt::SPOOL_SUBMITTED], true) || ($attempt->state === \App\Models\PrintAttempt::AUTHORIZED && $attempt->start_before?->isPast())))
+                                                <span class="text-xs text-zinc-500">{{ __('Look at the printer:') }}</span>
+                                                <flux:button wire:click="resolveAttempt('{{ $attempt->id }}', 'completed')" size="xs" variant="primary" icon="check" class="!bg-leaf" wire:confirm="{{ __('Confirm the pages for document :n came out of the printer correctly?', ['n' => $part->position]) }}">{{ __('It printed') }}</flux:button>
+                                                <flux:button wire:click="resolveAttempt('{{ $attempt->id }}', 'retry')" size="xs" variant="ghost" icon="arrow-path" wire:confirm="{{ __('Nothing (usable) came out? The shop printer will print document :n again. Check paper and the Windows print queue first.', ['n' => $part->position]) }}">{{ __('Print again') }}</flux:button>
+                                            @elseif($attempt)
+                                                <span class="text-xs text-zinc-500">{{ __('Automatic · :t', ['t' => $attempt->updated_at->diffForHumans()]) }}</span>
+                                            @elseif($next?->id === $part->id && in_array($part->print_status, ['queued', 'failed'], true))
+                                                @if($lastAuto && $automatic)
+                                                    <flux:button wire:click="requeue({{ $part->id }})" size="xs" variant="primary" icon="arrow-path">{{ __('Send to printer again') }}</flux:button>
+                                                @endif
+                                                @if($automatic && $part->print_status === 'queued' && $part->automatable())
+                                                    <span class="text-xs text-zinc-500">{{ __('Waiting for the shop printer…') }}</span>
+                                                    <flux:button wire:click="act({{ $order->id }}, 'start', {{ $part->id }})" size="xs" variant="ghost" icon="printer">{{ __('Print manually') }}</flux:button>
+                                                @else
+                                                    <flux:button wire:click="act({{ $order->id }}, 'start', {{ $part->id }})" size="xs" variant="primary" icon="printer">{{ $part->print_status === 'failed' ? ($lastAuto ? __('Print manually') : __('Retry')) : __('Print now') }}</flux:button>
+                                                @endif
                                             @elseif($partMine)
                                                 <flux:button :href="route('scan-print.document', ['order' => $order, 'part' => $part->id, 'print' => 1])" size="xs" variant="primary" icon="arrow-down-tray">{{ __('Open print file') }}</flux:button>
                                                 <flux:button wire:click="act({{ $order->id }}, 'complete', {{ $part->id }})" size="xs" variant="primary" icon="check" class="!bg-leaf">{{ __('Printed OK') }}</flux:button>

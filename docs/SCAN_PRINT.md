@@ -4,7 +4,8 @@ Customers scan the shop QR, upload one PDF/JPEG/PNG (or prepare several in the e
 online on the phone (Razorpay: UPI, cards, net banking, wallets)** and collect the print at the counter. Paying at
 the counter (cash or manual UPI confirmed by an operator) is an optional extra that is off by default. The shop
 never initiates a payment and never sees card or UPI credentials; Razorpay Checkout runs on the customer's phone.
-Automatic printing through the shop print agent: see `PRINT_AGENT.md`.
+Paid orders are printed **automatically by the shop PC** once the print agent is paired (section below); manual
+printing from the queue stays available as the fallback.
 
 ## Switching it on (admin)
 
@@ -47,7 +48,9 @@ name, pages × copies, colour, amount, file expiry and the linked invoice once p
 - **Collect ₹x CASH/UPI** (amber, only when counter payment is on): press *Received ₹x* (Billing permission). Cash
   asks for confirmation; UPI opens a modal for the transaction reference, which must be unique. Check the money
   actually arrived in the shop UPI app/bank first.
-- **Paid · print now** (sky): *Print now* claims the order for you (one operator at a time), then *Open print file*
+- **Paid · print now** (sky): with a shop PC paired and automatic printing on, documents show *Waiting for the shop
+  printer…* and print by themselves (*Printing automatically*, *In the printer queue*, *Printer reports printed*);
+  *Print manually* remains available. Otherwise *Print now* claims the order for you (one operator at a time), then *Open print file*
   downloads the file with the settings to use (A4, single-sided, page range, copies, colour). Press *Printed OK*
   after checking the physical output, or *Failed* to release it for a retry without another payment.
 - **Preview** opens any page of the document in a modal without claiming it.
@@ -55,6 +58,51 @@ name, pages × copies, colour, amount, file expiry and the linked invoice once p
   permission, reason required): the full amount goes back through Razorpay, the receipt is reversed, the bill is
   cancelled with the reason and the order is closed. Paid counter orders are refunded by reversing the receipt on
   the linked invoice (Payments → reverse with reason) and returning the cash.
+
+## Automatic printing (shop print agent, D-27)
+
+The Windows tray app from the separate `kdh-print-agent` repository prints paid, finalized A4 artifacts on the shop
+printer without anyone touching the queue. The server side lives at `/api/print-agent/v1` (contract
+`print-agent-v1.openapi.json`, semantics `PRINT_AGENT.md`): `App\Services\PrintAgent\PrintAgentService`,
+`App\Http\Controllers\Api\PrintAgentController`, middleware `AuthenticatePrintDevice`, tables `print_devices`,
+`print_pairing_codes`, `print_attempts`, `print_attempt_events`, `print_idempotency_keys` and
+`scan_print_parts.print_attempt_id`.
+
+**Setting up the shop PC (one command, no admin rights):**
+
+1. **Settings → Scan & Print → Shop printer** → name the PC → *Create setup command*. A single-use pairing code
+   (`KDH-XXXX-XXXX-XXXX-XXXX`, 20-minute expiry, stored hashed) is embedded in a PowerShell one-liner:
+   `$env:KDH_PAIRING_CODE = '…'; irm https://<server>/scan-print/agent/setup.ps1 | iex`. The code sits in the
+   shell session only, never in a URL or log.
+2. On the shop PC, paste it into Windows PowerShell as the user who stays logged in at the counter. The script
+   (`resources/print-agent/setup.ps1.stub`, served by `PrintAgentSetupController`) installs the .NET 10 Desktop
+   Runtime per-user if missing (official `dotnet-install.ps1`), downloads the agent package from this server
+   (`/scan-print/agent/package`, SHA-256 from `/scan-print/agent/manifest`), downloads the pinned SumatraPDF
+   release from its official site and verifies the zip and exe hashes in `config/print-agent.php`, runs
+   `KdhPrintAgent.exe setup --server … --code … --sumatra … --sumatra-sha … --autostart` (enrols, pins the engine,
+   registers start-with-Windows) and starts the agent.
+3. The agent opens the **printer wizard**: choose the black & white printer (best candidate pre-selected), print the
+   watermarked test page, confirm it came out right; repeat or skip for colour. Only a passed test print makes a
+   mode ready; virtual, receipt and dual-alias queues are refused.
+4. Back in Settings the device shows *Online* with its tested modes; press **Turn on automatic printing**
+   (admin, audited). Heartbeats alone can never enable it.
+
+**How a document gets printed:** the agent heartbeats every few seconds and claims the next eligible artifact
+(order paid, unexpired, not purged; part has a finalized A4 PDF, is `queued`, matches a ready mode and every
+earlier part of the same order is completed). Claiming marks the part/order `printing` with no operator, so the
+manual *Print now* is blocked and vice versa. It downloads exactly those bytes (ownership, state and expiry are
+re-checked; `no-store`), asks for a short *begin* authorisation (SHA-256 must match; 3-minute window), prints
+through SumatraPDF and reports what the Windows spooler said: `spool_submitted`, `spooler_reported_printed`
+(part completed, order rolls to the next part or `completed`), `failed_before_submission` (part `failed` with the
+reason shown in the queue; operator presses *Send to printer again* or prints manually) or `ambiguous` (part stays
+held; the queue says *Outcome unknown · check the printer* and the operator settles it with *It printed* /
+*Print again*). Every mutating call carries an `Idempotency-Key`; the same key replays the stored answer, a
+different body is 409. Claims that never reach *begin* within 10 minutes are released by `scan-print:prune`.
+Revoking a device (reason required) blocks it immediately and releases its unstarted claims. Payment, refunds and
+customer data are out of the device's reach by construction; it only ever sees artifact ids, digests and settings.
+
+Legacy quick uploads without a prepared artifact (no-JavaScript fallback, encrypted PDFs) are printed manually.
+Feature tests: `tests/Feature/PrintAgent/PrintAgentApiTest.php`.
 
 ## Online payment (Razorpay, D-25)
 
