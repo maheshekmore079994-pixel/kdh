@@ -1,4 +1,4 @@
-@extends('site.layout', ['pageTitle' => __('Contact')])
+@extends('site.layout', ['pageTitle' => __('Contact, Address & Directions'), 'metaDescription' => __('Call, WhatsApp or visit KHADAVLI DIGITAL HUB near Khadavli Railway Station. See the address, opening hours and Google Maps directions.')])
 
 @section('content')
     <section>
@@ -7,7 +7,7 @@
                 <h1>{{ __('Contact us') }}</h1>
                 <div class="info-list">
                     @if($business['phone'])<div class="row"><b>{{ __('Phone') }}</b><a href="{{ tel_link($business['phone']) }}">{{ $business['phone'] }}</a></div>@endif
-                    @if($business['whatsapp'])<div class="row"><b>{{ __('WhatsApp') }}</b><a href="https://wa.me/91{{ preg_replace('/\D/', '', ltrim($business['whatsapp'], '+91')) }}" target="_blank" rel="noopener">{{ $business['whatsapp'] }}</a></div>@endif
+                    @if($business['whatsapp'])<div class="row"><b>{{ __('WhatsApp') }}</b><a href="https://wa.me/{{ substr((string) tel_link($business['whatsapp']), 5) }}" target="_blank" rel="noopener">{{ $business['whatsapp'] }}</a></div>@endif
                     @if($business['email'])<div class="row"><b>{{ __('Email') }}</b><a href="mailto:{{ $business['email'] }}">{{ $business['email'] }}</a></div>@endif
                     @if($business['address'] || $business['city'])<div class="row"><b>{{ __('Address') }}</b><span>{{ collect([$business['address'], $business['city'], $business['state'], $business['pincode']])->filter()->join(', ') }}</span></div>@endif
                     @if(($site['show_opening_hours'] ?? true) && $business['opening_hours'])<div class="row"><b>{{ __('Hours') }}</b><span class="hours">{{ $business['opening_hours'] }}</span></div>@endif

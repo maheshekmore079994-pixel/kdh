@@ -146,6 +146,10 @@ img{display:block;max-width:100%}
 .brand-words span{font-family:var(--display);font-size:17px;color:var(--gold2);letter-spacing:-.02em}
 .nav-mid a:hover{color:var(--gold2)}
 .pill:hover{background:var(--gold);border-color:var(--gold);color:#111}
+.site-inner .header{color:#fff}
+.site-inner .nav-mid a{opacity:.85}
+.site-inner .card a:not(.btn),.site-inner .muted a,.site-inner .info-list a{text-decoration:underline;text-underline-offset:3px}
+.site-inner .hero-logo{width:100%}
 .hero{
     background:
         radial-gradient(900px 620px at 78% 28%,rgba(217,161,58,.13),transparent 60%),

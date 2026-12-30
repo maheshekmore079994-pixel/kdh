@@ -17,6 +17,8 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [PageController::class, 'home'])->name('home');
 Route::get('/about', [PageController::class, 'about'])->name('site.about');
 Route::get('/services', [PageController::class, 'services'])->name('site.services');
+Route::get('/services/{slug}', [PageController::class, 'service'])->name('site.service');
+Route::get('/mr', [PageController::class, 'marathi'])->name('site.marathi');
 Route::get('/contact', [PageController::class, 'contact'])->name('site.contact');
 Route::get('/privacy-policy', [PageController::class, 'privacy'])->name('site.privacy');
 Route::get('/terms', [PageController::class, 'terms'])->name('site.terms');

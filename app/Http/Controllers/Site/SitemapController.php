@@ -18,6 +18,11 @@ class SitemapController extends Controller
             ['loc' => route('site.terms'), 'priority' => '0.2'],
         ];
 
+        foreach (array_keys(config('service_pages')) as $slug) {
+            $urls[] = ['loc' => route('site.service', $slug), 'priority' => '0.8'];
+        }
+        $urls[] = ['loc' => route('site.marathi'), 'priority' => '0.8'];
+
         $xml = '<?xml version="1.0" encoding="UTF-8"?>'."\n".'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'."\n";
         foreach ($urls as $u) {
             $xml .= '  <url><loc>'.e($u['loc'])."</loc><priority>{$u['priority']}</priority></url>\n";

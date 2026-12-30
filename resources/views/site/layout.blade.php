@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ $lang ?? 'en' }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -20,6 +20,7 @@
             'telephone' => $phoneLink ? substr($phoneLink, 4) : null,
             'email' => $business['email'] ?: null,
             'image' => asset('images/brand/kdh-master-emblem.webp'),
+            'hasMap' => ($business['map_url'] ?? null) ?: null,
             'address' => array_filter([
                 '@type' => 'PostalAddress',
                 'streetAddress' => $business['address'] ?: null,
@@ -30,7 +31,7 @@
             ]),
         ]);
     @endphp
-    <title>{{ isset($pageTitle) ? $pageTitle.' · '.$businessName : $businessName.' — '.($business['tagline'] ?: __('Printing, Documents & Digital Services')) }}</title>
+    <title>{{ isset($pageTitle) ? $pageTitle.' · '.$businessName : $businessName.' — '.__('Printing, Xerox & Online Services in Khadavli') }}</title>
     <meta name="description" content="{{ $metaDescription ?? ($site['meta_description'] ?: $businessName.' — '.($business['tagline'] ?: 'Printing, documents, online applications, bookings and digital services near Khadavli Railway Station.')) }}">
     <link rel="canonical" href="{{ url()->current() }}">
     <meta property="og:title" content="{{ $pageTitle ?? $businessName }}">
@@ -120,6 +121,10 @@
                 <h4>{{ __('Explore') }}</h4>
                 <ul>
                     <li><a href="{{ route('site.services') }}">{{ __('Services') }}</a></li>
+                    @foreach(config('service_pages') as $slug => $servicePage)
+                        <li><a href="{{ route('site.service', $slug) }}">{{ __($servicePage['name']) }}</a></li>
+                    @endforeach
+                    <li><a href="{{ route('site.marathi') }}" lang="mr" hreflang="mr">मराठी</a></li>
                     <li><a href="{{ route('site.about') }}">{{ __('About') }}</a></li>
                     <li><a href="{{ route('site.contact') }}">{{ __('Contact') }}</a></li>
                 </ul>

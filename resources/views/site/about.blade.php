@@ -1,4 +1,4 @@
-@extends('site.layout', ['pageTitle' => __('About')])
+@extends('site.layout', ['pageTitle' => __('About Us'), 'metaDescription' => __('KHADAVLI DIGITAL HUB is a private printing, Xerox and online services shop near Khadavli Railway Station, Maharashtra.')])
 
 @section('content')
     <section>
@@ -10,6 +10,7 @@
                 @else
                     <p class="lead">{{ $business['tagline'] ?: __('A local digital services centre.') }}</p>
                     <p class="muted">{{ __('We provide Xerox, printing, scanning, typing, online application and government service assistance for our community. Visit us or get in touch for help with your documents.') }}</p>
+                    <p class="muted">{{ __('We are near Khadavli Railway Station (the name is also written Khadavali or Khadawali). We are a private shop, not a government office.') }}</p>
                 @endif
             </div>
             <div>

@@ -29,6 +29,23 @@ class PageController extends Controller
         return view('site.services', ['categories' => $this->categories()] + $this->shared());
     }
 
+    public function service(string $slug): View
+    {
+        $pages = config('service_pages');
+        abort_unless(isset($pages[$slug]), 404);
+
+        return view('site.service', [
+            'page' => $pages[$slug],
+            'currentSlug' => $slug,
+            'servicePages' => $pages,
+        ] + $this->shared());
+    }
+
+    public function marathi(): View
+    {
+        return view('site.marathi', $this->shared());
+    }
+
     public function contact(): View
     {
         return view('site.contact', $this->shared());

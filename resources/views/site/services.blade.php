@@ -1,4 +1,4 @@
-@extends('site.layout', ['pageTitle' => __('Services')])
+@extends('site.layout', ['pageTitle' => __('Printing, Forms & Digital Services in Khadavli'), 'metaDescription' => __('All services near Khadavli Railway Station: Xerox, printing, scanning, passport photos, online forms, binding, money transfer, recharge and bill payment.')])
 
 @section('content')
     @php($showPrices = (bool) ($site['show_prices'] ?? false))
@@ -12,7 +12,17 @@
                     {{ __('Everything we offer at :name. Prices depend on paper size, colour and quantity — ask us for a quote.', ['name' => $business['name']]) }}
                 @endif
             </p>
-            <div class="grid-2" style="margin-top:28px">
+            <h2>{{ __('Popular services') }}</h2>
+            <div class="grid-2">
+                @foreach(config('service_pages') as $slug => $servicePage)
+                    <div class="card">
+                        <h3><a href="{{ route('site.service', $slug) }}">{{ __($servicePage['name']) }}</a></h3>
+                        <p class="muted">{{ __($servicePage['intro']) }}</p>
+                    </div>
+                @endforeach
+            </div>
+            <h2 style="margin-top:40px">{{ __('Full list') }}</h2>
+            <div class="grid-2">
                 @forelse($categories as $category)
                     <div class="card">
                         <h3>{{ $category->name }}</h3>

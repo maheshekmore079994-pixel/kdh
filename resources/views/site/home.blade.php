@@ -20,7 +20,7 @@
         </div>
 
         <div class="wrap">
-            <div class="hero-kicker">{{ __('Khadavli · Thane · Maharashtra') }}</div>
+            <div class="hero-kicker">{{ __('Printing, Xerox & online services · Khadavli') }}</div>
             <h1 class="hero-title">
                 <span class="line"><span>{{ __('Digital.') }}</span></span>
                 <span class="line"><span class="outline">{{ __('Simple.') }}</span></span>
@@ -71,12 +71,13 @@
             </div>
 
             <div class="services-wrap">
-                <a class="service reveal" href="{{ route('site.contact') }}" data-hover><img class="service-icon" src="{{ asset('images/brand/services/Printing.svg') }}" alt="" aria-hidden="true"><div class="service-name">{{ __('Printing & Xerox') }}</div><div class="service-desc">{{ __('Documents, colour/B&W prints, scans and photocopies.') }}</div><div class="service-arrow">↗</div></a>
-                <a class="service reveal" href="{{ route('site.contact') }}" data-hover><img class="service-icon" src="{{ asset('images/brand/services/Online_Forms.svg') }}" alt="" aria-hidden="true"><div class="service-name">{{ __('Online Forms') }}</div><div class="service-desc">{{ __('Applications, registrations and guided online submissions.') }}</div><div class="service-arrow">↗</div></a>
+                <a class="service reveal" href="{{ route('site.service', 'printing-xerox') }}" data-hover><img class="service-icon" src="{{ asset('images/brand/services/Printing.svg') }}" alt="" aria-hidden="true"><div class="service-name">{{ __('Printing & Xerox') }}</div><div class="service-desc">{{ __('Documents, colour/B&W prints, scans and photocopies.') }}</div><div class="service-arrow">↗</div></a>
+                <a class="service reveal" href="{{ route('site.service', 'online-forms') }}" data-hover><img class="service-icon" src="{{ asset('images/brand/services/Online_Forms.svg') }}" alt="" aria-hidden="true"><div class="service-name">{{ __('Online Forms') }}</div><div class="service-desc">{{ __('Applications, registrations and guided online submissions.') }}</div><div class="service-arrow">↗</div></a>
                 <a class="service reveal" href="{{ route('site.contact') }}" data-hover><img class="service-icon" src="{{ asset('images/brand/services/Documents.svg') }}" alt="" aria-hidden="true"><div class="service-name">{{ __('Documents') }}</div><div class="service-desc">{{ __('Preparation, scanning, formatting and digital document help.') }}</div><div class="service-arrow">↗</div></a>
                 <a class="service reveal" href="{{ route('site.contact') }}" data-hover><img class="service-icon" src="{{ asset('images/brand/services/Ticket_Booking.svg') }}" alt="" aria-hidden="true"><div class="service-name">{{ __('Bookings') }}</div><div class="service-desc">{{ __('Travel and booking assistance through supported providers.') }}</div><div class="service-arrow">↗</div></a>
                 <a class="service reveal" href="{{ route('site.contact') }}" data-hover><img class="service-icon" src="{{ asset('images/brand/services/Design.svg') }}" alt="" aria-hidden="true"><div class="service-name">{{ __('Design & DTP') }}</div><div class="service-desc">{{ __('Posters, flex layouts, cards, forms and everyday design work.') }}</div><div class="service-arrow">↗</div></a>
-                <a class="service reveal" href="{{ route('site.contact') }}" data-hover><img class="service-icon" src="{{ asset('images/brand/services/Photo_Print.svg') }}" alt="" aria-hidden="true"><div class="service-name">{{ __('Photo Services') }}</div><div class="service-desc">{{ __('Photo print and digital image assistance.') }}</div><div class="service-arrow">↗</div></a>
+                <a class="service reveal" href="{{ route('site.service', 'passport-size-photos') }}" data-hover><img class="service-icon" src="{{ asset('images/brand/services/Photo_Print.svg') }}" alt="" aria-hidden="true"><div class="service-name">{{ __('Photo Services') }}</div><div class="service-desc">{{ __('Passport-size photos, photo prints and digital image help.') }}</div><div class="service-arrow">↗</div></a>
+                <a class="service reveal" href="{{ route('site.service', 'money-transfer-recharge-bill-payment') }}" data-hover><img class="service-icon" src="{{ asset('images/brand/services/Digital_Payments.svg') }}" alt="" aria-hidden="true"><div class="service-name">{{ __('Money & Bills') }}</div><div class="service-desc">{{ __('Money transfer, mobile recharge and bill payment.') }}</div><div class="service-arrow">↗</div></a>
             </div>
         </div>
     </section>
