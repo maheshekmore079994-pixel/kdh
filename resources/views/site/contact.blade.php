@@ -6,7 +6,7 @@
             <div>
                 <h1>{{ __('Contact us') }}</h1>
                 <div class="info-list">
-                    @if($business['phone'])<div class="row"><b>{{ __('Phone') }}</b><a href="tel:{{ preg_replace('/\s+/', '', $business['phone']) }}">{{ $business['phone'] }}</a></div>@endif
+                    @if($business['phone'])<div class="row"><b>{{ __('Phone') }}</b><a href="{{ tel_link($business['phone']) }}">{{ $business['phone'] }}</a></div>@endif
                     @if($business['whatsapp'])<div class="row"><b>{{ __('WhatsApp') }}</b><a href="https://wa.me/91{{ preg_replace('/\D/', '', ltrim($business['whatsapp'], '+91')) }}" target="_blank" rel="noopener">{{ $business['whatsapp'] }}</a></div>@endif
                     @if($business['email'])<div class="row"><b>{{ __('Email') }}</b><a href="mailto:{{ $business['email'] }}">{{ $business['email'] }}</a></div>@endif
                     @if($business['address'] || $business['city'])<div class="row"><b>{{ __('Address') }}</b><span>{{ collect([$business['address'], $business['city'], $business['state'], $business['pincode']])->filter()->join(', ') }}</span></div>@endif

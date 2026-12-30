@@ -5,12 +5,30 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     @php
         $businessName = $business['name'] ?: config('app.name');
-        $phoneDigits = preg_replace('/\D/', '', (string) ($business['phone'] ?? ''));
+        $phoneLink = tel_link($business['phone'] ?? null);
         $whatsappDigits = preg_replace('/\D/', '', (string) ($business['whatsapp'] ?? ''));
         if (strlen($whatsappDigits) === 10) { $whatsappDigits = '91'.$whatsappDigits; }
         $addressText = collect([$business['address'] ?? null, $business['city'] ?? null, $business['state'] ?? null, $business['pincode'] ?? null])->filter()->join(', ');
         $isHome = request()->routeIs('home');
         $scanPrintOn = app(\App\Services\SettingsService::class)->scanPrintEnabled();
+        // Built here, not inside the script tag: Blade compiles a literal @context there as its own directive.
+        $schema = array_filter([
+            '@context' => 'https://schema.org',
+            '@type' => 'LocalBusiness',
+            'name' => $businessName,
+            'url' => url('/'),
+            'telephone' => $phoneLink ? substr($phoneLink, 4) : null,
+            'email' => $business['email'] ?: null,
+            'image' => asset('images/brand/kdh-master-emblem.webp'),
+            'address' => array_filter([
+                '@type' => 'PostalAddress',
+                'streetAddress' => $business['address'] ?: null,
+                'addressLocality' => $business['city'] ?: null,
+                'addressRegion' => $business['state'] ?: null,
+                'postalCode' => $business['pincode'] ?: null,
+                'addressCountry' => 'IN',
+            ]),
+        ]);
     @endphp
     <title>{{ isset($pageTitle) ? $pageTitle.' · '.$businessName : $businessName.' — '.($business['tagline'] ?: __('Printing, Documents & Digital Services')) }}</title>
     <meta name="description" content="{{ $metaDescription ?? ($site['meta_description'] ?: $businessName.' — '.($business['tagline'] ?: 'Printing, documents, online applications, bookings and digital services near Khadavli Railway Station.')) }}">
@@ -23,23 +41,7 @@
     <link rel="apple-touch-icon" href="{{ asset('images/brand/kdh-master-emblem.webp') }}">
     @vite(['resources/css/site.css'])
     <script type="application/ld+json">
-    {!! json_encode(array_filter([
-        '@context' => 'https://schema.org',
-        '@type' => 'LocalBusiness',
-        'name' => $businessName,
-        'url' => url('/'),
-        'telephone' => $business['phone'] ?: null,
-        'email' => $business['email'] ?: null,
-        'image' => asset('images/brand/kdh-master-emblem.webp'),
-        'address' => array_filter([
-            '@type' => 'PostalAddress',
-            'streetAddress' => $business['address'] ?: null,
-            'addressLocality' => $business['city'] ?: null,
-            'addressRegion' => $business['state'] ?: null,
-            'postalCode' => $business['pincode'] ?: null,
-            'addressCountry' => 'IN',
-        ]),
-    ]), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}
+    {!! json_encode($schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}
     </script>
 </head>
 <body class="site {{ $isHome ? 'site-home' : 'site-inner' }}">
@@ -64,8 +66,8 @@
                 <div class="status"><span class="status-dot"></span>{{ __('Open for digital work') }}</div>
                 @if($whatsappDigits)
                     <a class="pill" href="https://wa.me/{{ $whatsappDigits }}" target="_blank" rel="noopener" data-hover>{{ __('WhatsApp') }} ↗</a>
-                @elseif($phoneDigits)
-                    <a class="pill" href="tel:+{{ $phoneDigits }}" data-hover>{{ __('Call') }} ↗</a>
+                @elseif($phoneLink)
+                    <a class="pill" href="{{ $phoneLink }}" data-hover>{{ __('Call') }} ↗</a>
                 @endif
             </div>
 
@@ -88,8 +90,8 @@
             @if($whatsappDigits)
                 <a class="mobile-menu-action primary" href="https://wa.me/{{ $whatsappDigits }}" target="_blank" rel="noopener">{{ __('WhatsApp') }} ↗</a>
             @endif
-            @if($phoneDigits)
-                <a class="mobile-menu-action" href="tel:+{{ $phoneDigits }}">{{ __('Call now') }}</a>
+            @if($phoneLink)
+                <a class="mobile-menu-action" href="{{ $phoneLink }}">{{ __('Call now') }}</a>
             @endif
         </div>
     </aside>
@@ -125,7 +127,7 @@
             <div>
                 <h4>{{ __('Contact') }}</h4>
                 <ul>
-                    @if($business['phone'])<li><a href="tel:{{ $business['phone'] }}">{{ $business['phone'] }}</a></li>@endif
+                    @if($phoneLink)<li><a href="{{ $phoneLink }}">{{ $business['phone'] }}</a></li>@endif
                     @if($business['email'])<li><a href="mailto:{{ $business['email'] }}">{{ $business['email'] }}</a></li>@endif
                     @if($addressText)<li>{{ $addressText }}</li>@endif
                 </ul>

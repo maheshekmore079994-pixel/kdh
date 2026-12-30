@@ -2,7 +2,7 @@
 
 @section('content')
     @php
-        $phoneDigits = preg_replace('/\D/', '', (string) ($business['phone'] ?? ''));
+        $phoneLink = tel_link($business['phone'] ?? null);
         $whatsappDigits = preg_replace('/\D/', '', (string) ($business['whatsapp'] ?? ''));
         if (strlen($whatsappDigits) === 10) { $whatsappDigits = '91'.$whatsappDigits; }
         $addressText = collect([$business['address'] ?? null, $business['city'] ?? null, $business['state'] ?? null, $business['pincode'] ?? null])->filter()->join(', ');
@@ -32,7 +32,7 @@
                 <div class="hero-meta">
                     <a class="cta primary" href="#services" data-hover>{{ __('Explore services') }} ↓</a>
                     @if(app(\App\Services\SettingsService::class)->scanPrintEnabled())<a class="cta" href="{{ route('scan-print.customer') }}" data-hover>{{ __('Print from your phone') }} ↗</a>@endif
-                    @if($phoneDigits)<a class="cta" href="tel:+{{ $phoneDigits }}" data-hover>{{ __('Call') }} {{ $business['phone'] }}</a>@endif
+                    @if($phoneLink)<a class="cta" href="{{ $phoneLink }}" data-hover>{{ __('Call') }} {{ $business['phone'] }}</a>@endif
                 </div>
             </div>
 
@@ -40,8 +40,8 @@
                 @if($whatsappDigits)
                     <a class="mobile-hero-btn primary" href="https://wa.me/{{ $whatsappDigits }}" target="_blank" rel="noopener">{{ __('WhatsApp') }} ↗</a>
                 @endif
-                @if($phoneDigits)
-                    <a class="mobile-hero-btn" href="tel:+{{ $phoneDigits }}">{{ __('Call now') }}</a>
+                @if($phoneLink)
+                    <a class="mobile-hero-btn" href="{{ $phoneLink }}">{{ __('Call now') }}</a>
                 @endif
                 <a class="mobile-hero-btn services" href="#services">{{ __('View services') }} ↓</a>
                 @if(app(\App\Services\SettingsService::class)->scanPrintEnabled())<a class="mobile-hero-btn" href="{{ route('scan-print.customer') }}">{{ __('Print from your phone') }} ↗</a>@endif
@@ -133,7 +133,7 @@
             <div class="contact-foot">
                 <div class="contact-links">
                     @if($whatsappDigits)<a class="cta primary" href="https://wa.me/{{ $whatsappDigits }}" target="_blank" rel="noopener" data-hover>{{ __('WhatsApp us') }} ↗</a>@endif
-                    @if($phoneDigits)<a class="cta" href="tel:+{{ $phoneDigits }}" data-hover>{{ __('Call now') }}</a>@endif
+                    @if($phoneLink)<a class="cta" href="{{ $phoneLink }}" data-hover>{{ __('Call now') }}</a>@endif
                     @if($business['map_url'] ?? false)<a class="cta" href="{{ $business['map_url'] }}" target="_blank" rel="noopener" data-hover>{{ __('Get directions') }} ↗</a>@endif
                     @if($business['email'])<a class="cta" href="mailto:{{ $business['email'] }}" data-hover>{{ __('Email') }}</a>@endif
                 </div>
